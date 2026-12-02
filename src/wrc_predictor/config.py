@@ -1,0 +1,155 @@
+"""Project configuration from `config/config.yaml`: seasons, API client and local paths.
+
+The CLI reads this file and passes the settings as explicit arguments to the library
+functions. Fields and defaults are described in `docs/data_pipeline.md`.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+import yaml
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictInt,
+    ValidationError,
+    ValidationInfo,
+    field_validator,
+)
+
+from wrc_predictor.data.client import DEFAULT_BASE_URL, MIN_INTERVAL_SECONDS
+from wrc_predictor.paths import CONFIG_PATH, ROOT
+
+FIRST_SEASON = 2018
+
+
+class ConfigError(ValueError):
+    """The configuration file is missing or contains an invalid value."""
+
+
+class _Section(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class SeasonsConfig(_Section):
+    """Which seasons `wrc fetch` fetches by default; `last=None` is the current year."""
+
+    first: StrictInt = FIRST_SEASON
+    last: StrictInt | None = None
+
+    @field_validator("first")
+    @classmethod
+    def _first_is_supported(cls, value: int) -> int:
+        if value < FIRST_SEASON:
+            raise ValueError(f"first must be {FIRST_SEASON} or later, got {value}")
+        return value
+
+    @field_validator("last")
+    @classmethod
+    def _last_follows_first(cls, value: int | None, info: ValidationInfo) -> int | None:
+        first = info.data.get("first", FIRST_SEASON)
+        if value is not None and value < first:
+            raise ValueError(f"last must be empty or at least first ({first}), got {value}")
+        return value
+
+    def resolved_last(self, today: date) -> int:
+        """The last season; without `last` the calendar year of `today`."""
+        return self.last if self.last is not None else today.year
+
+
+class ApiConfig(_Section):
+    """Settings of the WRC API client."""
+
+    base_url: str = DEFAULT_BASE_URL
+    min_interval_seconds: float = MIN_INTERVAL_SECONDS
+
+    @field_validator("base_url")
+    @classmethod
+    def _base_url_is_https(cls, value: str) -> str:
+        if not value.startswith("https://"):
+            raise ValueError(f"base_url must start with https://, got {value!r}")
+        return value if value.endswith("/") else value + "/"
+
+    @field_validator("min_interval_seconds", mode="before")
+    @classmethod
+    def _not_a_bool(cls, value: object) -> object:
+        if isinstance(value, bool):
+            raise ValueError("min_interval_seconds must be a number, not a boolean")
+        return value
+
+    @field_validator("min_interval_seconds")
+    @classmethod
+    def _at_least_the_api_rule(cls, value: float) -> float:
+        if value < MIN_INTERVAL_SECONDS:
+            raise ValueError(
+                f"min_interval_seconds must be at least {MIN_INTERVAL_SECONDS} "
+                f"(a rule for using the API), got {value}"
+            )
+        return value
+
+
+class PathsConfig(_Section):
+    """Local data folders, relative to the repository root unless absolute."""
+
+    raw_dir: Path = Path("data/raw")
+    tables_dir: Path = Path("data/tables")
+
+    def raw_path(self, root: Path = ROOT) -> Path:
+        return root / self.raw_dir
+
+    def tables_path(self, root: Path = ROOT) -> Path:
+        return root / self.tables_dir
+
+
+class ProjectConfig(_Section):
+    """The full configuration; every section has defaults."""
+
+    seasons: SeasonsConfig = Field(default_factory=SeasonsConfig)
+    api: ApiConfig = Field(default_factory=ApiConfig)
+    paths: PathsConfig = Field(default_factory=PathsConfig)
+
+
+def _describe(error: dict[str, Any]) -> str:
+    """One readable line per validation error, naming unknown keys explicitly."""
+    location = list(error["loc"])
+    if error["type"] == "extra_forbidden":
+        key = location[-1]
+        where = ".".join(map(str, location[:-1])) or "the configuration"
+        return f"Unknown key {key!r} in {where}"
+    dotted = ".".join(map(str, location)) or "(root)"
+    message = error["msg"].removeprefix("Value error, ")
+    return f"{dotted}: {message}"
+
+
+def parse_config(raw: object) -> ProjectConfig:
+    """Validate the parsed YAML; every section and key is optional except unknown ones."""
+    if raw is None:
+        raise ConfigError("The configuration is empty")
+    if not isinstance(raw, Mapping):
+        raise ConfigError("The configuration must be a mapping of sections")
+    try:
+        return ProjectConfig.model_validate(raw)
+    except ValidationError as error:
+        lines = [_describe(item) for item in error.errors()]
+        raise ConfigError("; ".join(lines)) from error
+
+
+def load_config(path: Path = CONFIG_PATH) -> ProjectConfig:
+    """Read and validate the configuration file at `path`."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError as error:
+        raise ConfigError(f"Configuration file not found: {path}") from error
+    try:
+        raw = yaml.safe_load(text)
+    except yaml.YAMLError as error:
+        raise ConfigError(f"{path} is not valid YAML: {error}") from error
+    try:
+        return parse_config(raw)
+    except ConfigError as error:
+        raise ConfigError(f"{path}: {error}") from error
