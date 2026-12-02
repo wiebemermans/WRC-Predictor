@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Environment
+.venv/
+.env
+
+# Tooling
+.pytest_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# Raw API cache (fetched locally with `wrc fetch`); the compact parquet of finished events is
+# versioned, see the roadmap (phase 2)
+data/raw/
+
+# Trained models (can be rebuilt with `wrc train`)
+output/models/
+
+# Local planning notes, not versioned
+PLAN.md
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# CodeGraph index
+.codegraph/
