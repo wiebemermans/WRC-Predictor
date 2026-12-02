@@ -1,1 +1,2 @@
 # WRC-Predictor
+init
