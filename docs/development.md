@@ -35,8 +35,11 @@ This is the only complete layout of the project, per folder and module. Every ph
 
 ### Top level of the repository
 
-- `pyproject.toml` and `uv.lock`: package metadata, dependencies and the `wrc` console script.
-  The lock file is versioned, so `uv sync --locked` installs exactly the same versions everywhere.
+- `pyproject.toml` and `uv.lock`: package metadata, dependencies, the `wrc` console script and the
+  Ruff, pytest and coverage settings. The lock file is versioned, so `uv sync --locked` installs
+  exactly the same versions everywhere.
+- `.pre-commit-config.yaml`: the optional Git hooks (Ruff and basic file checks), see
+  [Quality checks](#quality-checks).
 - `config/config.yaml` *(planned, phase 2)*: project configuration. Only the CLI reads this file.
 - `data/`: local data. `data/raw/` is the raw JSON cache of the WRC API and is not in Git; the
   compact parquet of finished events is versioned *(planned, phase 2)*. Until then the folder only
@@ -47,8 +50,8 @@ This is the only complete layout of the project, per folder and module. Every ph
 - `docs/`: the documentation per topic; the overview is in the [README](../README.md).
 - `tests/`: offline tests, one file per module area. Tests never call the WRC API, never read
   `data/` and never write to `output/` or `README.md`.
-- `.github/workflows/` *(planned)*: CI (`ci.yml`, phase 1) and the scheduled `predict.yml`
-  (phase 4).
+- `.github/workflows/`: the CI workflow [`ci.yml`](../.github/workflows/ci.yml), see [CI](#ci), and
+  the scheduled `predict.yml` *(planned, phase 4)*.
 - `CLAUDE.md`: project context and working rules for LLMs that work on the code.
 - `WRC-prediction-model-roadmap.md`: the roadmap with the progress per phase.
 
@@ -76,5 +79,41 @@ uv run ruff check .
 uv run ruff format --check .
 ```
 
-Ruff still runs with its default rules; phase 1 configures it (line length 100, rules
-E/F/I/UP/B) and adds coverage, pre-commit hooks and CI.
+Ruff is configured in `pyproject.toml` with line length 100 and the rules E, F, I, UP and B. To
+also measure branch coverage, run:
+
+```powershell
+uv run pytest --cov
+```
+
+This fails below 90% coverage, the same threshold as in CI.
+
+Git hooks are optional but catch most problems before a commit. Install them once:
+
+```powershell
+uv run pre-commit install
+```
+
+Run them on all files at any time with `uv run pre-commit run --all-files`. The hooks run Ruff
+(`ruff-check` with `--fix`, and `ruff-format`) and basic file checks: trailing whitespace, a final
+newline, valid YAML and no added file larger than 500 kB. The Ruff hook uses the same version as
+`uv.lock`.
+
+## CI
+
+The workflow [`ci.yml`](../.github/workflows/ci.yml) (name `CI`) runs on every pull request and
+on every push to `main`, on Ubuntu:
+
+1. `uv sync --locked`
+2. `uv run ruff check .` and `uv run ruff format --check .`
+3. `uv run pytest --cov` (fails below 90% coverage)
+4. The coverage table in the run summary on GitHub, also when an earlier step fails.
+
+Pushes and pull requests that only change Markdown files, `docs/` or `LICENSE` do not start CI
+(`paths-ignore`). If any other file changes, all steps run.
+
+If CI ever becomes a required check for `main`, a docs-only pull request stays "pending" and cannot
+be merged. Then adjust the workflow configuration.
+
+CI runs on Ubuntu and development happens on Windows, so tests use `pathlib` and `tmp_path`, never
+fixed paths.

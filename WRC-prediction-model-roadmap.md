@@ -145,12 +145,12 @@ terms of service found.
 
 **Goal:** automatic checks from the start.
 
-- [ ] Ruff in `pyproject.toml` (line length 100, rules E/F/I/UP/B); `uv run ruff check .` and `uv run ruff format .`
-- [ ] `.pre-commit-config.yaml` with ruff, then `uv run pre-commit install`
-- [ ] Coverage config (`branch = true`, `fail_under = 90`) from the first real module on
-- [ ] CI workflow `.github/workflows/ci.yml`: `uv sync --locked`, `ruff check`, `ruff format --check` and `pytest --cov` on every push and pull request
-- [ ] CI badge in the README
-- [ ] **Documentation updated:** test, lint, format, pre-commit and CI in `docs/development.md`.
+- [x] Ruff in `pyproject.toml` (line length 100, rules E/F/I/UP/B); `uv run ruff check .` and `uv run ruff format .`
+- [x] `.pre-commit-config.yaml` with ruff, then `uv run pre-commit install`
+- [x] Coverage config (`branch = true`, `fail_under = 90`) from the first real module on
+- [x] CI workflow `.github/workflows/ci.yml`: `uv sync --locked`, `ruff check`, `ruff format --check` and `pytest --cov` on every push and pull request
+- [x] CI badge in the README
+- [x] **Documentation updated:** test, lint, format, pre-commit and CI in `docs/development.md`.
 
 **Done when:** you see a green check mark in GitHub Actions.
 
