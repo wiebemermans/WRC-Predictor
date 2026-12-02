@@ -6,8 +6,8 @@ the first stage; **mode B** after every completed stage, using the stages alread
 comes from the undocumented JSON API behind wrc.com. Personal hobby project, built phase by phase
 and modelled on [F1-Predictor](https://github.com/wiebemermans/F1-Predictor).
 
-**Status:** planning; no code yet. Commands and layout below are the target and become real phase
-by phase. Update this file when a phase changes them.
+**Status:** phase 0 done (project skeleton, `wrc version` only). The `wrc` commands below are the
+target and become real phase by phase. Update this file when a phase changes them.
 
 This file is the single source of working rules for LLMs (binding for every tool, not only
 Claude Code).
@@ -19,9 +19,10 @@ Claude Code).
   roadmap also holds the API endpoints and known data quirks until they move to `docs/`.
 - `PLAN.md` (local only, not in git): the original design notes, if present. The roadmap is
   leading when they differ.
-- Docs per topic in `docs/` are created by the phases (the roadmap says which phase creates
-  which doc): `development.md`, `data_pipeline.md`, `data_schema.md`, `evaluation.md`,
-  `automation.md`, `exploration.md`, `features.md`, `model.md`, `usage.md`, `testing.md`.
+- Environment, project layout and quality checks: `docs/development.md` (imported under Layout).
+- The other docs per topic in `docs/` are created by the phases (the roadmap says which phase
+  creates which doc): `data_pipeline.md`, `data_schema.md`, `evaluation.md`, `automation.md`,
+  `exploration.md`, `features.md`, `model.md`, `usage.md`, `testing.md`.
 
 ## Way of working
 
@@ -37,14 +38,16 @@ Claude Code).
 - Language: documentation, docstrings, comments, error messages, log messages, identifiers
   (functions, variables, columns, file names) and test names are in English.
 
-## Commands (target; run with `uv`, from the repo root; shell is PowerShell on Windows)
+## Commands (run with `uv`, from the repo root; shell is PowerShell on Windows)
 
 ```powershell
 uv sync --locked                 # install
 uv run pytest                    # tests (offline, recorded API fixtures)
-uv run pytest --cov              # tests + branch coverage; fails below 90% (as in CI)
+uv run pytest --cov              # tests + branch coverage; fails below 90% (as in CI; phase 1)
 uv run ruff check .              # lint
 uv run ruff format --check .     # format check (CI runs all three)
+uv run wrc version               # installed version (the only command so far)
+# target commands, added by phases 2-4:
 uv run wrc fetch                 # API -> data/raw/ (JSON cache) -> compact parquet in data/
 uv run wrc backtest              # walk-forward backtest, mode A and mode B -> output/
 uv run wrc predict --next        # the decision logic of the automation (see the roadmap, phase 4)
@@ -70,20 +73,12 @@ Python >= 3.13, Ruff line length 100, rules E/F/I/UP/B. Stack: `httpx`, `pydanti
 - Run targeted tests during the work and the full relevant suite before finishing. Report
   honestly which checks were and were not run.
 
-## Layout (target)
+## Layout
 
-```text
-src/wrc_predictor/{cli.py, config.py, paths.py, output.py, data/, features/, models/, evaluation/}
-config/config.yaml
-data/raw/        # raw JSON cache of the API (ignored)
-data/            # compact parquet of finished events (versioned)
-output/predictions/{season}-{event}-{stages}.json, latest.json; output/prediction_history.json
-tests/           # offline, with a small recorded API fixture
-docs/            # one doc per topic
-.github/workflows/{ci.yml, predict.yml}
-```
+The layout per folder and module lives in `docs/development.md`. It is imported here, so it is
+always in context; a phase that adds a module updates it there, not here:
 
-Once phase 0 creates `docs/development.md`, import it here and keep the layout only there.
+@docs/development.md
 
 ## Domain rules that are easy to get wrong
 
