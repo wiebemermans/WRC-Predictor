@@ -174,7 +174,9 @@ single live event.
   - itinerary UTC times as the only clock; future events have placeholder timezones
   - surfaces: own mapping per event (blank for some 2018/2020 events and for 2027 so far)
 - [ ] Calendar from `season-detail`; check it against the official calendar (the API lists 13 rounds for 2026)
-- [ ] Backfill 2018–2026 (~2 h) to compact parquet in `data/`; decide: committed parquet (default) or a `data` branch
+- [ ] Backfill 2018–2026 (~2 h) to compact parquet in `data/tables/` (paused after 2018 and part of 2019; resume with `uv run wrc fetch --start 2019 --end 2026`)
+- [ ] **Open decision (come back to this soon, at the latest before phase 4):** where the tables in `data/tables/` live. They are not committed for now. Options: commit them to `main` (~14 MB, ~1,000 small files, grows ~125 kB per rally), a separate `data` branch, or a zip attached to a GitHub Release that the bot downloads. The phase 4 bot needs the history without a 2-hour refetch, and the Actions cache is evicted after 7 days unused (the winter break is longer).
+- [x] A permanent server error on one stage's split times (2018 Portugal SS1 returns HTTP 500 every time) no longer blocks the event: it is stored without those splits and a warning is logged
 - [ ] CLI: `wrc fetch --start 2018 --end 2026` (skip finished seasons, refresh the current one) and `wrc fetch --event {id}`
 - [ ] `config.py` with `config/config.yaml` (seasons, API pause, paths); validation rejects unknown keys
 - [ ] Small recorded fixture (one complete event, trimmed) in `tests/fixtures/`; all tests offline
