@@ -33,3 +33,28 @@ dev = [
     "pytest-cov>=7.1.0",
     "ruff>=0.17.6",
 ]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "F",   # pyflakes (unused imports/variables)
+    "I",   # import sorting
+    "UP",  # modernize syntax for your Python version
+    "B",   # common bugs
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+# `uv run pytest --cov` measures coverage and fails below `fail_under` (see docs/development.md).
+[tool.coverage.run]
+source = ["wrc_predictor"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+fail_under = 90

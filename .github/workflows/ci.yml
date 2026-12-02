@@ -1,0 +1,40 @@
+name: CI
+
+# Changes that only touch documentation do not start CI: the tests do not read Markdown.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**", "LICENSE"]
+  pull_request:
+    paths-ignore: ["**.md", "docs/**", "LICENSE"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # setup-uv publishes no floating major tag (no `@v10`), so this pin is bumped by hand.
+      - uses: astral-sh/setup-uv@v10.4.1
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Lint
+        run: uv run ruff check .
+
+      - name: Format check
+        run: uv run ruff format --check .
+
+      - name: Tests with coverage
+        run: uv run pytest --cov
+
+      # Report only: the lower bound is already enforced in the test step.
+      - name: Coverage summary
+        if: always()
+        run: uv run coverage report --format=markdown --fail-under=0 >> "$GITHUB_STEP_SUMMARY"

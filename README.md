@@ -4,6 +4,8 @@ A machine-learning model that predicts the results of World Rally Championship (
 tested with a walk-forward backtest against simple baselines (championship standing, shakedown
 order and, during a rally, the current overall order).
 
+![CI](https://github.com/wiebemermans/WRC-Predictor/actions/workflows/ci.yml/badge.svg)
+
 It predicts the final order of the top class (RC1) in two modes:
 
 - **Before the rally:** as soon as the entry list, the start list (road order) and the shakedown

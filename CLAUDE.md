@@ -6,8 +6,9 @@ the first stage; **mode B** after every completed stage, using the stages alread
 comes from the undocumented JSON API behind wrc.com. Personal hobby project, built phase by phase
 and modelled on [F1-Predictor](https://github.com/wiebemermans/F1-Predictor).
 
-**Status:** phase 0 done (project skeleton, `wrc version` only). The `wrc` commands below are the
-target and become real phase by phase. Update this file when a phase changes them.
+**Status:** phases 0 and 1 done (project skeleton; quality tooling: Ruff, coverage, pre-commit,
+CI). `wrc version` is still the only command; the other `wrc` commands below are the target and
+become real phase by phase. Update this file when a phase changes them.
 
 This file is the single source of working rules for LLMs (binding for every tool, not only
 Claude Code).
@@ -43,9 +44,10 @@ Claude Code).
 ```powershell
 uv sync --locked                 # install
 uv run pytest                    # tests (offline, recorded API fixtures)
-uv run pytest --cov              # tests + branch coverage; fails below 90% (as in CI; phase 1)
+uv run pytest --cov              # tests + branch coverage; fails below 90% (as in CI)
 uv run ruff check .              # lint
 uv run ruff format --check .     # format check (CI runs all three)
+uv run pre-commit install        # optional Git hooks: Ruff + file checks before every commit
 uv run wrc version               # installed version (the only command so far)
 # target commands, added by phases 2-4:
 uv run wrc fetch                 # API -> data/raw/ (JSON cache) -> compact parquet in data/
