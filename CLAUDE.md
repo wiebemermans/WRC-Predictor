@@ -1,0 +1,149 @@
+# CLAUDE.md
+
+WRC rally-outcome predictor. Predicts the classified final order of the top class (RC1) of a WRC
+rally in two modes: **mode A** once the entry list, start list and shakedown are published, before
+the first stage; **mode B** after every completed stage, using the stages already driven. Data
+comes from the undocumented JSON API behind wrc.com. Personal hobby project, built phase by phase
+and modelled on [F1-Predictor](https://github.com/wiebemermans/F1-Predictor).
+
+**Status:** planning; no code yet. Commands and layout below are the target and become real phase
+by phase. Update this file when a phase changes them.
+
+This file is the single source of working rules for LLMs (binding for every tool, not only
+Claude Code).
+
+## Required reading
+
+- Phased plan with checkboxes: `WRC-prediction-model-roadmap.md`. Check which phase is active
+  before starting work, and tick boxes / update the phase's docs when a task is done. The
+  roadmap also holds the API endpoints and known data quirks until they move to `docs/`.
+- `PLAN.md` (local only, not in git): the original design notes, if present. The roadmap is
+  leading when they differ.
+- Docs per topic in `docs/` are created by the phases (the roadmap says which phase creates
+  which doc): `development.md`, `data_pipeline.md`, `data_schema.md`, `evaluation.md`,
+  `automation.md`, `exploration.md`, `features.md`, `model.md`, `usage.md`, `testing.md`.
+
+## Way of working
+
+- Read the relevant implementation, callers, tests and project documentation before changing
+  code. Follow existing project patterns; leave unrelated problems alone.
+- Make the smallest change that fully solves the request. Avoid speculative abstractions, new
+  dependencies and scope creep.
+- If requirements are unclear or a change substantially affects the architecture or visible
+  behavior, ask for clarification first. State assumptions if you can safely proceed with
+  reasonable defaults.
+- Keep names and functions clear and focused. Add comments only for non-obvious choices; update
+  outdated documentation when behavior changes.
+- Language: documentation, docstrings, comments, error messages, log messages, identifiers
+  (functions, variables, columns, file names) and test names are in English.
+
+## Commands (target; run with `uv`, from the repo root; shell is PowerShell on Windows)
+
+```powershell
+uv sync --locked                 # install
+uv run pytest                    # tests (offline, recorded API fixtures)
+uv run pytest --cov              # tests + branch coverage; fails below 90% (as in CI)
+uv run ruff check .              # lint
+uv run ruff format --check .     # format check (CI runs all three)
+uv run wrc fetch                 # API -> data/raw/ (JSON cache) -> compact parquet in data/
+uv run wrc backtest              # walk-forward backtest, mode A and mode B -> output/
+uv run wrc predict --next        # the decision logic of the automation (see the roadmap, phase 4)
+uv run wrc evaluate              # score finished events -> output/prediction_history.json
+uv run wrc readme                # the two automatic blocks in README.md
+```
+
+Every `wrc` command reads `config/config.yaml` (`--config PATH` for another file). Library
+functions take explicit arguments; only the CLI reads the config.
+
+Python >= 3.13, Ruff line length 100, rules E/F/I/UP/B. Stack: `httpx`, `pydantic`,
+`pandas`/`pyarrow`, `scikit-learn`, `xgboost`, `typer`, `pytest`, `ruff`.
+
+## Python, tests and errors
+
+- Respect the Python version and tooling in `pyproject.toml`; run tests and Ruff with `uv run`.
+- Add or change tests for new behavior and bug fixes. Tests are deterministic and offline: never
+  call the WRC API from a test; use the recorded fixtures and replace network and clock at the
+  boundary.
+- Tests never read `data/` and never write to `output/` or `README.md`.
+- Validate input at the edge of the application. Only catch errors if the code can respond to them
+  meaningfully; log or show errors explicitly and do not hide them behind silent defaults.
+- Run targeted tests during the work and the full relevant suite before finishing. Report
+  honestly which checks were and were not run.
+
+## Layout (target)
+
+```text
+src/wrc_predictor/{cli.py, config.py, paths.py, output.py, data/, features/, models/, evaluation/}
+config/config.yaml
+data/raw/        # raw JSON cache of the API (ignored)
+data/            # compact parquet of finished events (versioned)
+output/predictions/{season}-{event}-{stages}.json, latest.json; output/prediction_history.json
+tests/           # offline, with a small recorded API fixture
+docs/            # one doc per topic
+.github/workflows/{ci.yml, predict.yml}
+```
+
+Once phase 0 creates `docs/development.md`, import it here and keep the layout only there.
+
+## Domain rules that are easy to get wrong
+
+- **No leakage.** A prediction at time T uses earlier events plus data of this event published
+  before T. Mode B at cut-off k uses stages 1..k only. Use `shift(1)` before rolling/expanding
+  per driver; aggregate per (team, event) before shifting team features.
+- **Final-state fields are labels.** Entry `status` (`Entry`, `Retired`, `Rejoined`,
+  `NonStarter`) and `results.json` describe the end of the event. When replaying to cut-off k,
+  derive who is running, retired or rejoined from the stage times up to k.
+- **API usage:** only through the client module: on-disk cache of the raw JSON, at least 0.5 s
+  between requests, one request at a time, a generic User-Agent. No parallel or bulk fetching
+  outside the client.
+- **Raw data stays untouched.** Special cases (interrupted stages, notional or assessed times,
+  rejoined cars, missing start lists or shakedown) are handled and documented in the feature or
+  metric that uses them.
+- **RC1 detection:** check both `eventClasses[].name` and `group.name`; they are swapped in 2022
+  Japan and 2023 Mexico.
+- **Retirements:** `results.json` lists classified finishers only. Cars that rejoin (Rally2
+  rules) are classified, usually far down; "entries minus results" is not the same as "retired".
+- **Stage data:** stage `status` can be `Completed`, `Interrupted` or `Cancelled` (one finished
+  2018 stage still says `Running`). Stage-time `source` is `Default`, `Notional`, `Assessed` or
+  `Rally2`; pace features use `Default` times only.
+- **Start lists are per leg (day):** `startListId` sits on each itinerary leg. Missing for 2018
+  Sweden, 2021 Monte-Carlo and 2023 Estonia; per-car `startDateTime` in `splittimes.json` can
+  rebuild the road order.
+- **Shakedown:** 1–4 runs per car, take the best; missing for some events, so the feature allows
+  missing values and mode A does not wait for it forever.
+- **Times and text:** use itinerary UTC times, never the event timezone (future events have
+  placeholders). Names are double-encoded UTF-8; repair them on ingest, never in the raw cache.
+- **Regulation eras:** 2018–2021 WRC cars, 2022–2026 Rally1 (hybrid until 2024), 2027 WRC27.
+  Car and team features may not transfer across eras.
+- `position_score` (`100 × (1 − MAE / ((k² − 1) / 3k))`) counts only classified RC1 cars,
+  renumbered 1..k, as in F1-Predictor. Other metrics rank non-classified cars last by stage
+  reached.
+- **Fair comparisons:** compare models and baselines only on identical events and cut-offs, with
+  chronological splits. Hyperparameters and model choice are made on validation events
+  (≤ 2023); the holdout (≥ 2024) is for reporting only.
+
+## Git
+
+- Remote: `origin` (github.com/wiebemermans/WRC-Predictor), default branch `main`.
+- Before changes, commits or pushes, check the current branch, remote and working tree status;
+  preserve the user's existing changes.
+- Check that the active branch fits the full scope. Work on a feature branch with one of the
+  prefixes `feat/`, `docs/`, `chore/` or `fix/` and a descriptive name, for example
+  `feat/api-client` or `docs/automation`, and merge into `main` via a pull request; do not
+  automatically commit on an existing branch with an unsuitable name.
+- Never silently rename or abandon an existing branch. If switching could move or overwrite
+  changes, stop and ask for confirmation.
+- Commit only files that belong to the agreed change, with a concise, descriptive message. Push
+  only to the verified remote and branch; do not push to `main` unless the user explicitly asks
+  for it.
+- Put the co-author line of the tool that made the change under every commit, literally:
+  - Copilot: `Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>`
+  - Claude: `Co-Authored-By: Claude <noreply@anthropic.com>`; the model name after `Claude`
+    (for example `Claude Sonnet 5.5`) is optional
+- Never commit secrets, credentials, caches or generated files unless the project deliberately
+  versions that output (such as `output/` and the compact parquet history).
+- `PLAN.md` is a local planning file and is not versioned; never add it to a commit.
+- Once the automation exists (roadmap phase 4), the automation bot (`github-actions[bot]`) pushes
+  `output/` and the two automatic blocks in `README.md` directly to `main`. That is a deliberate
+  choice of the user and does not apply to agents. Run `git pull` first before working locally on
+  `output/` or `README.md`: the bot commits there on rally weekends.

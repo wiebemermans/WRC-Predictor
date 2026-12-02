@@ -1,2 +1,62 @@
-# WRC-Predictor
-init
+# WRC Predictor
+
+A machine-learning model that predicts the results of World Rally Championship (WRC) rallies,
+tested with a walk-forward backtest against simple baselines (championship standing, shakedown
+order and, during a rally, the current overall order).
+
+It predicts the final order of the top class (RC1) in two modes:
+
+- **Before the rally:** as soon as the entry list, the start list (road order) and the shakedown
+  times are published.
+- **During the rally:** again after every completed stage, using the stages already driven.
+
+Data: the public, undocumented JSON API behind [wrc.com](https://www.wrc.com). This is a
+personal, non-commercial project and is not affiliated with the WRC, the FIA or Red Bull.
+
+## Latest prediction
+
+<!-- prediction:start -->
+No prediction yet. The first one is planned for **Rallye Monte-Carlo 2027** (21–24 January).
+<!-- prediction:end -->
+
+This block will be updated automatically before the rally and after every completed stage.
+
+## Prediction scores
+
+<!-- score:start -->
+No scored rallies yet.
+<!-- score:end -->
+
+The position score compares the predicted order with the result: 100 is perfect, 0 is as good as
+a random order, and every place off costs points. Only classified cars count. This block will be
+updated automatically after every rally.
+
+## Status
+
+🚧 Work in progress: planning is done, no code yet. The phases, the data source and the deadline
+(a working pipeline with baseline predictions before Monte-Carlo 2027) are in the
+[roadmap](WRC-prediction-model-roadmap.md). Usage instructions follow once the first phases are
+done.
+
+## Transparency
+
+This project is largely developed with the help of a large language model (LLM). The code and
+results are checked with tests, linting and reproducible analyses where possible; LLM use does not
+replace those checks or human review.
+
+## Documentation
+
+- [Roadmap: phases, data source and planning](WRC-prediction-model-roadmap.md)
+- [Project context and working rules for LLMs](CLAUDE.md)
+
+Documentation per topic (data pipeline, evaluation, automation, model) is added to `docs/` as the
+phases are completed.
+
+## Related
+
+- [F1-Predictor](https://github.com/wiebemermans/F1-Predictor): the same approach for Formula 1
+  races, which this project is modelled on.
+
+## License
+
+[MIT](LICENSE)
