@@ -168,12 +168,17 @@ EVENT_TABLES: tuple[str, ...] = tuple(table for table in TABLES if table != "eve
 
 KNOWN_VALUES: Mapping[tuple[str, str], frozenset[str]] = {
     ("stages", "status"): frozenset({"Completed", "Interrupted", "Cancelled", "Running"}),
-    ("stages", "stage_type"): frozenset({"SpecialStage", "SuperSpecialStage", "PowerStage"}),
-    # "ToRun" also appears in finished events (2022 Japan, 2023 Mexico).
-    ("stage_times", "status"): frozenset({"Completed", "DNS", "DNF", "ToRun"}),
+    ("stages", "stage_type"): frozenset(
+        {"SpecialStage", "SuperSpecialStage", "PowerStage", "HeadToHeadSuperSpecialStage"}
+    ),
+    # "ToRun" also appears in finished events (2022 Japan, 2023 Mexico); "Problem" and "Running"
+    # in 2018-2019 events.
+    ("stage_times", "status"): frozenset(
+        {"Completed", "DNS", "DNF", "ToRun", "Problem", "Running"}
+    ),
     ("stage_times", "source"): frozenset({"Default", "Notional", "Assessed", "Rally2"}),
     ("entries", "final_status"): frozenset(
-        {"Entry", "Retired", "Rejoined", "NonStarter", "ForceMajeure"}
+        {"Entry", "Retired", "Rejoined", "NonStarter", "ForceMajeure", "NotAuthorised", "Out"}
     ),
     ("start_lists", "published_status"): frozenset({"Published"}),
 }

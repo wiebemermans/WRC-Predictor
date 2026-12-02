@@ -36,6 +36,7 @@ ITINERARY = "events/212/itineraries/525.json"
 SEASON_DETAIL = "season-detail__seasonId-11.json"
 START_LIST_LEG_4 = "events/212/startLists/994.json"
 SHAKEDOWN_1 = "events/212/shakedowntimes__shakedownNumber-1.json"
+STAGE_TIMES_4070 = "events/212/stages/4070/stagetimes__rallyId-238.json"
 SPLITS_4070 = "events/212/stages/4070/splittimes__rallyId-238.json"
 
 FINAL = datetime(2026, 12, 2, 12, tzinfo=UTC)  # long after 2022 Rally Japan
@@ -377,6 +378,38 @@ def test_unknown_values_and_repaired_texts_warn(setup):
     assert "Sébastien" in set(data.tables["entries"]["driver_first_name"])
 
 
+def server_errors() -> list[httpx.Response]:
+    return [httpx.Response(500, content=b"boom") for _ in range(5)]
+
+
+def test_split_times_server_error_stores_event_without_those_splits(setup):
+    build, _ = setup
+    client, _ = build({SPLITS_4070: server_errors()})
+    data = fetch_event(client, 212, now=FINAL)
+    splits = data.tables["splits"]
+    assert 4070 not in set(splits["stage_id"])
+    assert set(splits["stage_id"]) == set(STAGE_IDS) - {4070}
+    assert len(data.tables["stage_times"]) == EXPECTED_ROWS["stage_times"]
+    assert len(data.warnings) == 1
+    assert data.warnings[0].startswith("split times of stage 4070 unavailable, stored without them")
+
+
+def test_server_error_on_other_stage_endpoint_still_fails(setup):
+    build, _ = setup
+    client, _ = build({STAGE_TIMES_4070: server_errors()})
+    with pytest.raises(WrcApiError):
+        fetch_event(client, 212, now=FINAL)
+
+
+def test_season_stores_event_with_unavailable_split_times(setup, caplog):
+    build, tables_dir = setup
+    client, _ = build({SPLITS_4070: server_errors()})
+    with caplog.at_level(logging.WARNING, logger="wrc_predictor.data.fetch"):
+        assert fetch_seasons(client, tables_dir, 2022, 2022, now=FINAL) == []
+    assert calendar_of(tables_dir)["has_data"].tolist() == [True]
+    assert "split times of stage 4070 unavailable" in caplog.text
+
+
 # ------------------------------------------------------------------ check_event
 
 
@@ -493,7 +526,7 @@ def test_listed_but_empty_event_gets_has_data_false(setup, tmp_path):
 
 def test_resumes_interrupted_backfill_from_cache(setup):
     build, tables_dir = setup
-    broken = {SPLITS_4070: [httpx.ConnectError("connection lost")] * 5}
+    broken = {STAGE_TIMES_4070: [httpx.ConnectError("connection lost")] * 5}
     client, _ = build(broken)
     failures = fetch_seasons(client, tables_dir, 2022, 2022, now=FINAL)
     assert len(failures) == 1
@@ -503,7 +536,7 @@ def test_resumes_interrupted_backfill_from_cache(setup):
 
     resumed, transport = build()
     assert fetch_seasons(resumed, tables_dir, 2022, 2022, now=FINAL) == []
-    missing = [SPLITS_4070, *stage_requests(4074)]
+    missing = [*stage_requests(4070), *stage_requests(4074)]
     assert transport.requests == ["seasons.json", *missing]
     assert calendar_of(tables_dir)["has_data"].tolist() == [True]
     assert len(store.load_table(tables_dir, "stage_times", [2022])) == EXPECTED_ROWS["stage_times"]

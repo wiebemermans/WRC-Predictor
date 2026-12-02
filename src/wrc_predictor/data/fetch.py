@@ -19,7 +19,7 @@ from pathlib import Path
 import pandas as pd
 
 from wrc_predictor.data.calendar import final_from, is_final, season_fresh_after
-from wrc_predictor.data.client import WrcClient
+from wrc_predictor.data.client import WrcApiError, WrcClient
 from wrc_predictor.data.models import (
     Entry,
     EventDetail,
@@ -206,6 +206,7 @@ def fetch_event(
     stage_times: dict[int, list[StageTime]] = {}
     stage_results: dict[int, list[RallyResult]] = {}
     split_times: dict[int, list[SplitTime]] = {}
+    split_warnings: list[str] = []
     params = {"rallyId": rally.rally_id}
     for stage_id in _stage_ids_to_fetch(itinerary, now):
         stage_base = f"{base}/stages/{stage_id}"
@@ -215,8 +216,22 @@ def fetch_event(
         stage_results[stage_id] = validate(
             list[RallyResult], get(result_path, params), what=result_path
         )
+        # Split times are the one endpoint that may fail without failing the event: they are not
+        # needed for the result or the stage times, and one upstream fault (2018 Rally de
+        # Portugal SS1 answers HTTP 500 forever) must not block storing an event. A failed
+        # response is not cached, so a --force rebuild requests it again.
         split_path = f"{stage_base}/splittimes.json"
-        split_times[stage_id] = validate(list[SplitTime], get(split_path, params), what=split_path)
+        try:
+            split_times[stage_id] = validate(
+                list[SplitTime], get(split_path, params), what=split_path
+            )
+        except WrcApiError as error:
+            # The caller logs or prints the event's warnings; this is only the detail.
+            log.debug("%s: split times of stage %d unavailable: %s", label, stage_id, error)
+            split_times[stage_id] = []
+            split_warnings.append(
+                f"split times of stage {stage_id} unavailable, stored without them ({error})"
+            )
 
     raw = RawEvent(
         season=season,
@@ -233,7 +248,7 @@ def fetch_event(
         split_times=split_times,
     )
     tables, repaired = parse_event(raw)
-    warnings = check_event(tables, final=final, label=label, repaired=repaired)
+    warnings = check_event(tables, final=final, label=label, repaired=repaired) + split_warnings
     return EventData(
         season=season,
         event_id=event_id,
