@@ -17,9 +17,11 @@ dist/
 htmlcov/
 coverage.xml
 
-# Raw API cache (fetched locally with `wrc fetch`); the compact parquet of finished events is
-# versioned, see the roadmap (phase 2)
+# Raw API cache (fetched locally with `wrc fetch`); the compact parquet of finished events in
+# data/tables/ is versioned (see docs/data_pipeline.md)
 data/raw/
+# Leftovers of an interrupted atomic write
+data/**/*.tmp
 
 # Trained models (can be rebuilt with `wrc train`)
 output/models/
