@@ -125,17 +125,17 @@ terms of service found.
 - [x] README with purpose, data source, status and the two automatic blocks (empty for now)
 - [x] `CLAUDE.md` with the project context and the working rules for LLMs
 - [x] This roadmap
-- [ ] Initialize the project:
+- [x] Initialize the project in the repo root (`--name`, not a path, so uv creates no subfolder):
 
   ```powershell
-  uv init --package wrc-predictor
+  uv init --package --name wrc-predictor
   uv add httpx pydantic pandas numpy pyarrow scikit-learn xgboost pyyaml typer
   uv add --dev pytest pytest-cov ruff pre-commit
   ```
 
-- [ ] Folder structure (see "Target structure") with an empty `__init__.py` in every package folder; `.gitkeep` in `data/` and `output/`
-- [ ] Console script `wrc = "wrc_predictor.cli:app"` with a placeholder command
-- [ ] **Documentation updated:** development environment, project layout and quality commands in `docs/development.md`; `CLAUDE.md` imports it instead of its own layout block.
+- [x] Folder structure (see "Target structure") with an empty `__init__.py` in every package folder; `.gitkeep` in `data/` and `output/` (`config/` and `.github/workflows/` follow in phases 2 and 1, when they get content)
+- [x] Console script `wrc = "wrc_predictor.cli:app"` with a placeholder command (`wrc version`), covered by `tests/test_cli.py`
+- [x] **Documentation updated:** development environment, project layout and quality commands in [`docs/development.md`](docs/development.md); `CLAUDE.md` imports it instead of its own layout block.
 
 **Done when:** `uv run wrc --help` works and the repo is on GitHub.
 
