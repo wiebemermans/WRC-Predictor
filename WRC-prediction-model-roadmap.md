@@ -152,7 +152,7 @@ single live event.
 - [x] CLI: `wrc fetch --start 2018 --end 2026` (skip finished seasons, refresh the current one) and `wrc fetch --event {id}`
 - [x] `config.py` with `config/config.yaml` (seasons, API pause, paths); validation rejects unknown keys
 - [x] Small recorded fixture (one complete event, trimmed) in `tests/fixtures/`; all tests offline
-- [ ] Merged into `main`
+- [x] Merged into `main`
 - [x] **Documentation updated:** client, cache, rules for using the API, endpoints and quirks in `docs/data_pipeline.md`; tables, columns and which columns are labels in `docs/data_schema.md`. The "Data source" section of this roadmap then only links there.
 
 **Done when:** `uv run wrc fetch` delivers parquet for all events since 2018 and the tests pass.
