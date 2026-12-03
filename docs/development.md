@@ -44,12 +44,14 @@ This is the only complete layout of the project, per folder and module. Every ph
 - `data/`: local data. `data/raw/` is the raw JSON cache of the WRC API and is not in Git;
   `data/tables/` holds the compact parquet tables (`{table}/{season}/{event_id}.parquet` plus
   `events/{season}.parquet`) and is deliberately versioned, see
-  [Why the tables are committed](data_pipeline.md#why-the-tables-are-committed).
+  [Why the tables are committed](data_pipeline.md#why-the-tables-are-committed). The automation
+  also commits there (events that became final).
 - `output/`: predictions, backtest results and the prediction history, deliberately kept in Git.
   `output/backtests/` (the baseline backtest, written by `wrc backtest`, see
-  [evaluation.md](evaluation.md)) exists since phase 3; predictions and the prediction history
-  follow with the automation *(planned, phase 4)*. `output/models/` (trained models) is not in
-  Git.
+  [evaluation.md](evaluation.md)) exists since phase 3; `output/predictions/` (one JSON file per
+  prediction plus `latest.json`) and `output/prediction_history.json` are written by the
+  automation, see [automation.md](automation.md) and [usage.md](usage.md). `output/models/`
+  (trained models) is not in Git.
 - `docs/`: the documentation per topic; the overview is in the [README](../README.md).
 - `tests/`: offline tests, one file per module area. Tests never call the WRC API, never read
   `data/` and never write to `output/` or `README.md`. `tests/conftest.py` holds the network
@@ -57,43 +59,59 @@ This is the only complete layout of the project, per folder and module. Every ph
   Rally Japan that the tests replay. `tests/event_builder.py` builds small synthetic events
   (entries, stages, stage times, stage results, shakedown) for the evaluation tests. The
   evaluation tests are `test_metrics.py`, `test_replay.py`, `test_target.py`, `test_frames.py`,
-  `test_baselines.py` and `test_backtest.py`.
+  `test_baselines.py` and `test_backtest.py`. The automation tests are `test_predict.py` (building
+  and writing predictions), `test_history.py` (`wrc evaluate`), `test_readme.py` (`wrc readme`),
+  `test_live.py` (the decision logic of `wrc predict --next` and the dry run over the recorded
+  2022 Rally Japan) and `test_workflows.py` (the workflows against the CLI).
 - `.github/workflows/`: the CI workflow [`ci.yml`](../.github/workflows/ci.yml), see [CI](#ci), and
-  the scheduled `predict.yml` *(planned, phase 4)*.
+  the scheduled [`predict.yml`](../.github/workflows/predict.yml), see
+  [automation.md](automation.md).
 - `CLAUDE.md`: project context and working rules for LLMs that work on the code.
 - `WRC-prediction-model-roadmap.md`: the roadmap with the progress per phase.
 
 ### `src/wrc_predictor/`
 
 - `cli.py`: the Typer app behind `wrc`: `wrc version`, `wrc fetch` (`--start`, `--end`,
-  `--force`, `--event ID`) and `wrc backtest` (`--suite baselines`); the commands `predict`,
-  `evaluate` and `readme` follow in phase 4. Only the CLI reads the configuration; library
-  functions receive explicit arguments.
-- `config.py`: loading and validating `config/config.yaml`, including `paths.output_dir` and
-  `backtest.first_season`.
+  `--force`, `--event ID`), `wrc backtest` (`--suite baselines`), `wrc predict --next`,
+  `wrc evaluate` and `wrc readme`, see [usage.md](usage.md#commands). Only the CLI reads the
+  configuration and the clock; library functions receive explicit arguments.
+- `config.py`: loading and validating `config/config.yaml`, including `paths.output_dir`,
+  `backtest.first_season` and the `predict` section.
 - `paths.py`: path constants.
-- `output.py`: atomic writing of files.
+- `output.py`: atomic writing of files and the JSON helpers of `output/` (`write_json`,
+  `read_json`, `write_json_if_changed`, which ignores `generated_at`).
+- `live.py`: the decision logic of `wrc predict --next`: the live cut-off, mode A and mode B rules
+  and the observation log, see [automation.md](automation.md#how-wrc-predict---next-decides).
+- `readme.py`: the two automatic blocks in `README.md` (`wrc readme`), see
+  [usage.md](usage.md#readme-blocks-wrc-readme).
 - `data/`: the data pipeline, see [data_pipeline.md](data_pipeline.md):
   - `client.py`: the only module that talks to the WRC API.
   - `cache.py`: the raw JSON cache in `data/raw/`.
   - `models.py`: pydantic models of the API responses.
   - `schema.py`: the table schemas and `conform`.
   - `parse.py`: API responses to tables.
-  - `calendar.py`: the calendar, the final-event rule, the surfaces and the rally key (the same
-    rally across seasons, for the previous-edition baseline).
+  - `calendar.py`: the calendar, the final-event rule, the prediction window and the next event
+    (for the automation), the surfaces and the rally key (the same rally across seasons, for the
+    previous-edition baseline).
   - `store.py`: the parquet store in `data/tables/`.
   - `fetch.py`: orchestration of `wrc fetch`.
 - `features/`: feature engineering for mode A and mode B *(planned, phases 7–8)*.
 - `models/`: the predictors; see [evaluation.md](evaluation.md#baselines):
   - `baselines.py`: the `Predictor` contract and the baselines (championship, previous edition,
     shakedown, entry list, current order).
-  - Models, training and predicting *(planned, phases 7–8)*.
+  - `predict.py`: one event's prediction (mode A and mode B payloads) and the files in
+    `output/predictions/`, see
+    [usage.md](usage.md#prediction-files-outputpredictionsseason-round-stagesjson).
+  - Models and training *(planned, phases 7–8)*.
 - `evaluation/`: how a prediction is judged, see [evaluation.md](evaluation.md):
   - `metrics.py`: the metrics and the position score.
   - `replay.py`: the stage cut-off replay (state of the RC1 field after stage k).
   - `target.py`: the labels of an event: final order, classified, points.
-  - `frames.py`: the mode A frame and the cut-off frame, one row per car.
+  - `frames.py`: the mode A frame (also without labels, for a live event) and the cut-off frame,
+    one row per car.
   - `backtest.py`: the walk-forward backtest and its CSV output.
+  - `history.py`: scoring the saved predictions against the stored results (`wrc evaluate`), see
+    [evaluation.md](evaluation.md#live-predictions-and-their-scores).
 
 ## Quality checks
 
@@ -137,6 +155,12 @@ on every push to `main`, on Ubuntu:
 
 Pushes and pull requests that only change Markdown files, `docs/` or `LICENSE` do not start CI
 (`paths-ignore`). If any other file changes, all steps run.
+
+`predict.yml` is the second workflow: it runs `wrc fetch`, `predict --next`, `evaluate` and
+`readme` every hour and commits to `main` (see [automation.md](automation.md)). It has no tests
+step of its own; `tests/test_workflows.py` checks in CI that every `wrc` command and option in
+the workflows exists, that the commands run in the right order, and that only `main` is committed
+to. Commits by the bot start no CI.
 
 If CI ever becomes a required check for `main`, a docs-only pull request stays "pending" and cannot
 be merged. Then adjust the workflow configuration.

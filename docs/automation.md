@@ -1,0 +1,362 @@
+# Automation with GitHub Actions
+
+The scheduled workflow `predict.yml` lets the project run itself during a rally. Every hour it
+fetches the data, predicts the next rally as far as the live data allows (the baselines are the
+"model" until phases 7-8), scores the saved predictions of finished rallies, updates the two
+automatic blocks in the README and commits what changed to `main`. All computation happens in
+GitHub Actions; the result is JSON in `output/`, the parquet tables in `data/tables/` and two
+blocks in `README.md`. How to read those files is in [usage.md](usage.md); the settings of the
+decision logic are in [usage.md](usage.md#configuration-configconfigyaml).
+
+Phase 4 delivers the automation with baseline predictions. How the live API really behaves during
+a rally is not measured yet: that is phase 5 (Rallye Monte-Carlo, 21-24 January 2027), see
+[Points of attention](#points-of-attention).
+
+## Overview
+
+| Workflow | When | What | Commits to `main` |
+|---|---|---|---|
+| [`predict.yml`](../.github/workflows/predict.yml) ("Prediction") | every hour, every day, at :17 UTC; manually; on a pull request that changes this workflow | `wrc fetch`, `wrc predict --next`, `wrc evaluate`, `wrc readme` | `output/predictions/*.json` (including `latest.json`), `output/prediction_history.json`, the tables of newly final events and the current season's calendar in `data/tables/`, and the two blocks in `README.md` |
+| [`ci.yml`](../.github/workflows/ci.yml) | every push to `main` and every pull request (not for Markdown-only changes) | lint and tests, see [development.md](development.md#ci) | never |
+
+If nothing new arrives, no file changes and no commit follows. So there are many runs and, for most
+of the year, no commits at all; during a rally there is about one commit per completed stage, see
+[When a commit happens](#when-a-commit-happens).
+
+## Schedule
+
+`predict.yml` runs every hour, every day, at minute 17 UTC (`cron: "17 * * * *"`). `wrc predict
+--next` decides from the calendar whether there is anything to do, so the schedule does not need
+to know when a rally is. The reasons for this schedule:
+
+- **Not only Thursday to Monday.** A rally can start earlier: 3 of the 111 events in 2018-2026
+  started on a Wednesday, and Rally Saudi Arabia 2025 ran its first stage on Wednesday 17:35 UTC.
+  The prediction window opens at 00:00 UTC on the day before the start date (see
+  [How `wrc predict --next` decides](#how-wrc-predict---next-decides)), so the first runs of that
+  rally come on Tuesday.
+- **Also Tuesday.** An event becomes final at 00:00 UTC two days after its finish date. An event
+  with a Sunday finish is final on Tuesday 00:00 UTC; the first run after that (Tuesday 00:17)
+  stores it with `wrc fetch` and scores it. A schedule that stops on Monday would leave that to
+  Thursday.
+- **Hourly, at :17.** A stage completes at any hour, and GitHub drops or delays scheduled runs now
+  and then, so more attempts are better. The minute is odd because GitHub is busiest on the full
+  hour.
+- **Cheap when idle.** A run without work takes about a minute (installing, then 2 API requests by
+  `wrc fetch`: `seasons.json` and the calendar of the current season) and a public repository has
+  unlimited Actions minutes. `wrc predict --next` makes no API request outside the prediction
+  window.
+
+The roadmap originally planned `17 * * * 0,1,4,5,6` (Thursday to Monday); the points above are
+why it is every day (decided 3 December 2026).
+
+## How `wrc predict --next` decides
+
+`wrc predict --next` is `predict_next` in `src/wrc_predictor/live.py`. `--next` is required
+(without it the command exits with code 2). A run makes at most one prediction file.
+
+1. **Calendar.** Read the calendar of the current year (`now.year`, UTC) from `data/tables/`. A
+   missing calendar is an error (`No calendar for 2027 ...; run wrc fetch first`): the `wrc fetch`
+   step before it normally writes it.
+2. **Next event.** The first event of the calendar, by start date and then event id, that is not
+   final at `now`. If there is none: nothing to do (`no event left in the {year} calendar`).
+   Events without a start or finish date are skipped with a warning.
+3. **Window.** The event is predicted from 00:00 UTC on the day before its start date until it is
+   final (00:00 UTC two days after its finish date, end excluded). Before the window opens: nothing
+   to do, and **no API request**. The first stage starts at most 17.5 h before the start date (00:00
+   UTC; 2022 Croatia has an odd API date) and the last stage at most 34.3 h after the finish date
+   (2019 Finland), so the window covers all 111 events of 2018-2026. After the window the event is
+   final and no longer "next".
+4. **Fetch the event fresh.** `fetch_event` (see [data_pipeline.md](data_pipeline.md#live-behaviour))
+   asks the API for every response, uses no cached copy and stores no table. A stage whose first
+   car is due after `now` is not requested. The run logs what it saw (the observation log, see
+   [Live behaviour](data_pipeline.md#live-behaviour)) and every warning of the fetch. If the
+   event is already final the run does nothing (`wrc fetch` stores it).
+5. **Entries.** No entry list or itinerary yet: nothing to do (`has no entry list yet`). Entries
+   but no RC1 entry: an error. That means the RC1 detection needs an update (the WRC27 cars of
+   2027 may be classed differently), see [Troubleshooting](#troubleshooting).
+6. **Stale standings.** Earlier events of the season that are final at `now` but not stored (no
+   `has_data` in the calendar) make the championship standing stale. One warning names them; the
+   run goes on. In the workflow this only happens when `wrc fetch` failed or the event has not
+   been stored yet.
+7. **Saved predictions of this event.** The files in `output/predictions/` whose `event.event_id`
+   equals this event's id (matched on the id inside the file, not on the name). An unreadable file
+   is an error.
+8. **Live cut-off** and then mode A or mode B, below.
+
+### The live cut-off
+
+The cut-off `k` is the stage index (driving order, as in
+[evaluation.md](evaluation.md#stage-cut-off-replay)) of the last stage in driving order whose status is `Completed` or `Interrupted` and that has at
+least one RC1 time. Stages after it are ignored: a stage that is still running, with the times of
+the first cars only, is never the cut-off, so the cars that have not driven it yet are not taken
+for retired. Earlier stages with RC1 times count whatever their status, so a stale `Running` status
+cannot block later cut-offs. `stages_completed` is the number of stages up to `k` with an RC1
+time, so a cancelled stage does not count. Before the replay the stage-time and stage-result rows
+after `k` are dropped, so nothing after the cut-off can change a prediction.
+
+### Mode A: before the first stage
+
+No cut-off yet, so the prediction before the first stage.
+
+- The cars are the RC1 cars on the start list of the first stage's leg (the cars that started in
+  103 of the 104 events that have that start list; exception: 2023 Chile, where one listed car did
+  not start SS1). The RC1 entry list matches the starters in only 92 of 111 events (non-starters),
+  and 7 events lack the first leg's start list. Without that start list the car set is every RC1
+  entry. See [evaluation.md](evaluation.md#live-predictions-and-their-scores).
+- The prediction is **recomputed on every run until the first stage's planned start**
+  (`firstCarDueDateTime`) and rewritten only when its content changes (a late start list or
+  shakedown). `generated_at` does not count, so an unchanged recomputation writes nothing.
+  The shakedown is not waited for: without shakedown times the prediction is made without them,
+  and a later run rewrites it when they appear.
+- From the first stage's planned start (or as soon as any RC1 stage time exists) mode A is
+  **frozen**: it is never rewritten.
+- If no mode A exists when the first stage has started (the automation was off, or the entry list
+  appeared late), it is written once as long as no stage is completed. Once a stage is completed, a
+  missing mode A is skipped with a warning (`no mode A before the first completed stage;
+  skipped`): a stage result is known by then, so it would no longer be a prediction before the
+  rally.
+
+### Mode B: after a completed stage
+
+- One prediction per `stages_completed`, written once (`overwrite=False`): the file of a cut-off
+  that exists is never touched.
+- **Only the newest cut-off.** If the highest saved `stages_completed` of this event is at least
+  the current number, there is nothing new. Otherwise the run predicts the newest cut-off only; a
+  cut-off that was missed because runs were dropped or delayed is not filled in afterwards (the
+  file names then skip a number, for example `01` then `03`).
+- The cars are the car set of the replay of the stages up to `k`: the RC1 cars with a stage-time
+  row that is not `DNS` on the first stage with times, as in the backtest (see
+  [evaluation.md](evaluation.md#car-set-and-target)). So the cars that really started, not the
+  start list; a car listed in mode A that did not start is gone.
+- The history for the model (cut-off frames of all stored events, with labels) is built on every
+  mode B run: about 50 s on the full data. A mode A run builds only the mode A frames: about 15 s.
+
+### The messages and exit codes
+
+The CLI prints `decision.message` on stdout; the log (INFO and up) goes to stderr.
+
+| Message | Meaning | Exit code |
+|---|---|---|
+| `Nothing to do: no event left in the {year} calendar` | Every event of the year is final. | 0 |
+| `Nothing to do: next event is {name} ({season}, round {n}); its window opens {date} UTC` | Before the window; no API request. | 0 |
+| ``Nothing to do: {name} ({season}, round {n}) is final; `wrc fetch` stores it`` | The event just became final. | 0 |
+| `Nothing to do: ... has no entry list yet` | No entries or itinerary published yet. | 0 |
+| `Nothing to do: mode A of ... is final: the first stage has started` | Mode A exists and is frozen. | 0 |
+| `Nothing to do: mode A of ... is unchanged` | Recomputed before the first stage, same content. | 0 |
+| `Nothing to do: no new completed stage; latest prediction after {n} stage(s)` | No stage completed since the latest prediction. | 0 |
+| `Mode A written: {path}` | A mode A file was written or rewritten. | 0 |
+| `Mode B written after {code} ({n} stages completed): {path}` | A mode B file was written. | 0 |
+| ``No calendar for {year} in {dir}; run `wrc fetch` first`` | No calendar of the current year in `data/tables/`. | 1 |
+| `... has entries but no RC1 entry: the RC1 detection probably needs an update (WRC27 cars?)` | See [Troubleshooting](#troubleshooting). | 1 |
+| `{file} belongs to event X, not event Y: the calendar was probably renumbered` | A prediction file of another event has this name. Nothing is overwritten. | 1 |
+| `{file} is not valid JSON ...` | A saved prediction file is unreadable. | 1 |
+| `WRC API not reachable or failing: ...`, a data-quality or API-shape error | The fetch failed. | 1 |
+| `--next is required ...` | The option is missing. | 2 |
+
+Warnings that do not stop the run: the fetch warnings of the event (`{name}: ...`, for example
+legs without a start list or no shakedown), `Final but not stored: ... The standings are stale`,
+and `no mode A before the first completed stage; skipped`.
+
+## What the workflow does
+
+1. **Checkout** of the latest state of the branch at the start of the job
+   (`ref: ${{ github.ref }}`), with the full history (`fetch-depth: 0`) so that `git pull --rebase` works. Without that `ref`,
+   GitHub takes the commit of the moment the run was created, and a run that waited in the queue
+   would not see the commit of the run before it.
+2. **uv**: `astral-sh/setup-uv` with its own cache (`cache-suffix: automation`) and `uv sync
+   --locked`, with `UV_NO_DEV=1` (no pytest or ruff, also not with `uv run`).
+3. **The four wrc steps**, each with `continue-on-error: true`:
+   `uv run wrc fetch`, `uv run wrc predict --next`, `uv run wrc evaluate` and `uv run wrc readme`.
+   A failing step must not stop the later ones (a failed fetch still leaves something to predict
+   from, a failed prediction still leaves results to score) nor the commit of what did work.
+4. **Commit to main**, only on `main` (`if: github.ref == 'refs/heads/main'`): `git add output/
+   README.md data/tables/`; if nothing is staged the step stops. Otherwise a commit by
+   `github-actions[bot]` with the message `update predictions and data: <file names>` (base names,
+   de-duplicated, the first ten), `git pull --rebase origin main` and `git push origin HEAD:main`.
+   On a pull request or another branch nothing is ever committed.
+5. **Artifacts.** `raw-api-responses-<attempt>` (the raw API responses of this run,
+   `data/raw/events/`, kept 30 days) always. Outside `main` also `output` (`output/predictions/`,
+   `output/prediction_history.json` and `README.md`), so a change to the workflow can be tested on
+   its own pull request.
+6. **Fail if a step failed.** The last step fails the run (`::error::` line with the outcome of
+   the four steps) if any of them failed. That is why the commit comes before it: the red run
+   tells you something is wrong, and what did work is already on `main`.
+
+The workflow has a `concurrency` group, `output-commit` (pull-request runs have their own group), with
+`cancel-in-progress: false`: one run at a time, a queued run waits instead of being cancelled, so
+no stage of a live rally is skipped because of a slow run. The timeout is 20 minutes.
+
+The raw responses artifact is for phase 5. The cache folder `data/raw/` is not in Git, so without
+the artifact the real responses of a rally weekend would be gone after the run, and with them the
+chance to measure when a stage appears and when times change. Download it with:
+
+```powershell
+gh run list --workflow predict.yml --limit 20
+gh run download <run-id> --name raw-api-responses-1 --dir raw-run
+```
+
+The `.meta.json` next to each body has `fetched_at` and the `x-results-fetched` header, see
+[data_pipeline.md](data_pipeline.md#the-raw-cache-dataraw). (The name ends with the attempt
+number: a rerun keeps the artifact of the earlier attempt.) A run outside `main` produces the
+`output` artifact in the same way (`--name output`).
+
+## When a commit happens
+
+- **Only on a change.** A prediction or history file is only rewritten when its content changes;
+  `generated_at` does not count. So `generated_at` is the moment this content first appeared, and a
+  rerun without news writes nothing and commits nothing. The README is rewritten only when a block
+  changes, and `wrc fetch` writes a table file only when its bytes change.
+- **Mode A rewrites before the first stage.** Mode A may be rewritten, and committed again, as
+  long as the first stage has not started and a start list or the shakedown changes. After that it
+  is frozen.
+- **Mode B files are written once.** Every cut-off gets one file, in the first run after the stage
+  is completed, and is never rewritten.
+- **`data/tables/` when an event becomes final.** At 00:00 UTC two days after the finish date
+  `wrc fetch` stores the event (nine tables and the updated calendar of the season, about 125 kB),
+  which takes about 70 requests, so roughly a minute and a half. In the same run `wrc evaluate`
+  scores the event and `wrc readme` shows the score and the result column. The calendar of the
+  current season is also rewritten when the API changes it (a new round, a changed date).
+
+What to expect during one rally of about 17 stages:
+
+| Moment | Commit |
+|---|---|
+| The window opens, and the entry list and start list are published | The mode A file, `latest.json` and the prediction block in the README. |
+| Before the first stage, start list or shakedown news | The rewritten mode A file (and `latest.json`, README). |
+| After each completed stage | The mode B file, `latest.json` and the prediction block. About 17 commits. |
+| The event is final (Tuesday 00:00 UTC for a Sunday finish) | The tables, the calendar, `prediction_history.json` and the README (score block and `Result` column). |
+
+The commit message names the files, for example `update predictions and data: 2027-01-05.json
+latest.json README.md`.
+
+## Permissions and secrets
+
+No secrets are needed: the WRC API needs no key. The workflow asks for `contents: write` for the
+automatic `GITHUB_TOKEN` and nothing else, so it can push. The bot pushes directly to `main` and
+touches only `output/`, `data/tables/` and the two automatic blocks in `README.md`. That is a
+deliberate choice of the project owner (decided 3 December 2026); the rule "never push to `main`"
+for agents in [CLAUDE.md](../CLAUDE.md) does not apply to the bot. A push with `GITHUB_TOKEN`
+starts no other workflow, so a bot commit starts no CI. That is no loss: the bot changes no code.
+
+`main` has no branch protection. If it gets one, the bot needs an exception, or the workflow must
+commit to a separate branch.
+
+## Generated files
+
+| File | Written by | Content |
+|---|---|---|
+| `output/predictions/{season}-{round:02d}-{stages:02d}.json` | `wrc predict --next` | One prediction ([contract](usage.md#prediction-files-outputpredictionsseason-round-stagesjson)); `stages` is the number of stages completed, `00` is mode A. |
+| `output/predictions/latest.json` | `wrc predict --next` | Byte copy of the chronologically latest prediction file. |
+| `output/prediction_history.json` | `wrc evaluate` | Every saved prediction of a stored event next to the result, with scores ([contract](usage.md#prediction-history-outputprediction_historyjson)). |
+| `README.md` (prediction block) | `wrc readme` | The latest prediction, with a link to its JSON file; with a `Result` column once the event is scored. |
+| `README.md` (score block) | `wrc readme` | The position score of the last scored rally and the average. |
+| `data/tables/events/{season}.parquet` | `wrc fetch` | The calendar of the current season. |
+| `data/tables/{table}/{season}/{event_id}.parquet` | `wrc fetch` | The nine tables of an event that has become final ([data_schema.md](data_schema.md)). |
+
+`output/backtests/` is not written by the workflow (run `wrc backtest` yourself, see
+[evaluation.md](evaluation.md#walk-forward-backtest)).
+
+## Running manually
+
+Via the Actions tab, then the workflow, then "Run workflow" (only on the default branch), or with
+the GitHub CLI:
+
+```powershell
+gh workflow run predict.yml                    # as the schedule does
+gh run list --workflow predict.yml             # recent runs
+gh run view <run-id> --log                     # the log of a run
+gh run rerun <run-id>                          # rerun a failed run
+gh workflow list --all                         # shows whether predict.yml is disabled
+gh workflow enable predict.yml                 # re-enable it
+```
+
+Run manually (for example because scheduled runs were dropped) as soon as you see that a stage is
+completed on wrc.com. The same commands work locally, see [usage.md](usage.md#commands):
+
+```powershell
+git pull                      # first: the bot commits to output/, data/tables/ and README.md
+uv run wrc fetch              # also stores events that became final
+uv run wrc predict --next
+uv run wrc evaluate
+uv run wrc readme
+```
+
+Do `git pull` first. The bot commits to `output/`, `data/tables/` and `README.md` whenever a rally
+runs or becomes final, and a local prediction of a stage that the bot already predicted gives a
+conflict otherwise. A local `wrc predict --next` also writes to your own `data/raw/`.
+
+## Points of attention
+
+- **Delayed or dropped runs.** GitHub guarantees no exact start time for scheduled workflows; under
+  load they slip or are dropped without a trace in the list of runs. The next run catches up, but
+  with only the newest cut-off: a missed stage has no mode B file. That is why the workflow runs
+  every hour, and why you can start it by hand.
+- **Default branch only.** Scheduled workflows run only from the workflow file on the default
+  branch (`main`). `predict.yml` does nothing until it is merged.
+- **Disabled after 60 days.** In a public repository GitHub disables scheduled workflows after 60
+  days without repository activity (commits), and it emails in advance. The winter break between
+  seasons is longer than that. Before the first rally of a season, check `gh workflow list --all`
+  and re-enable with `gh workflow enable predict.yml` if needed; a commit that changes the cron of
+  the workflow also re-enables it.
+- **Live behaviour is not measured yet** (phase 5). Unknown: how soon after the last car a stage
+  appears, whether times are provisional, when the status of a stage changes to `Completed` and
+  when `publishedStatus` of a start list changes. A stage is only `Completed` for the field as a
+  whole, so mode B probably comes after the whole field has finished the stage, perhaps one or two
+  hours after the RC1 cars. The raw-response artifact of every run and the observation lines in the
+  log are the data for that.
+- **A mode B run is slow.** Fetching the stage data takes about 3 requests per started stage
+  (at least 0.5 s each) and building the history about 50 s, so a run late in a rally takes one to
+  two minutes. Well within the 20 minutes.
+- **A renumbered calendar.** The round number is in the file name and the event id inside the
+  file. If the API renumbers rounds, the run stops with an error rather than overwriting the file
+  of another event, see [Troubleshooting](#troubleshooting).
+- **A missing mode A is a warning, not an error.** If the entry list appears only after the first
+  stage has started and a stage is already completed, there is no mode A for that rally and the
+  run stays green. Look for `no mode A before the first completed stage; skipped` in the log.
+
+## Dry runs
+
+Two checks showed that the whole chain works. Only the first is part of the test suite.
+
+**The offline dry run** (`tests/test_live.py`, the tests named `test_dry_run_*`). The recorded 2022
+Rally Japan (`tests/fixtures/api/`) is served through a real `WrcClient` with a fake clock, next to
+two synthetic earlier events as history. `predict_next` walks over `now` from 8 November 2022 12:00
+UTC to 15 November 06:00 UTC, every midnight and hourly around the window edges and around the first
+step after each stage is due. The test checks that:
+
+- nothing is requested before the window opens (9 November 00:00 UTC) or after it;
+- exactly one mode A file is written, at the first step in the window, and never rewritten;
+- exactly one mode B file is written per cut-off, at the first step after the stage's first car is
+  due: 1, 2, 3 and 4 stages completed (SS1, SS2, SS16, SS19; SS13 is cancelled);
+- every other step says "Nothing to do";
+- after storing the event (`fetch_single_event`), `wrc evaluate` scores 1 event with 5 predictions,
+  the prediction after SS19 picks the winner, and `wrc readme` fills both blocks in a temporary
+  README and finds nothing to change the second time.
+
+Two variants cover dropped runs (only the newest cut-off is written: `01` then `03`) and a first run
+after SS1 (no mode A, mode B `01`, one warning).
+
+**A one-off check on the real API** (3 December 2026, a manual check, not part of the tests). 2026
+Rally Italia Sardegna was replayed through the real API with a simulated clock at three moments:
+before SS1, after SS6 and after SS17. Mode A and mode B after SS6 and after SS17 were written as
+expected, 99 API requests in total (10 before the first stage, then 3 per started stage). The mode B
+runs took 60 to 80 s locally, mostly building the cut-off history. `wrc evaluate` gave a position
+score of 52 before the start and 64 on average during the rally (2 mode B predictions). This checks
+the code against the real API format, not the live timing of a rally, which is still unknown.
+
+## Troubleshooting
+
+| What you see | Cause and solution |
+|---|---|
+| Red run at "Fetch data" | The API is temporarily unreachable or limits the number of requests (the client retries 429, 5xx and transport errors up to five times), or an event breaks a data-quality rule. Read the log of the step. The other steps still ran. Start the run again (`gh run rerun`). |
+| Red run at "Predict" with `No calendar for {year}` | `data/tables/events/{year}.parquet` is missing: `wrc fetch` failed, or the API does not list the season yet (at New Year). Fix the fetch and run again. |
+| Red run at "Predict" with `has entries but no RC1 entry` | The entry list is there but no entry is RC1. Probably the group or class names of the WRC27 cars of 2027 differ. Look at `data/raw/events/{id}/rallies/{rallyId}/entries.json` (the artifact) and update the RC1 detection in `data/parse.py`, with a test. Until then there are no predictions for that rally. |
+| Red run at "Predict" with `belongs to event X, not event Y` | The calendar was renumbered: a file of an earlier event has the name of this round. Nothing was overwritten. Check the calendar; then rename or remove the old file by hand, on a branch, and merge. |
+| Red run at "Score saved predictions" | `wrc evaluate` failed: a saved prediction has an unknown `schema_version` or is not valid JSON, or the tables of a scored event are missing. The message names the file. |
+| Red run at "Update README ..." | `README.md` does not have exactly one block between `<!-- prediction:start -->` and `<!-- prediction:end -->` and one between `<!-- score:start -->` and `<!-- score:end -->`, or they overlap, for example after a manual edit. The prediction and the history are still committed. Restore the markers; the next run fills the blocks again. |
+| The commit step fails at `git pull --rebase` | Someone changed the same files at the same time. Start the workflow again: it begins from the latest state and commits only what is still missing. |
+| The push fails with 403 | `GITHUB_TOKEN` may not write. Check Settings, Actions, General, Workflow permissions, and any branch protection on `main`. |
+| No scheduled runs any more | The workflow is disabled (60 days without activity) or is not yet on `main`. `gh workflow list --all`, then `gh workflow enable predict.yml`. |
+| No mode A for a rally | The runs in the window found no RC1 entries or no entry list (the message says `has no entry list yet`), or the automation was not running before the first stage; then the message `no mode A before the first completed stage; skipped` is in the log. |
+| Mode B comes late or skips stages | The stage was `Completed` for the whole field only later, or runs were dropped (only the newest cut-off is predicted). Check the observation lines (`Stage SS5: status ...`) in the log of the runs around it. This is what phase 5 measures. |
+| The README shows an old prediction | `wrc readme` shows the chronologically latest file: the highest (season, round, stages). A file of a later round or a higher number wins. Check `output/predictions/`. |

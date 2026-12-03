@@ -178,7 +178,8 @@ lists per leg, shakedown, results, warnings).
 - A final event is stored, and `has_data` is set in the calendar of its season. This is the way to
   refetch an event after a late amendment of the results.
 - An event that is still running is only fetched and summarised. No table is written, and the CLI
-  logs that the event is not final yet. This is the code path of a live event (phase 4).
+  logs that the event is not final yet. This is also the code path of a live event, see
+  [Live behaviour](#live-behaviour).
 - `--event` cannot be combined with `--start`, `--end` or `--force`.
 
 ### Exit codes and logging
@@ -249,7 +250,7 @@ The tables are about 14 MB for 2018–2026 and grow by about 125 kB per rally.
 
 **Why:**
 
-- **The automation needs history.** The phase 4 bot on GitHub Actions needs earlier events on every
+- **The automation needs history.** The bot on GitHub Actions needs earlier events on every
   prediction: the championship standing and the previous edition of the rally for the baselines,
   later the form and history features of the models. A trained model does not remove that need,
   because its inputs for the rally to predict are computed from earlier events.
@@ -262,8 +263,12 @@ The tables are about 14 MB for 2018–2026 and grow by about 125 kB per rally.
 - **Reproducible results.** The backtests in `output/` are computed from exactly the committed
   data: anyone who clones the repository, and CI, can rerun them without fetching, and a later
   amendment upstream cannot change a published score without showing up as a diff.
-- **No extra machinery.** With the tables in the repository, every run of the bot only fetches the
-  current event: no cache keys, no warm-up run before the season, no long cold start.
+- **No extra machinery.** With the tables in the repository, a run of the bot needs no earlier
+  events from the API: during a rally it only fetches the live event (`wrc predict --next`), and
+  with nothing to do it makes 2 requests (`seasons.json` and the current season's calendar). When
+  an event becomes final, `wrc fetch` stores it (about 70 requests) and the bot commits its
+  tables, together with the updated calendar of the season (decided 3 December 2026). No cache
+  keys, no warm-up run before the season, no long cold start.
 
 **Alternatives that were considered:**
 
@@ -383,12 +388,47 @@ also contains ERC seasons). For reference:
 
 ## Live behaviour
 
-Not verified yet. What is known: each response is fetched upstream and cached for 30 seconds
-(`x-results-fetched` shows when), and the data model has live statuses. The code path for a running
-event exists (`wrc fetch --event ID`: always fresh, no stage that has not started is requested,
-nothing is stored). Not known: how soon after a finish a stage appears, whether times are
-provisional, and when `publishedStatus` of a start list changes. Phase 4 logs this and phase 5
-measures it.
+Not measured yet: no real rally has been followed with the automation (phase 5, Rallye Monte-Carlo
+2027). What exists is the code path and the logging to measure it.
+
+**The live path.** `wrc predict --next` (`live.py`) fetches the next event with `fetch_event` once
+its prediction window is open, which is from 00:00 UTC on the day before its start date until the
+event is final. Outside the window it makes no API request. A fetch in the window is always fresh
+(no `fresh_after`, so no cached response is used), a stage whose first car is due after the moment
+of the fetch is not requested, and nothing is stored in `data/tables/`: the event is only stored by
+`wrc fetch` once it is final. The raw responses are written to `data/raw/` like any other
+response. A run asks for about 10 requests before the first stage (the event, entries, itinerary,
+results, stages, one start list per leg and the shakedown) and for 3 more per stage that has
+started (stage times, results after the stage and split times), so about a minute of pauses late in
+a long rally. The decision logic is in [automation.md](automation.md#how-wrc-predict---next-decides).
+
+**What each run logs** (INFO, a few lines, the input for phase 5):
+
+- the event, season, round, event id and the window;
+- per stage that has started (its first car is due, or it has rows): the code, the status, the
+  number of RC1 times and the `x-results-fetched` header of that stage's `results.json` response
+  (`-` if absent);
+- per leg the start list: `publishedStatus` and the number of cars, or `missing`;
+- the shakedown: the number of runs and of RC1 cars with a run;
+- the live entry statuses of the RC1 cars with counts. These are only logged, never used: they are
+  final-state fields, see [CLAUDE.md](../CLAUDE.md#domain-rules-that-are-easy-to-get-wrong);
+- every warning of the fetch (legs without a start list, no shakedown, ...).
+
+**The raw responses artifact.** The workflow uploads `data/raw/events/` of every run as the
+artifact `raw-api-responses-<attempt>` (30 days). `data/raw/` is not in Git, so without it the real
+responses of a rally weekend would be lost. Each response has a `.meta.json` with `fetched_at`
+and `x-results-fetched`, so the snapshots show what the API returned at each hour. How to download
+it: [automation.md](automation.md#what-the-workflow-does).
+
+**What is known.** Each response is fetched upstream and cached for 30 seconds
+(`x-results-fetched` shows when), and the data model has live statuses.
+
+**What is not known**, and measured in phase 5 from the logs and the artifacts: how soon after the
+last car a stage appears; whether times are provisional and change afterwards (a stage is probably
+`Completed` only when the whole field has finished it, which may be an hour or two after the RC1
+cars); when `publishedStatus` of a start list changes; when the shakedown times appear; whether
+updates arrive per stage or only per leg (then mode B updates per leg, see the roadmap); and
+whether the 2027 entry list is still detected as RC1 with the WRC27 cars.
 
 ## The 2018–2026 backfill
 

@@ -4,7 +4,8 @@
 It was recorded on 2 December 2026 from the WRC API through the project's own client, then cut
 down to a small, internally consistent copy. It has the same layout as the raw cache in
 `data/raw/` (no `.meta.json` files), and `FixtureTransport` in `tests/conftest.py` serves it as if
-it were the API. Tests never read `data/`.
+it were the API. Tests never read `data/`. The fixture is also replayed with a simulated clock,
+hourly around the moments that matter, as the dry run of the automation (`tests/test_live.py`).
 
 ## Trimming rules
 

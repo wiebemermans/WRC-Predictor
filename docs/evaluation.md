@@ -17,6 +17,8 @@ At a glance:
   validation, 2024–2026 is the holdout, only for reporting.
 - Baselines: championship, previous edition, shakedown and entry list (mode A); the current order
   (mode B). Run them with `uv run wrc backtest`.
+- The predictions that the automation really makes are scored against the result with
+  `uv run wrc evaluate`, see [Live predictions and their scores](#live-predictions-and-their-scores).
 
 ## Prediction moments and data contract
 
@@ -59,8 +61,12 @@ stage-time row there that is not `DNS`. This leaves out non-starters and cars th
 start. "Started", not "has a time": a car that went out on that stage and rejoined later only gets
 its (penalty) time there once it rejoins, while a car that went out for good has none; both
 started. The 2018–2026 data has no RC1 car that started later than the first stage with times, so
-the set is the same for mode A and for every cut-off. Live mode A in phase 4 cannot know who starts and will have to predict the RC1 entry list; that
-difference is not measured by the backtest.
+the set is the same for mode A and for every cut-off. Live mode A cannot know who starts: it
+predicts the RC1 cars on the start list of the first stage's leg, which are exactly the starters in
+103 of the 104 events that have that start list (2023 Chile is the exception: one listed car did
+not start SS1). The RC1 entry list would match in only 92 of 111 events (non-starters), and 7
+events lack the first leg's start list, where all RC1 entries are used. That difference is not
+measured by the backtest, see [Live predictions and their scores](#live-predictions-and-their-scores).
 
 **Target** (`evaluation/target.py`, `final_order`). One row per car of the car set, sorted by
 `entry_id`:
@@ -421,3 +427,55 @@ a percentage; `Podium` is `podium_overlap` (0 to 3).
 
 Any model has to beat the mode A baselines on the same events (position score above about 27) and,
 in mode B, the current order at the same cut-offs, on the holdout as well as on validation.
+
+## Live predictions and their scores
+
+The backtest scores every rally afterwards, on the stored tables. Since phase 4 the automation also
+makes real predictions during a rally (`wrc predict --next`, see [automation.md](automation.md)),
+saves them in `output/predictions/` and scores them with `wrc evaluate` once the event is stored.
+The JSON of both is in [usage.md](usage.md#prediction-files-outputpredictionsseason-round-stagesjson).
+
+**Live mode A: the car set.** The cars are the RC1 entries that are on the start list of the leg of
+the first stage in driving order. Without stages, or without start-list rows for that leg (7 events
+in 2018-2026), it is every RC1 entry. A start list without any RC1 entry is logged and treated as
+missing. The prediction can still contain a car that does not start (2023 Chile: one); entries
+that are not on the start list (non-starters) are left out. It is recomputed until the first
+stage's planned start and then frozen, see [automation.md](automation.md#mode-a-before-the-first-stage).
+
+**Live mode B: the cut-off.** The cut-off is the last stage in driving order whose status is
+`Completed` or `Interrupted` and that has at least one RC1 time. A stage that is still running is
+never the cut-off, so cars that have not driven it yet are not taken for retired; earlier stages
+count whatever their status. Before the replay, the stage-time and stage-result rows of every stage
+after the cut-off are dropped, so a half-driven later stage cannot change the state. The car set is
+that of the replay (the RC1 cars that started the first stage with times), and the frame is the
+same cut-off frame as in the backtest, so `stages_completed`, `distance_share` and the state
+columns mean the same. The final-state fields (`entries.final_status`, `results`, the membership
+of `stage_results`) are never read. Only the newest cut-off is predicted per run ([automation.md](automation.md#mode-b-after-a-completed-stage)).
+
+**How `wrc evaluate` scores a saved prediction.** An event is scored as soon as it is stored in
+`data/tables/` (`has_data` in the calendar, set by `wrc fetch` once the event is final). The labels
+are `final_order` of the stored event ([Target](#car-set-and-target)). Only the cars that are in
+both the prediction and the car set count ("only cars in both count", as in F1-Predictor). Within
+them the predicted positions, `final_rank` and `classified_rank` are renumbered 1..n (1..k for the
+classified cars), each in its own order, and then `score_event` computes the same
+[metrics](#metrics), including the position score. Predicted cars that did not start
+(`not_in_result`) and starters the prediction did not know (`not_in_prediction`) are reported in
+the history but do not count. A prediction without any common car is left out with a warning.
+Per event the history keeps the scores of every prediction, the mean over its mode B predictions
+and the summary over all events ([usage.md](usage.md#prediction-history-outputprediction_historyjson)).
+
+**How this differs from the backtest.**
+
+| | Backtest | Live predictions |
+|---|---|---|
+| Data at prediction time | Final data of the event, cut at stage k (the replay). | What the API showed at that hour (not yet measured, see [data_pipeline.md](data_pipeline.md#live-behaviour)): estimated times may still be missing, a stage may be `Completed` late. |
+| Car set | The cars that started the first stage with times, for mode A and mode B. | Mode A: the RC1 cars of the first leg's start list; mode B: the replay's cars. The sets can differ. |
+| Cut-offs | Every stage with RC1 times, 1,789 cut-off predictions. | The cut-offs the automation caught: dropped or delayed runs leave gaps. |
+| Events | All 98 scored events from 2019. | Only events that have a saved prediction and are stored. |
+| Mode A moment | The frame at the first stage. | The last recomputation before the first stage's planned start. |
+| Result | `output/backtests/*.csv` | `output/prediction_history.json` and the README score block. |
+
+So a live score is not directly comparable to a backtest score: they have different events, car
+sets and data quality. Compare models and baselines only within one of them, on identical events
+and cut-offs, as in [Walk-forward backtest](#walk-forward-backtest). The first live scores come
+from Rallye Monte-Carlo 2027.
