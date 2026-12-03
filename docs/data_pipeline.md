@@ -305,11 +305,25 @@ tables](./data_schema.md#deliberately-not-resolved-in-the-tables).
   stages without split points have no start times at all.
 - **Shakedown.** Missing for some events: the endpoint returns HTTP 200 with `[]`. In 2018–2026
   only 2021 Monte-Carlo and 2023 Acropolis have none. The fetch logs a warning, and the `shakedown`
-  table is empty. Cars have one to four runs; all are kept.
+  table is empty. Cars have one to seven runs (92 RC1 cars have five or more); all are kept, and
+  the shakedown baseline uses the best run.
 - **Stage status, stage-time status and source are kept as delivered.** Stage `status` can be
   `Completed`, `Interrupted`, `Cancelled`, or a stale `Running` (one finished 2018 stage still says
   that). Stage-time `status` and `source` are not filtered either; see [Known values per
   column](./data_schema.md#known-values-per-column).
+- **Stage numbers are not chronological** in 2020 Rally Sweden, and stage ids are not ordered at
+  all. The driving order is `(leg_order, number)`; see [Stage cut-off
+  replay](./evaluation.md#stage-cut-off-replay).
+- **`entry_list_order` is 0 for every 2018 entry.** It is treated as missing; from 2019 on it looks
+  like the organiser's seeding (see [Frames](./evaluation.md#frames)).
+- **Rally2 and Assessed penalty times.** A car that rejoins under the Rally2 rules gets a time for
+  every stage it missed (fastest time plus 7 or 10 minutes, source `Rally2` or `Assessed`), entered
+  once it rejoins, so in the final data it describes the future. The tables keep these rows; the
+  replay recognises them, see [The penalty-time
+  rule](./evaluation.md#stage-cut-off-replay).
+- **Late penalties after the final stage appear only in `results`**, not in `stage_results`, in 7
+  events: 2018 Sweden, Portugal and Sardegna; 2019 Chile, Sardegna and Deutschland; 2021 Kenya.
+  See the limitations in [Stage cut-off replay](./evaluation.md#stage-cut-off-replay).
 - **Entry status is a label.** `entries.final_status` describes the end of the event; it is not
   known before. It is stored as `final_status` to say so.
 - **Listed but empty events.** Cancelled rounds can stay in the calendar: 2019 Australia and 2020

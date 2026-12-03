@@ -191,12 +191,15 @@ unique ranks 1..n:
 events as training; the first events are training history only. Validation ≤ 2023, holdout
 ≥ 2024. For mode B, every historical rally is replayed and cut after every stage.
 
-- [ ] Prediction moments and leakage rules recorded
-- [ ] Metrics and position score implemented and checked by hand on a small example
-- [ ] Stage cut-off replay: state after stage k (positions, gaps, retired/rejoined) from stage data only, with a test that changing stage k+1 does not change the state at k
-- [ ] Mode A and mode B baselines implemented; championship standing strictly from before the event
-- [ ] `wrc backtest --suite baselines` → `output/backtests/backtest_baselines.csv`
-- [ ] **Documentation updated:** prediction moments, metrics, tie-breaks, replay, backtest protocol and the baseline scores in `docs/evaluation.md`.
+- [x] Branch `feat/baselines-backtest`
+- [x] Prediction moments and leakage rules recorded
+- [x] Metrics and position score implemented and checked by hand on a small example
+- [x] Stage cut-off replay: state after stage k (positions, gaps, retired/rejoined) from stage data only, with a test that changing stage k+1 does not change the state at k
+- [x] Mode A and mode B baselines implemented; championship standing strictly from before the event (plus an entry-list baseline, decided 3 December 2026)
+- [x] `wrc backtest --suite baselines` → `output/backtests/backtest_baselines.csv` (+ `backtest_baselines_summary.csv`)
+- [x] Decided (3 December 2026): championship points with one table for every season (25-18-15-12-10-8-6-4-2-1 on the RC1-only final order plus 5-4-3-2-1 on the Power Stage; to be revisited if a season's real system matters), 2019 as the first scored season (2018 is history only), and an extra mode A baseline on the published entry-list order. Details in [`docs/evaluation.md`](docs/evaluation.md).
+- [ ] Merged into `main`
+- [x] **Documentation updated:** prediction moments, metrics, tie-breaks, replay, backtest protocol and the baseline scores in `docs/evaluation.md`.
 
 **Done when:** you have reproducible baseline scores for mode A and for every cut-off of mode B,
 on the same events and with the same rules.

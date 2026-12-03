@@ -45,14 +45,19 @@ This is the only complete layout of the project, per folder and module. Every ph
   `data/tables/` holds the compact parquet tables (`{table}/{season}/{event_id}.parquet` plus
   `events/{season}.parquet`) and is deliberately versioned, see
   [Why the tables are committed](data_pipeline.md#why-the-tables-are-committed).
-- `output/`: predictions, backtest results and the prediction history, deliberately kept in Git
-  and updated by the automation *(planned, phases 3–4)*; `output/models/` (trained models) is not
-  in Git. Until then the folder only contains `.gitkeep`.
+- `output/`: predictions, backtest results and the prediction history, deliberately kept in Git.
+  `output/backtests/` (the baseline backtest, written by `wrc backtest`, see
+  [evaluation.md](evaluation.md)) exists since phase 3; predictions and the prediction history
+  follow with the automation *(planned, phase 4)*. `output/models/` (trained models) is not in
+  Git.
 - `docs/`: the documentation per topic; the overview is in the [README](../README.md).
 - `tests/`: offline tests, one file per module area. Tests never call the WRC API, never read
   `data/` and never write to `output/` or `README.md`. `tests/conftest.py` holds the network
   guard, `FakeClock` and `FixtureTransport`; `tests/fixtures/` is the trimmed recording of 2022
-  Rally Japan that the tests replay.
+  Rally Japan that the tests replay. `tests/event_builder.py` builds small synthetic events
+  (entries, stages, stage times, stage results, shakedown) for the evaluation tests. The
+  evaluation tests are `test_metrics.py`, `test_replay.py`, `test_target.py`, `test_frames.py`,
+  `test_baselines.py` and `test_backtest.py`.
 - `.github/workflows/`: the CI workflow [`ci.yml`](../.github/workflows/ci.yml), see [CI](#ci), and
   the scheduled `predict.yml` *(planned, phase 4)*.
 - `CLAUDE.md`: project context and working rules for LLMs that work on the code.
@@ -60,10 +65,12 @@ This is the only complete layout of the project, per folder and module. Every ph
 
 ### `src/wrc_predictor/`
 
-- `cli.py`: the Typer app behind `wrc`: `wrc version` and `wrc fetch` (`--start`, `--end`,
-  `--force`, `--event ID`); the commands `backtest`, `predict`, `evaluate` and `readme` follow in
-  phases 3–4. Only the CLI reads the configuration; library functions receive explicit arguments.
-- `config.py`: loading and validating `config/config.yaml`.
+- `cli.py`: the Typer app behind `wrc`: `wrc version`, `wrc fetch` (`--start`, `--end`,
+  `--force`, `--event ID`) and `wrc backtest` (`--suite baselines`); the commands `predict`,
+  `evaluate` and `readme` follow in phase 4. Only the CLI reads the configuration; library
+  functions receive explicit arguments.
+- `config.py`: loading and validating `config/config.yaml`, including `paths.output_dir` and
+  `backtest.first_season`.
 - `paths.py`: path constants.
 - `output.py`: atomic writing of files.
 - `data/`: the data pipeline, see [data_pipeline.md](data_pipeline.md):
@@ -72,13 +79,21 @@ This is the only complete layout of the project, per folder and module. Every ph
   - `models.py`: pydantic models of the API responses.
   - `schema.py`: the table schemas and `conform`.
   - `parse.py`: API responses to tables.
-  - `calendar.py`: the calendar, the final-event rule and the surfaces.
+  - `calendar.py`: the calendar, the final-event rule, the surfaces and the rally key (the same
+    rally across seasons, for the previous-edition baseline).
   - `store.py`: the parquet store in `data/tables/`.
   - `fetch.py`: orchestration of `wrc fetch`.
 - `features/`: feature engineering for mode A and mode B *(planned, phases 7–8)*.
-- `models/`: baselines, models, training and predicting *(planned, phase 3 and later)*.
-- `evaluation/`: metrics, position score, backtests and the stage cut-off replay *(planned,
-  phase 3)*.
+- `models/`: the predictors; see [evaluation.md](evaluation.md#baselines):
+  - `baselines.py`: the `Predictor` contract and the baselines (championship, previous edition,
+    shakedown, entry list, current order).
+  - Models, training and predicting *(planned, phases 7–8)*.
+- `evaluation/`: how a prediction is judged, see [evaluation.md](evaluation.md):
+  - `metrics.py`: the metrics and the position score.
+  - `replay.py`: the stage cut-off replay (state of the RC1 field after stage k).
+  - `target.py`: the labels of an event: final order, classified, points.
+  - `frames.py`: the mode A frame and the cut-off frame, one row per car.
+  - `backtest.py`: the walk-forward backtest and its CSV output.
 
 ## Quality checks
 

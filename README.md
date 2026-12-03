@@ -36,7 +36,9 @@ updated automatically after every rally.
 ## Status
 
 🚧 Work in progress: the data pipeline works (`uv run wrc fetch`) and the 2018–2026 history is
-available as compact tables in `data/tables/`, but there is no prediction yet. The phases and the
+available as compact tables in `data/tables/`. Phase 3 is done: the baselines, the metrics, the
+stage cut-off replay and a reproducible walk-forward backtest (`uv run wrc backtest`, results in
+`output/backtests/`). There is no live prediction yet. The phases and the
 deadline (a working pipeline with baseline predictions before Monte-Carlo 2027) are in the
 [roadmap](WRC-prediction-model-roadmap.md). Usage instructions follow once the first phases are
 done; setting up a development environment is in [docs/development.md](docs/development.md).
@@ -52,10 +54,11 @@ replace those checks or human review.
 - [Development environment, project layout and quality checks](docs/development.md)
 - [Data pipeline: API, cache, rules, quirks and the committed tables](docs/data_pipeline.md)
 - [Data schema: tables, columns and labels](docs/data_schema.md)
+- [Evaluation: prediction moments, metrics, stage cut-off replay, baselines, backtest and baseline scores](docs/evaluation.md)
 - [Roadmap: phases and planning](WRC-prediction-model-roadmap.md)
 - [Project context and working rules for LLMs](CLAUDE.md)
 
-The other documentation per topic (evaluation, automation, model) is added to `docs/` as the
+The other documentation per topic (automation, model) is added to `docs/` as the
 phases are completed.
 
 ## Related
