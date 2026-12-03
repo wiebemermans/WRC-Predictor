@@ -1,7 +1,9 @@
 """Command line interface of the WRC predictor.
 
-`wrc fetch` fetches the data (phase 2) and `wrc backtest` scores the baselines (phase 3);
-`predict`, `evaluate` and `readme` follow in phase 4 of the roadmap. Every command reads
+`wrc fetch` fetches the data, `wrc backtest` scores the baselines on history, `wrc predict --next`
+predicts the next rally as far as the live data allows, `wrc evaluate` scores the saved
+predictions against the stored results and `wrc readme` updates the two automatic blocks in
+README.md. The last three are what the scheduled workflow runs. Every command reads
 `config/config.yaml` (or the file behind `--config`) and passes the settings as explicit
 arguments to the library functions.
 """
@@ -28,7 +30,10 @@ from wrc_predictor.data.fetch import (
 )
 from wrc_predictor.data.models import ApiShapeError
 from wrc_predictor.evaluation.backtest import run_baseline_backtest
-from wrc_predictor.paths import CONFIG_PATH
+from wrc_predictor.evaluation.history import evaluate_predictions, format_history, write_history
+from wrc_predictor.live import PredictionError, predict_next
+from wrc_predictor.paths import CONFIG_PATH, README_PATH
+from wrc_predictor.readme import update_readme
 
 app = typer.Typer(help="WRC predictor", no_args_is_help=True)
 log = logging.getLogger(__name__)
@@ -168,6 +173,64 @@ def backtest(
         _fail(f"Backtest failed: {error}")
     shown = summary[summary["period"] != "all"][SUMMARY_COLUMNS_SHOWN]
     typer.echo(shown.to_string(index=False, float_format=lambda value: f"{value:.3f}"))
+
+
+@app.command()
+def predict(
+    ctx: typer.Context,
+    next_: Annotated[
+        bool,
+        typer.Option(
+            "--next",
+            help="Predict the next rally if its window is open and there is news (required)",
+        ),
+    ] = False,
+) -> None:
+    """Predict the next rally as far as the live data allows -> output/predictions/."""
+    if not next_:
+        raise typer.BadParameter("--next is required: it is the only way to predict for now")
+    config = _project(ctx)
+    try:
+        with _failures_as_exit(), _client(config) as client:
+            decision = predict_next(
+                client,
+                config.paths.tables_path(),
+                config.paths.output_path(),
+                now=_now(),
+                mode_a_model=config.predict.mode_a_model,
+                mode_b_model=config.predict.mode_b_model,
+            )
+    except (PredictionError, FileNotFoundError) as error:
+        _fail(str(error))
+    typer.echo(decision.message)
+
+
+@app.command()
+def evaluate(ctx: typer.Context) -> None:
+    """Score the saved predictions of stored events -> output/prediction_history.json."""
+    config = _project(ctx)
+    output_dir = config.paths.output_path()
+    try:
+        history = evaluate_predictions(output_dir, config.paths.tables_path(), now=_now())
+        write_history(history, output_dir)
+    except FileNotFoundError as error:
+        _fail(str(error))
+    except ValueError as error:
+        _fail(f"Evaluation failed: {error}")
+    typer.echo(format_history(history))
+
+
+@app.command()
+def readme(ctx: typer.Context) -> None:
+    """Update the automatic prediction and score blocks in README.md."""
+    config = _project(ctx)
+    try:
+        written = update_readme(README_PATH, config.paths.output_path())
+    except FileNotFoundError as error:
+        _fail(str(error))
+    except ValueError as error:  # ReadmeError, or an unreadable prediction or history file
+        _fail(f"README not updated: {error}")
+    typer.echo("README.md updated" if written else "README.md unchanged")
 
 
 @app.command("version")

@@ -19,7 +19,9 @@ from wrc_predictor.data.fetch import DataQualityError, EventData
 from wrc_predictor.data.models import ApiShapeError
 from wrc_predictor.data.schema import EVENT_TABLES, empty
 from wrc_predictor.evaluation.backtest import SUMMARY_COLUMNS
+from wrc_predictor.live import Decision, PredictionError
 from wrc_predictor.paths import ROOT
+from wrc_predictor.readme import ReadmeError
 
 runner = CliRunner()
 
@@ -429,3 +431,209 @@ def test_backtest_without_tables_exits_1(backtest_config, caplog):
         result = invoke(backtest_config, "backtest")
     assert result.exit_code == 1
     assert "wrc fetch" in caplog.text
+
+
+# --- wrc predict, evaluate and readme ----------------------------------------------------------
+
+
+def test_help_lists_the_automation_commands():
+    result = runner.invoke(app, ["--help"])
+    for command in ("predict", "evaluate", "readme"):
+        assert command in result.output
+    assert "--next" in plain(runner.invoke(app, ["predict", "--help"]))
+
+
+def test_predict_without_next_exits_2(config_file, monkeypatch):
+    monkeypatch.setattr(cli, "predict_next", raise_error(AssertionError("not called")))
+    result = invoke(config_file, "predict")
+    assert result.exit_code == 2
+    assert "--next" in plain(result)
+
+
+def test_predict_next_prints_the_decision_and_uses_the_config(config_file, monkeypatch, tmp_path):
+    calls = []
+
+    def decide(client, tables_dir, output_dir, *, now, mode_a_model, mode_b_model):
+        calls.append((client, tables_dir, output_dir, now, mode_a_model, mode_b_model))
+        return Decision("nothing", "Nothing to do: no event left in the 2026 calendar")
+
+    monkeypatch.setattr(cli, "predict_next", decide)
+    result = invoke(config_file, "predict", "--next")
+
+    assert result.exit_code == 0
+    assert "Nothing to do: no event left in the 2026 calendar" in result.stdout
+    assert len(calls) == 1
+    client, tables_dir, output_dir, now, mode_a, mode_b = calls[0]
+    assert isinstance(client, StubClient)
+    assert (tables_dir, output_dir, now) == (tmp_path / "tables", ROOT / "output", NOW)
+    assert (mode_a, mode_b) == ("championship", "current_order")
+
+
+def test_predict_next_uses_the_models_of_the_config(tmp_path, monkeypatch):
+    path = tmp_path / "config.yaml"
+    path.write_text(
+        yaml.safe_dump(
+            {"predict": {"mode_a_model": "entry_list", "mode_b_model": "current_order"}}
+        ),
+        encoding="utf-8",
+    )
+    models = []
+    monkeypatch.setattr(
+        cli,
+        "predict_next",
+        lambda *args, mode_a_model, mode_b_model, **kwargs: (
+            models.append((mode_a_model, mode_b_model)) or Decision("nothing", "ok")
+        ),
+    )
+    assert runner.invoke(app, ["--config", str(path), "predict", "--next"]).exit_code == 0
+    assert models == [("entry_list", "current_order")]
+
+
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        (PredictionError("No calendar for 2026 in tables"), "No calendar for 2026 in tables"),
+        (FileNotFoundError("No entries files in tables"), "No entries files in tables"),
+        (WrcApiError("HTTP 503"), "WRC API not reachable or failing: HTTP 503"),
+        (WrcNotFoundError("HTTP 500"), "HTTP 500"),
+        (DataQualityError("Event 7 has 0 main rallies"), "Event 7 has 0 main rallies"),
+        (ApiShapeError("Unexpected response shape for x"), "Unexpected response shape for x"),
+    ],
+)
+def test_predict_next_errors_exit_1(config_file, monkeypatch, caplog, error, message):
+    monkeypatch.setattr(cli, "predict_next", raise_error(error))
+    with caplog.at_level(logging.ERROR):
+        result = invoke(config_file, "predict", "--next")
+    assert result.exit_code == 1
+    assert message in caplog.text
+
+
+def test_predict_next_config_error_exits_1(tmp_path, caplog):
+    with caplog.at_level(logging.ERROR):
+        result = runner.invoke(
+            app, ["--config", str(tmp_path / "missing.yaml"), "predict", "--next"]
+        )
+    assert result.exit_code == 1
+    assert "Configuration file not found" in caplog.text
+
+
+@pytest.fixture
+def history_payload() -> dict:
+    return {
+        "schema_version": 1,
+        "generated_at": "2026-07-01T12:00:00+00:00",
+        "summary": {},
+        "events": [],
+    }
+
+
+def test_evaluate_writes_the_history_and_prints_it(
+    config_file, monkeypatch, tmp_path, history_payload
+):
+    calls = []
+
+    def evaluate(output_dir, tables_dir, *, now):
+        calls.append(("evaluate", output_dir, tables_dir, now))
+        return history_payload
+
+    def write(payload, output_dir):
+        calls.append(("write", payload, output_dir))
+        return True
+
+    monkeypatch.setattr(cli, "evaluate_predictions", evaluate)
+    monkeypatch.setattr(cli, "write_history", write)
+    result = invoke(config_file, "evaluate")
+
+    assert result.exit_code == 0
+    assert "No scored predictions yet." in result.stdout
+    assert calls == [
+        ("evaluate", ROOT / "output", tmp_path / "tables", NOW),
+        ("write", history_payload, ROOT / "output"),
+    ]
+
+
+def test_evaluate_runs_on_empty_folders(tmp_path, caplog):
+    path = tmp_path / "config.yaml"
+    path.write_text(
+        yaml.safe_dump(
+            {
+                "paths": {
+                    "tables_dir": str(tmp_path / "tables"),
+                    "output_dir": str(tmp_path / "output"),
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    with caplog.at_level(logging.INFO):
+        result = runner.invoke(app, ["--config", str(path), "evaluate"])
+    assert result.exit_code == 0
+    assert "No scored predictions yet." in result.stdout
+    assert (tmp_path / "output" / "prediction_history.json").is_file()
+
+
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        (ValueError("2026-01-00.json has schema version 2"), "Evaluation failed: 2026-01-00.json"),
+        (FileNotFoundError("No entries files in tables"), "No entries files in tables"),
+    ],
+)
+def test_evaluate_errors_exit_1(config_file, monkeypatch, caplog, error, message):
+    monkeypatch.setattr(cli, "evaluate_predictions", raise_error(error))
+    with caplog.at_level(logging.ERROR):
+        result = invoke(config_file, "evaluate")
+    assert result.exit_code == 1
+    assert message in caplog.text
+
+
+@pytest.mark.parametrize(("written", "text"), [(True, "updated"), (False, "unchanged")])
+def test_readme_reports_whether_the_file_changed(config_file, monkeypatch, tmp_path, written, text):
+    fake_readme = tmp_path / "README.md"
+    calls = []
+
+    def update(readme_path, output_dir):
+        calls.append((readme_path, output_dir))
+        return written
+
+    monkeypatch.setattr(cli, "README_PATH", fake_readme)
+    monkeypatch.setattr(cli, "update_readme", update)
+    result = invoke(config_file, "readme")
+
+    assert result.exit_code == 0
+    assert f"README.md {text}" in result.stdout
+    assert calls == [(fake_readme, ROOT / "output")]
+
+
+def test_readme_error_exits_1(config_file, monkeypatch, tmp_path, caplog):
+    monkeypatch.setattr(cli, "README_PATH", tmp_path / "README.md")
+    monkeypatch.setattr(cli, "update_readme", raise_error(ReadmeError("marker occurs twice")))
+    with caplog.at_level(logging.ERROR):
+        result = invoke(config_file, "readme")
+    assert result.exit_code == 1
+    assert "marker occurs twice" in caplog.text
+
+
+def test_readme_missing_file_exits_1(config_file, monkeypatch, tmp_path, caplog):
+    monkeypatch.setattr(cli, "README_PATH", tmp_path / "missing" / "README.md")
+    with caplog.at_level(logging.ERROR):
+        result = invoke(config_file, "readme")
+    assert result.exit_code == 1
+    assert "README.md" in caplog.text
+
+
+def test_readme_updates_a_real_file_without_touching_the_repo_readme(tmp_path, monkeypatch):
+    path = tmp_path / "config.yaml"
+    path.write_text(
+        yaml.safe_dump({"paths": {"output_dir": str(tmp_path / "output")}}), encoding="utf-8"
+    )
+    readme = tmp_path / "README.md"
+    readme.write_text(
+        "<!-- prediction:start -->\n<!-- prediction:end -->\n"
+        "<!-- score:start -->\n<!-- score:end -->\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(cli, "README_PATH", readme)
+    result = runner.invoke(app, ["--config", str(path), "readme"])
+    assert result.exit_code == 0
+    assert "README.md unchanged" in result.stdout  # no prediction and no history: nothing to show
