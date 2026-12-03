@@ -17,10 +17,9 @@ dist/
 htmlcov/
 coverage.xml
 
-# Raw API cache (fetched locally with `wrc fetch`)
+# Raw API cache (fetched locally with `wrc fetch`); the compact parquet tables in data/tables/
+# are versioned on purpose (see "Why the tables are committed" in docs/data_pipeline.md)
 data/raw/
-# Compact parquet tables: not versioned until the storage decision in the roadmap (phase 2)
-data/tables/
 # Leftovers of an interrupted atomic write
 data/**/*.tmp
 

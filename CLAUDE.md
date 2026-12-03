@@ -6,9 +6,10 @@ the first stage; **mode B** after every completed stage, using the stages alread
 comes from the undocumented JSON API behind wrc.com. Personal hobby project, built phase by phase
 and modelled on [F1-Predictor](https://github.com/wiebemermans/F1-Predictor).
 
-**Status:** phases 0 and 1 done (project skeleton; quality tooling: Ruff, coverage, pre-commit,
-CI). `wrc version` is still the only command; the other `wrc` commands below are the target and
-become real phase by phase. Update this file when a phase changes them.
+**Status:** phases 0-2 done (project skeleton; quality tooling: Ruff, coverage, pre-commit, CI;
+API client, raw cache and the compact tables for 2018-2026). `wrc version` and `wrc fetch` exist;
+the other `wrc` commands below are the target and follow in phases 3-4. Update this file when a
+phase changes them.
 
 This file is the single source of working rules for LLMs (binding for every tool, not only
 Claude Code).
@@ -16,14 +17,15 @@ Claude Code).
 ## Required reading
 
 - Phased plan with checkboxes: `WRC-prediction-model-roadmap.md`. Check which phase is active
-  before starting work, and tick boxes / update the phase's docs when a task is done. The
-  roadmap also holds the API endpoints and known data quirks until they move to `docs/`.
+  before starting work, and tick boxes / update the phase's docs when a task is done.
+- API endpoints, rules, known data quirks and live behaviour: `docs/data_pipeline.md`; tables,
+  columns and which columns are labels: `docs/data_schema.md`.
 - `PLAN.md` (local only, not in git): the original design notes, if present. The roadmap is
   leading when they differ.
 - Environment, project layout and quality checks: `docs/development.md` (imported under Layout).
 - The other docs per topic in `docs/` are created by the phases (the roadmap says which phase
-  creates which doc): `data_pipeline.md`, `data_schema.md`, `evaluation.md`, `automation.md`,
-  `exploration.md`, `features.md`, `model.md`, `usage.md`, `testing.md`.
+  creates which doc): `evaluation.md`, `automation.md`, `exploration.md`, `features.md`,
+  `model.md`, `usage.md`, `testing.md`.
 
 ## Way of working
 
@@ -48,9 +50,10 @@ uv run pytest --cov              # tests + branch coverage; fails below 90% (as 
 uv run ruff check .              # lint
 uv run ruff format --check .     # format check (CI runs all three)
 uv run pre-commit install        # optional Git hooks: Ruff + file checks before every commit
-uv run wrc version               # installed version (the only command so far)
-# target commands, added by phases 2-4:
-uv run wrc fetch                 # API -> data/raw/ (JSON cache) -> compact parquet in data/
+uv run wrc version               # installed version
+uv run wrc fetch                 # API -> data/raw/ (JSON cache) -> compact parquet in data/tables/
+uv run wrc fetch --event ID      # one event, always fresh (also a running one)
+# target commands, added by phases 3-4:
 uv run wrc backtest              # walk-forward backtest, mode A and mode B -> output/
 uv run wrc predict --next        # the decision logic of the automation (see the roadmap, phase 4)
 uv run wrc evaluate              # score finished events -> output/prediction_history.json
@@ -88,28 +91,30 @@ always in context; a phase that adds a module updates it there, not here:
   before T. Mode B at cut-off k uses stages 1..k only. Use `shift(1)` before rolling/expanding
   per driver; aggregate per (team, event) before shifting team features.
 - **Final-state fields are labels.** Entry `status` (`Entry`, `Retired`, `Rejoined`,
-  `NonStarter`) and `results.json` describe the end of the event. When replaying to cut-off k,
-  derive who is running, retired or rejoined from the stage times up to k.
+  `NonStarter` and a few rarer values, see `docs/data_schema.md`) and `results.json` describe the
+  end of the event. When replaying to cut-off k, derive who is running, retired or rejoined from
+  the stage times up to k.
 - **API usage:** only through the client module: on-disk cache of the raw JSON, at least 0.5 s
   between requests, one request at a time, a generic User-Agent. No parallel or bulk fetching
   outside the client.
 - **Raw data stays untouched.** Special cases (interrupted stages, notional or assessed times,
   rejoined cars, missing start lists or shakedown) are handled and documented in the feature or
   metric that uses them.
-- **RC1 detection:** check both `eventClasses[].name` and `group.name`; they are swapped in 2022
-  Japan and 2023 Mexico.
+- **RC1 detection:** check both `eventClasses[].name` and `group.name`; they are swapped (group
+  "RC1", class "Rally1") in 2022 Japan, 2023 Mexico and 2023 Estonia.
 - **Retirements:** `results.json` lists classified finishers only. Cars that rejoin (Rally2
   rules) are classified, usually far down; "entries minus results" is not the same as "retired".
 - **Stage data:** stage `status` can be `Completed`, `Interrupted` or `Cancelled` (one finished
   2018 stage still says `Running`). Stage-time `source` is `Default`, `Notional`, `Assessed` or
   `Rally2`; pace features use `Default` times only.
-- **Start lists are per leg (day):** `startListId` sits on each itinerary leg. Missing for 2018
-  Sweden, 2021 Monte-Carlo and 2023 Estonia; per-car `startDateTime` in `splittimes.json` can
-  rebuild the road order.
-- **Shakedown:** 1–4 runs per car, take the best; missing for some events, so the feature allows
-  missing values and mode A does not wait for it forever.
+- **Start lists are per leg (day):** `startListId` sits on each itinerary leg. One or two legs
+  lack a start list in 11 events (a missing one can also be a non-object body); see
+  `docs/data_pipeline.md`. Per-car `startDateTime` in `splittimes.json` can rebuild the road order.
+- **Shakedown:** 1–4 runs per car, take the best; missing for 2021 Monte-Carlo and 2023 Acropolis,
+  so the feature allows missing values and mode A does not wait for it forever.
 - **Times and text:** use itinerary UTC times, never the event timezone (future events have
-  placeholders). Names are double-encoded UTF-8; repair them on ingest, never in the raw cache.
+  placeholders). Names come as correct UTF-8; a repair for double-encoded text runs in the
+  parsed tables as a safety net, never in the raw cache.
 - **Regulation eras:** 2018–2021 WRC cars, 2022–2026 Rally1 (hybrid until 2024), 2027 WRC27.
   Car and team features may not transfer across eras.
 - `position_score` (`100 × (1 − MAE / ((k² − 1) / 3k))`) counts only classified RC1 cars,
