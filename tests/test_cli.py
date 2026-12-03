@@ -1,10 +1,81 @@
+import logging
+import re
+from datetime import UTC, datetime
 from importlib.metadata import version
+from pathlib import Path
 
+import pytest
+import yaml
 from typer.testing import CliRunner
 
+from wrc_predictor import cli
 from wrc_predictor.cli import app
+from wrc_predictor.config import ProjectConfig, parse_config
+from wrc_predictor.data.cache import RawCache
+from wrc_predictor.data.client import WrcApiError, WrcClient, WrcNotFoundError
+from wrc_predictor.data.fetch import DataQualityError, EventData
+from wrc_predictor.data.models import ApiShapeError
+from wrc_predictor.data.schema import EVENT_TABLES, empty
 
 runner = CliRunner()
+
+NOW = datetime(2026, 7, 1, 12, tzinfo=UTC)
+REAL_CLIENT, REAL_NOW = cli._client, cli._now  # the autouse fixture replaces them
+
+
+class StubClient:
+    """Stands in for `WrcClient` where the CLI only needs a context manager with counters."""
+
+    requests_made = 7
+    cache_hits = 3
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc_info):
+        return None
+
+
+@pytest.fixture
+def config_file(tmp_path: Path) -> str:
+    path = tmp_path / "config.yaml"
+    path.write_text(
+        yaml.safe_dump(
+            {
+                "seasons": {"first": 2020, "last": 2022},
+                "paths": {"raw_dir": str(tmp_path / "raw"), "tables_dir": str(tmp_path / "tables")},
+            }
+        ),
+        encoding="utf-8",
+    )
+    return str(path)
+
+
+@pytest.fixture(autouse=True)
+def stub_client_and_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cli, "_client", lambda config: StubClient())
+    monkeypatch.setattr(cli, "_now", lambda: NOW)
+
+
+def event_data(*, final: bool) -> EventData:
+    return EventData(
+        season=2026,
+        event_id=5,
+        name="Rally Test",
+        final=final,
+        empty=True,
+        tables={table: empty(table) for table in EVENT_TABLES},
+        warnings=(),
+    )
+
+
+def invoke(config_file: str, *args: str):
+    return runner.invoke(app, ["--config", config_file, *args])
+
+
+def plain(result) -> str:
+    """The output without ANSI styling: typer forces Rich colours when GITHUB_ACTIONS is set."""
+    return re.sub(r"\x1b\[[0-9;]*m", "", result.output)
 
 
 def test_help_lists_commands():
@@ -13,7 +84,189 @@ def test_help_lists_commands():
     assert "version" in result.output
 
 
+def test_help_lists_fetch():
+    result = runner.invoke(app, ["--help"])
+    assert "fetch" in result.output
+    detail = runner.invoke(app, ["fetch", "--help"])
+    for option in ("--start", "--end", "--force", "--event"):
+        assert option in plain(detail)
+
+
 def test_version_shows_installed_version():
     result = runner.invoke(app, ["version"])
     assert result.exit_code == 0
     assert result.output.strip() == version("wrc-predictor")
+
+
+def test_fetch_start_after_end_exits_2(config_file):
+    result = invoke(config_file, "fetch", "--start", "2025", "--end", "2024")
+    assert result.exit_code == 2
+    assert "--start" in plain(result)
+
+
+@pytest.mark.parametrize("option", [["--start", "2020"], ["--end", "2021"], ["--force"]])
+def test_fetch_event_with_season_options_exits_2(config_file, option):
+    result = invoke(config_file, "fetch", "--event", "212", *option)
+    assert result.exit_code == 2
+    assert "--event" in plain(result)
+
+
+def test_config_error_exits_1(tmp_path, caplog):
+    with caplog.at_level(logging.ERROR):
+        result = runner.invoke(app, ["--config", str(tmp_path / "missing.yaml"), "fetch"])
+    assert result.exit_code == 1
+    assert "Configuration file not found" in caplog.text
+
+
+def test_fetch_uses_config_defaults_and_overrides(config_file, monkeypatch, caplog):
+    calls = []
+
+    def record(client, tables_dir, start, end, *, now, force):
+        calls.append((tables_dir.name, start, end, now, force))
+        return []
+
+    monkeypatch.setattr(cli, "fetch_seasons", record)
+    with caplog.at_level(logging.INFO):
+        assert invoke(config_file, "fetch").exit_code == 0
+    assert (
+        invoke(config_file, "fetch", "--start", "2021", "--end", "2021", "--force").exit_code == 0
+    )
+    assert calls == [
+        ("tables", 2020, 2022, NOW, False),
+        ("tables", 2021, 2021, NOW, True),
+    ]
+    assert "7 request(s), 3 cache hit(s)" in caplog.text
+
+
+def test_fetch_end_defaults_to_the_current_year_without_last(tmp_path, monkeypatch):
+    path = tmp_path / "config.yaml"
+    path.write_text("seasons:\n  first: 2024\n", encoding="utf-8")
+    calls = []
+    monkeypatch.setattr(cli, "fetch_seasons", lambda *args, **kwargs: calls.append(args[2:4]) or [])
+    assert runner.invoke(app, ["--config", str(path), "fetch"]).exit_code == 0
+    assert calls == [(2024, 2026)]
+
+
+def test_fetch_failures_exit_1(config_file, monkeypatch, caplog):
+    monkeypatch.setattr(
+        cli,
+        "fetch_seasons",
+        lambda *args, **kwargs: ["2021 Rally A (event 1): boom", "2022: calendar: bang"],
+    )
+    with caplog.at_level(logging.ERROR):
+        result = invoke(config_file, "fetch")
+    assert result.exit_code == 1
+    assert "2021 Rally A (event 1): boom" in caplog.text
+    assert "2022: calendar: bang" in caplog.text
+
+
+def raise_error(error: Exception):
+    def fail(*args, **kwargs):
+        raise error
+
+    return fail
+
+
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        (WrcNotFoundError("HTTP 500"), "Event 9999 not found"),
+        (WrcApiError("HTTP 503"), "WRC API not reachable or failing: HTTP 503"),
+        (DataQualityError("Event 9999 has 0 main rallies"), "Event 9999 has 0 main rallies"),
+        (ApiShapeError("Unexpected response shape for x"), "Unexpected response shape for x"),
+    ],
+)
+def test_fetch_event_errors_exit_1(config_file, monkeypatch, caplog, error, message):
+    monkeypatch.setattr(cli, "fetch_single_event", raise_error(error))
+    with caplog.at_level(logging.ERROR):
+        result = invoke(config_file, "fetch", "--event", "9999")
+    assert result.exit_code == 1
+    assert message in caplog.text
+
+
+def test_fetch_event_not_found_exits_1(config_file, monkeypatch, caplog):
+    monkeypatch.setattr(cli, "fetch_single_event", raise_error(WrcNotFoundError("HTTP 500")))
+    with caplog.at_level(logging.ERROR):
+        assert invoke(config_file, "fetch", "--event", "42").exit_code == 1
+    assert "Event 42 not found" in caplog.text
+
+
+def test_fetch_api_error_exits_1(config_file, monkeypatch, caplog):
+    monkeypatch.setattr(cli, "fetch_seasons", raise_error(WrcApiError("Failed after 5 attempts")))
+    with caplog.at_level(logging.ERROR):
+        result = invoke(config_file, "fetch")
+    assert result.exit_code == 1
+    assert "WRC API not reachable or failing: Failed after 5 attempts" in caplog.text
+
+
+def test_fetch_season_not_found_error_is_reported_as_is(config_file, monkeypatch, caplog):
+    monkeypatch.setattr(cli, "fetch_seasons", raise_error(WrcNotFoundError("nothing here")))
+    with caplog.at_level(logging.ERROR):
+        assert invoke(config_file, "fetch").exit_code == 1
+    assert "nothing here" in caplog.text
+
+
+def test_fetch_event_live_prints_summary_and_writes_nothing(
+    config_file, monkeypatch, caplog, tmp_path
+):
+    calls = []
+
+    def single(client, tables_dir, event_id, *, now):
+        calls.append((tables_dir, event_id, now))
+        return event_data(final=False)
+
+    monkeypatch.setattr(cli, "fetch_single_event", single)
+    with caplog.at_level(logging.INFO):
+        result = invoke(config_file, "fetch", "--event", "5")
+    assert result.exit_code == 0
+    assert "Rally Test (2026, event 5): not final" in result.stdout
+    assert calls == [(tmp_path / "tables", 5, NOW)]
+    assert "no tables were written" in caplog.text
+    assert not (tmp_path / "tables").exists()
+
+
+def test_fetch_event_final_prints_summary_without_the_live_note(config_file, monkeypatch, caplog):
+    monkeypatch.setattr(cli, "fetch_single_event", lambda *args, **kwargs: event_data(final=True))
+    with caplog.at_level(logging.INFO):
+        result = invoke(config_file, "fetch", "--event", "5")
+    assert result.exit_code == 0
+    assert "Rally Test (2026, event 5): final" in result.stdout
+    assert "no tables were written" not in caplog.text
+
+
+@pytest.mark.parametrize(("flag", "level"), [("-v", logging.DEBUG), (None, logging.INFO)])
+def test_verbose_flag_sets_debug(config_file, monkeypatch, flag, level):
+    configured = []
+    monkeypatch.setattr(cli.logging, "basicConfig", lambda **kwargs: configured.append(kwargs))
+    saved = {name: logging.getLogger(name).level for name in ("httpx", "httpcore")}
+    try:
+        monkeypatch.setattr(cli, "fetch_seasons", lambda *args, **kwargs: [])
+        args = [flag] if flag else []
+        assert runner.invoke(app, [*args, "--config", config_file, "fetch"]).exit_code == 0
+        assert [kwargs["level"] for kwargs in configured] == [level]
+        assert "%(levelname)s" in configured[0]["format"]
+        for name in saved:
+            assert logging.getLogger(name).level == logging.WARNING
+    finally:
+        for name, old_level in saved.items():
+            logging.getLogger(name).setLevel(old_level)
+
+
+def test_client_is_built_from_the_config(tmp_path):
+    config = parse_config(
+        {
+            "api": {"base_url": "https://example.test/api", "min_interval_seconds": 0.75},
+            "paths": {"raw_dir": str(tmp_path / "raw")},
+        }
+    )
+    assert isinstance(config, ProjectConfig)
+    with REAL_CLIENT(config) as client:
+        assert isinstance(client, WrcClient)
+        assert client.base_url == "https://example.test/api/"
+        assert client.min_interval == 0.75
+        assert isinstance(client.cache, RawCache)
+        assert client.cache.root == tmp_path / "raw"
+
+
+def test_now_is_timezone_aware_utc():
+    assert REAL_NOW().utcoffset().total_seconds() == 0

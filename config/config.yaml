@@ -1,0 +1,14 @@
+# Project configuration, read by the CLI (`uv run wrc ...`); `--config PATH` selects another file.
+# Unknown keys are rejected. The fields are described in docs/data_pipeline.md.
+
+seasons:
+  first: 2018 # first season fetched by `wrc fetch`
+  last: null # last season; null = the current calendar year
+
+api:
+  base_url: https://p-p.redbull.com/rb-wrccom-lintegration-yv-prod/api/
+  min_interval_seconds: 0.5 # pause between request starts; at least 0.5 (rule for using the API)
+
+paths:
+  raw_dir: data/raw # raw JSON cache (not in git), relative to the repository root
+  tables_dir: data/tables # compact parquet tables (versioned)

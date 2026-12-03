@@ -79,40 +79,12 @@ WRC-Predictor/
 
 ---
 
-## Data source (reference until phase 2 moves it to `docs/`)
+## Data source
 
-Undocumented JSON API behind wrc.com, no key needed. `api.wrc.com` is gone; the current host is
-`https://p-p.redbull.com/rb-wrccom-lintegration-yv-prod/api/`.
-
-| Need | Endpoint |
-|---|---|
-| Seasons / calendar | `seasons.json`, `season-detail.json?seasonId=` |
-| Event, rally id, itinerary id | `events/{eventId}.json` (`rallies[]` with `isMain`) |
-| Entries (driver, car, class, status) | `events/{id}/rallies/{rallyId}/entries.json` |
-| Final / current overall results | `events/{id}/rallies/{rallyId}/results.json` |
-| Legs, stages and their status | `events/{id}/itineraries/{itineraryId}.json` |
-| Stage times, overall after stage, splits | `events/{id}/stages/{stageId}/{stagetimes,results,splittimes}.json?rallyId=` |
-| Start list (road order), one per leg | `events/{id}/startLists/{startListId}.json` (`startListId` on each itinerary leg) |
-| Shakedown | `events/{id}/shakedowntimes.json?shakedownNumber=1` |
-
-WRC season ids: 2018=1, 2019=4, 2020=6, 2021=8, 2022=11, 2023=20, 2024=28, 2025=34, 2026=47,
-2027=50 (the same list also contains ERC seasons).
-
-**Coverage** (full survey, 2 December 2026): 112 rounds listed for 2018–2026, 110 with entries,
-results, itinerary, stage times and splits (2019 Australia and 2020 Ypres were cancelled). RC1
-has 8–16 entries per event (8–11 recently) and 6–14 classified finishers: about 1,100
-driver-event rows for mode A and about 2,000 stage cut-offs for mode B. Requests take
-0.3–0.9 s; a full backfill with stage times and splits is about 7,800 requests, 1.5–2 h at
-0.5 s spacing.
-
-**Live behaviour:** most likely live (each response is fetched upstream and cached for 30 s,
-`Cache-Control: max-age=30` and `x-results-fetched`; the data model has live statuses). Not
-verified: how fast a stage appears, provisional times, when `publishedStatus` flips. Phase 4
-logs this and phase 5 measures it.
-
-**Rules for using the API:** a single client module, on-disk cache of the raw JSON, ≥ 0.5 s
-between requests, one request at a time, generic User-Agent, personal non-commercial use. No
-terms of service found.
+Undocumented JSON API behind wrc.com, no key needed. Endpoints, season ids, coverage, rules for
+using the API, known data quirks and live behaviour are in
+[`docs/data_pipeline.md`](docs/data_pipeline.md); the tables and columns are in
+[`docs/data_schema.md`](docs/data_schema.md).
 
 ---
 
@@ -161,25 +133,27 @@ terms of service found.
 **Goal:** a local, cached dataset of all WRC events 2018–2026, and the same code path for a
 single live event.
 
-- [ ] Branch `feat/fetch-data`
-- [ ] `WrcClient` (`httpx`): one request at a time, ≥ 0.5 s pause, retry on 429/5xx with backoff, generic User-Agent, timeout; raw JSON cache on disk in `data/raw/` (finished events never refetched, the current event always refetched)
-- [ ] Parse functions per endpoint into tables with `pydantic` validation: events, entries, results, stages (from the itinerary), stage times, overall after stage, splits, start lists, shakedown
-- [ ] Handle the known quirks, each with a test:
-  - RC1 detection via `eventClasses` **or** `group` (swapped in 2022 Japan and 2023 Mexico)
-  - start lists per leg; missing for 2018 Sweden, 2021 Monte-Carlo and 2023 Estonia, so road order per stage from `startDateTime` in `splittimes.json`
+- [x] Branch `feat/fetch-data`
+- [x] `WrcClient` (`httpx`): one request at a time, ≥ 0.5 s pause, retry on 429/5xx with backoff, generic User-Agent, timeout; raw JSON cache on disk in `data/raw/` (finished events never refetched, the current event always refetched)
+- [x] Parse functions per endpoint into tables with `pydantic` validation: events, entries, results, stages (from the itinerary), stage times, overall after stage, splits, start lists, shakedown
+- [x] Handle the known quirks, each with a test:
+  - RC1 detection via `eventClasses` **or** `group` (swapped in 2022 Japan, 2023 Mexico and 2023 Estonia)
+  - start lists per leg; one or two legs lack a start list in 11 of 111 events (a missing one can also be a non-object body), so road order per stage from `startDateTime` in `splittimes.json`
   - shakedown: 1–4 runs per car (best run); missing for 2021 Monte-Carlo and 2023 Acropolis
   - stage `status` (`Completed`, `Interrupted`, `Cancelled`, a stale `Running`) and stage-time `source` (`Default`, `Notional`, `Assessed`, `Rally2`) kept as columns, not filtered away
-  - entry `status` (`Entry`, `Retired`, `Rejoined`, `NonStarter`) kept, but flagged as a label
-  - double-encoded UTF-8 names repaired in the parsed tables, never in the raw cache
+  - entry `status` (`Entry`, `Retired`, `Rejoined`, `NonStarter` and a few rarer values) kept, but flagged as a label
+  - no double-encoded text found in 2018–2026; the repair stays in the parsed tables as a safety net, never in the raw cache
   - itinerary UTC times as the only clock; future events have placeholder timezones
   - surfaces: own mapping per event (blank for some 2018/2020 events and for 2027 so far)
-- [ ] Calendar from `season-detail`; check it against the official calendar (the API lists 13 rounds for 2026)
-- [ ] Backfill 2018–2026 (~2 h) to compact parquet in `data/`; decide: committed parquet (default) or a `data` branch
-- [ ] CLI: `wrc fetch --start 2018 --end 2026` (skip finished seasons, refresh the current one) and `wrc fetch --event {id}`
-- [ ] `config.py` with `config/config.yaml` (seasons, API pause, paths); validation rejects unknown keys
-- [ ] Small recorded fixture (one complete event, trimmed) in `tests/fixtures/`; all tests offline
+- [x] Calendar from `season-detail`; check it against the official calendar (the API lists 13 rounds for 2026, which is correct)
+- [x] Backfill 2018–2026 (~2 h) to compact parquet in `data/tables/`
+- [x] Decided (3 December 2026): the tables in `data/tables/` are committed to `main` (~14 MB, grows ~125 kB per rally). The reasons and the alternatives that were considered are in [Why the tables are committed](docs/data_pipeline.md#why-the-tables-are-committed).
+- [x] A permanent server error on one stage's split times (2018 Portugal SS1 returns HTTP 500 every time) no longer blocks the event: it is stored without those splits and a warning is logged
+- [x] CLI: `wrc fetch --start 2018 --end 2026` (skip finished seasons, refresh the current one) and `wrc fetch --event {id}`
+- [x] `config.py` with `config/config.yaml` (seasons, API pause, paths); validation rejects unknown keys
+- [x] Small recorded fixture (one complete event, trimmed) in `tests/fixtures/`; all tests offline
 - [ ] Merged into `main`
-- [ ] **Documentation updated:** client, cache, rules for using the API, endpoints and quirks in `docs/data_pipeline.md`; tables, columns and which columns are labels in `docs/data_schema.md`. The "Data source" section of this roadmap then only links there.
+- [x] **Documentation updated:** client, cache, rules for using the API, endpoints and quirks in `docs/data_pipeline.md`; tables, columns and which columns are labels in `docs/data_schema.md`. The "Data source" section of this roadmap then only links there.
 
 **Done when:** `uv run wrc fetch` delivers parquet for all events since 2018 and the tests pass.
 

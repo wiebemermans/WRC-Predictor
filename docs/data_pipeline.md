@@ -1,0 +1,401 @@
+# Data pipeline
+
+## Source and rules for using the API
+
+Rally data comes from the undocumented JSON API behind wrc.com. It needs no key and has no
+published terms of service; this project uses it for personal, non-commercial purposes only. The
+old host `api.wrc.com` is gone. The current host, also the default of `api.base_url`, is:
+
+```text
+https://p-p.redbull.com/rb-wrccom-lintegration-yv-prod/api/
+```
+
+The API is behind Cloudflare. Every response is cached upstream for 30 seconds
+(`Cache-Control: public, must-revalidate, max-age=30`), there is no `ETag`, and stage results carry
+an `x-results-fetched` header with the moment the results were fetched upstream. The client stores
+that header in the metadata of the cached response.
+
+The rules for using the API are enforced in one place, `src/wrc_predictor/data/client.py`
+(`WrcClient`). Nothing else in the project talks to the API, and no code may fetch in parallel or
+in bulk around it.
+
+| Rule | How the client does it |
+|---|---|
+| One request at a time | A single synchronous `httpx.Client`. |
+| At least 0.5 s between request starts | The client sleeps until `min_interval` has passed since the previous request started, also before a retry. `min_interval` below 0.5 raises a `ValueError`, and `api.min_interval_seconds` in the configuration cannot go lower either. |
+| Generic User-Agent | `wrc-predictor/0.1 (personal, non-commercial)`; no personal details. |
+| Timeout | 30 seconds per request. Redirects are not followed. |
+| Retry | HTTP 429, any 5xx and transport errors (timeouts, connection errors) are retried, at most 5 attempts per request. |
+| Backoff | `2**attempt` seconds (2, 4, 8, 16). A numeric `Retry-After` header replaces that, capped at 60 seconds. |
+| No retry | HTTP 500 whose body wraps an upstream 4xx (see [Unknown event ids](#data-quirks-and-how-each-is-handled)) raises `WrcNotFoundError` at once. Any other 4xx raises `WrcApiError` at once. |
+| Only JSON is cached | A 200 response that is not valid JSON raises `WrcApiError` and is not written to the cache. |
+
+After the last attempt the client raises `WrcApiError`. The CLI turns that into a message and exit
+code 1. `WrcClient` counts `requests_made` (every attempt) and `cache_hits`; `wrc fetch` logs both
+at the end of a season run.
+
+## Endpoints and how the ids link
+
+Paths are relative to the host. `{id}` is the event id, `{rallyId}` the id of the event's main
+rally.
+
+| Endpoint | What it gives | Used for |
+|---|---|---|
+| `seasons.json` | All seasons, WRC and ERC. | The season id per year; only the season named "World Rally Championship" counts. |
+| `season-detail.json?seasonId=` | The rounds of a season with a short event description. | The `events` table (the calendar). |
+| `events/{id}.json` | The event, with `rallies[]` (`isMain`, `rallyId`, `itineraryId`) and `shakedownCount`. | The ids below, the event dates, how many shakedown calls to make. |
+| `events/{id}/rallies/{rallyId}/entries.json` | The entry list with driver, co-driver, team, group and classes. | `entries`. |
+| `events/{id}/rallies/{rallyId}/results.json` | The final classification. | `results`. |
+| `events/{id}/itineraries/{itineraryId}.json` | Legs, sections, stages and controls. | `stages`, and which stages have started. |
+| `events/{id}/stages.json` | Stages with their split points. | `split_points`: the only source of the split order (`number`) and `distance`. |
+| `events/{id}/startLists/{startListId}.json` | The start list of one itinerary leg. | `start_lists`. |
+| `events/{id}/shakedowntimes.json?shakedownNumber=n` | Shakedown runs. | `shakedown`. |
+| `events/{id}/stages/{stageId}/stagetimes.json?rallyId=` | The time of each car on a stage. | `stage_times`. |
+| `events/{id}/stages/{stageId}/results.json?rallyId=` | The overall classification after the stage. | `stage_results`. |
+| `events/{id}/stages/{stageId}/splittimes.json?rallyId=` | Split times and start time of each car on a stage. | `splits`. |
+
+The ids link as follows: a season (`seasonId`) lists rounds, each with an `eventId`. The event has
+one main rally (`isMain`) with a `rallyId` and an `itineraryId`. The itinerary has legs
+(`itineraryLegId`, one `startListId` per leg or `null`), the legs have sections, and the sections
+have stages (`stageId`). All ids are plain integers.
+
+`retirements.json` and `penalties.json` also exist but are deliberately not used in phase 2.
+
+### Requests per event
+
+`fetch_event` (in `src/wrc_predictor/data/fetch.py`) fetches one event in this order:
+
+1. `events/{id}.json`. The event must have exactly one main rally with an itinerary; otherwise it
+   raises a `DataQualityError`.
+2. The entries and the itinerary. If there are no entries or the itinerary has no legs, the event is
+   listed without data and the fetch stops here, after three requests.
+3. The results and `stages.json`.
+4. One start list per leg that has a `startListId`.
+5. The shakedown, once for each `shakedownNumber` from 1 up to the event's `shakedownCount` (at
+   least once). All runs of a car are in number 1; the higher numbers are requested for completeness.
+6. Per stage in itinerary order: stage times, results after the stage and split times.
+
+A stage whose first car is due after the moment of the fetch (`StageStart` control,
+`firstCarDueDateTime`) is not requested. That matters for a rally that is still running. A stage
+without a `StageStart` control is requested.
+
+A 2018–2023 event needs about 60 to 80 requests, so roughly one minute at the minimum interval.
+
+## The raw cache (`data/raw/`)
+
+Every response the client receives is kept in `data/raw/`, byte for byte, so the raw data is
+never modified and the tables can be rebuilt without the API. The folder mirrors the API path.
+Query parameters are sorted by key and folded into the file name:
+
+```text
+data/raw/seasons.json
+data/raw/season-detail__seasonId-11.json
+data/raw/events/212.json
+data/raw/events/212/rallies/238/entries.json
+data/raw/events/212/stages/4057/splittimes__rallyId-238.json
+data/raw/events/212/shakedowntimes__shakedownNumber-1.json
+```
+
+Next to every body is a `.meta.json` file with the provenance of that download:
+
+| Field | Meaning |
+|---|---|
+| `url` | The full URL that was requested, including the query. |
+| `fetched_at` | The moment of the download, timezone-aware ISO 8601. |
+| `status` | Always `200`; only successful responses are cached. |
+| `x_results_fetched` | The `x-results-fetched` response header, or `null` if there was none. |
+
+The body is written first and the metadata second, both atomically, so a crash in between only
+leads to a refetch. A missing, unreadable or naive-timestamped entry is treated as a cache miss, not
+as an error. Only letters, digits, `_` and `-` are allowed in path and parameter parts, and the last
+segment must be `<name>.json`, which keeps the cache safe on Windows and rules out path traversal.
+
+`data/raw/` is not in Git (it is about 1.6 MB per 2018–2023 event). Keep it: it makes a rebuild of
+all tables almost free, because the cache is reused for final events (see below).
+
+### When is a cached response used?
+
+`WrcClient.get(path, params, fresh_after=...)` uses a cached response only if it was fetched at or
+after `fresh_after`. Without `fresh_after` the API is always asked.
+
+- **Final events.** An event is final from 00:00 UTC two days after its `finishDate`. The margin
+  covers time zones and late stewards' decisions. Season mode passes that moment as `fresh_after`
+  for every request of an event. A copy that was fetched before the event was final (for example
+  during the rally) is therefore fetched again once; after that the event is never fetched again.
+- **Live and recent events.** An event that is not final is always fetched from the API.
+  `wrc fetch --event` passes no `fresh_after`, so it always asks the API.
+- **Calendars.** The calendar of a past season (`season-detail.json`) may be cached from 1 January
+  of the next year. The calendar of the current or a future season is always fetched again.
+- **`seasons.json`.** Always fetched again when it is needed.
+
+The consequence: `wrc fetch --force` refetches (re-parses) every final event but, because the cache
+of a final event is still fresh, makes almost no requests. To get genuinely new data for one event,
+use `wrc fetch --event ID`.
+
+## Commands
+
+### `wrc fetch` (season mode)
+
+```powershell
+uv run wrc fetch                           # seasons.first .. seasons.last (default: current year)
+uv run wrc fetch --start 2022 --end 2023   # explicit range
+uv run wrc fetch --force                   # also events that are already stored
+uv run wrc -v fetch                        # more logging (debug)
+```
+
+Without options, the range comes from `seasons.first` and `seasons.last` in `config/config.yaml`;
+`last: null` means the current calendar year. For each season:
+
+1. A past season whose stored calendar has `has_data` filled in for every final event is skipped
+   without a single request. `--force` disables that. The current season is never skipped.
+2. The season id is resolved from `seasons.json`. A future season that the API does not list yet is
+   skipped with a warning; an earlier season that is not listed is a failure.
+3. The calendar is fetched and parsed. The `has_data` values of an already stored calendar are kept.
+4. For each round in round order: an event that is not final yet is skipped; an event that already
+   has a `has_data` value is skipped unless `--force`; otherwise `fetch_event` runs.
+5. A fetched event with data is checked and its nine tables are written. A listed event without data
+   (cancelled rounds) gets `has_data = False` and no table files. Warnings of the check are logged.
+6. The calendar is written last, also when some events failed.
+
+Because the calendar is written last and `has_data` is only filled for events that went well, a run
+that was interrupted (Ctrl+C, a crash, no network) resumes where it stopped: the next run skips the
+events that are done and retries the others. The current season refreshes its calendar on every
+run, so a new round or a changed date shows up at once.
+
+An error in one event is logged and counted as a failure; the other events and seasons are still
+processed. At the end the CLI prints the failures and exits with code 1. A failed event stays open
+(`has_data` empty) and is retried by the next run.
+
+### `wrc fetch --event ID`
+
+```powershell
+uv run wrc fetch --event 212
+```
+
+Fetches one event, always fresh from the API, and prints a short summary (entries, stages, start
+lists per leg, shakedown, results, warnings).
+
+- A final event is stored, and `has_data` is set in the calendar of its season. This is the way to
+  refetch an event after a late amendment of the results.
+- An event that is still running is only fetched and summarised. No table is written, and the CLI
+  logs that the event is not final yet. This is the code path of a live event (phase 4).
+- `--event` cannot be combined with `--start`, `--end` or `--force`.
+
+### Exit codes and logging
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | One or more events or seasons failed, the configuration is invalid, the API is not reachable or failing, an event is not found, or an event breaks a data-quality rule. |
+| 2 | Bad command-line options (for example `--start` after `--end`, or `--event` with `--force`). |
+
+Logging goes to the console; `-v` (before the command: `wrc -v fetch`) adds debug lines such as
+skipped events, cache misses and every request with its duration and `x-results-fetched`. Each
+stored event gets one line with its number of requests, and each warning of the data check is
+logged as a warning.
+
+### Configuration (`config/config.yaml`)
+
+Only the CLI reads the configuration (`--config PATH` for another file); library functions receive
+explicit arguments. Every section and field is optional, unknown keys are rejected, and an empty
+file is an error.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `seasons.first` | `2018` | First season fetched by default. Cannot be earlier than 2018. |
+| `seasons.last` | `null` | Last season fetched by default; `null` is the current calendar year. At least `first`. |
+| `api.base_url` | the host above | Base URL of the API. Must start with `https://`. |
+| `api.min_interval_seconds` | `0.5` | Pause between request starts. Cannot be below 0.5. |
+| `paths.raw_dir` | `data/raw` | Raw JSON cache (not in Git), relative to the repository root. |
+| `paths.tables_dir` | `data/tables` | Compact parquet tables, relative to the repository root. |
+
+## Storage of the tables
+
+The parsed data is stored as parquet in `data/tables/`, compressed with zstd. The columns and
+meaning of the ten tables are in [data_schema.md](./data_schema.md).
+
+- Per event: `data/tables/{table}/{season}/{event_id}.parquet`, for the nine event tables
+  (`entries`, `results`, `stages`, `split_points`, `stage_times`, `stage_results`, `splits`,
+  `start_lists`, `shakedown`).
+- The calendar: `data/tables/events/{season}.parquet`, one file per season.
+
+All nine tables are written for every stored event, also when a table is empty (for example
+`shakedown` for an event without shakedown), so a refetch never leaves stale rows of a previous
+version. A listed event without data (`has_data = False`) has no event files at all.
+
+Every table goes through `conform` (`schema.py`) before it is written and after it is loaded: exact
+columns, dtypes, no missing or duplicate keys, a fixed sort order. A write is atomic (temporary
+file, then rename), and the same table always gives the same bytes. `write_calendar` skips the write
+if the stored file already has the same content. The tables are committed to Git (about 125 kB
+per 2018–2023 event for all nine tables); the reasons are below.
+
+Loading:
+
+```python
+from wrc_predictor.data.store import load_table
+from wrc_predictor.paths import TABLES_DIR
+
+entries = load_table(TABLES_DIR, "entries")  # all seasons
+stages = load_table(TABLES_DIR, "stages", seasons=[2022])  # one season
+```
+
+`load_table` concatenates the files, conforms and sorts the result, and raises `FileNotFoundError`
+if there are no files (fetch first). Tests never read `data/`; they use their own temporary folders.
+
+### Why the tables are committed
+
+Decided on 3 December 2026. `data/tables/` is versioned on `main`; the raw cache `data/raw/` is not.
+The tables are about 14 MB for 2018–2026 and grow by about 125 kB per rally.
+
+**Why:**
+
+- **The automation needs history.** The phase 4 bot on GitHub Actions needs earlier events on every
+  prediction: the championship standing and the previous edition of the rally for the baselines,
+  later the form and history features of the models. A trained model does not remove that need,
+  because its inputs for the rally to predict are computed from earlier events.
+- **Fetching is slow here.** The WRC API has no bulk endpoints: about 70 requests per event at
+  0.5 s or more apart, so about 2 hours for 2018–2026 and about 25 minutes for two seasons. That
+  is a big difference from F1-Predictor, whose API delivers a season in a few requests and can be
+  fetched again on every run.
+- **An archive that does not depend on the API.** The API is undocumented and has moved before
+  (`api.wrc.com` is gone). Committed tables keep the history even if it changes or disappears.
+- **Reproducible results.** The backtests in `output/` are computed from exactly the committed
+  data: anyone who clones the repository, and CI, can rerun them without fetching, and a later
+  amendment upstream cannot change a published score without showing up as a diff.
+- **No extra machinery.** With the tables in the repository, every run of the bot only fetches the
+  current event: no cache keys, no warm-up run before the season, no long cold start.
+
+**Alternatives that were considered:**
+
+| Option | Why not |
+|---|---|
+| The Actions cache, as in F1-Predictor | Evicted after 7 days unused, so the first run after the winter break needs a fetch of about 25 minutes (2 hours if the bot trains on all seasons), plus cache-key handling and a manual warm-up run. No archive and no pinned data for the backtests. |
+| A separate `data` branch | The same data in Git, but less visible, and the bot would have to commit to two branches. |
+| A zip attached to a GitHub Release | A clean `main`, but an upload step after every season, and the bot still needs a cache for the events of the current season. |
+
+**Why it stays manageable:** one file per event per table, written once and never rewritten (a
+finished event does not change), so the history in Git grows by the size of the new files only.
+The bytes are deterministic, so a rerun does not produce diffs, and every file is far below the
+500 kB limit of the pre-commit hook (the largest is about 50 kB). The raw cache stays local (about
+1.6 MB of JSON per event): keep a copy of it, because with it every table can be rebuilt with
+`wrc fetch --force` almost without requests.
+
+## Data quirks and how each is handled
+
+The raw cache is never touched. Quirks are handled in the parsing or documented for the feature or
+metric that has to deal with them; see also [Deliberately not resolved in the
+tables](./data_schema.md#deliberately-not-resolved-in-the-tables).
+
+- **RC1 detection.** An entry is RC1 (`entries.is_rc1`) if "RC1" is the group name or the name of
+  any of its classes (case-insensitive, whole name). Seen: 2018–2021 group "WRC" with class "RC1";
+  the normal Rally1 era group "Rally1" with class "RC1"; and swapped (group "RC1", class "Rally1")
+  in 2022 Japan, 2023 Mexico and 2023 Estonia. A few privateers in older WRC cars are also in RC1
+  (2018 Catalunya with group "R5", 2022 Portugal and Catalunya with group "WRC"); the API classes
+  them so and the tables keep it. A final event with entries and no RC1 entry is a
+  `DataQualityError`; every stored event 2018–2026 has 8–16 RC1 entries.
+- **Start lists are per leg.** `startListId` sits on each itinerary leg. A start list is missing
+  when the leg has `startListId: null`, or when the start list endpoint returns something that is
+  not an object (an empty string, as for 2018 Sweden leg 4). In 2018–2026 one or two legs have no
+  start list in 11 of the 111 events: 2018 Sweden (2 legs), Mexico and Tour de Corse; 2019
+  Portugal; 2020 Mexico; 2021 Monte-Carlo; 2023 Kenya, Estonia and Central European Rally; 2024
+  Monte-Carlo; 2025 Estonia. No event lacks all start lists. The fetch logs a warning with the legs
+  and the number of stages concerned. The road order
+  of such a leg can be rebuilt from `splits.start_utc`: the start time of each car per stage, the
+  same for every split point of that car and stage. It is null in a few rows (29 in 2022 Japan), and
+  stages without split points have no start times at all.
+- **Shakedown.** Missing for some events: the endpoint returns HTTP 200 with `[]`. In 2018–2026
+  only 2021 Monte-Carlo and 2023 Acropolis have none. The fetch logs a warning, and the `shakedown`
+  table is empty. Cars have one to four runs; all are kept.
+- **Stage status, stage-time status and source are kept as delivered.** Stage `status` can be
+  `Completed`, `Interrupted`, `Cancelled`, or a stale `Running` (one finished 2018 stage still says
+  that). Stage-time `status` and `source` are not filtered either; see [Known values per
+  column](./data_schema.md#known-values-per-column).
+- **Entry status is a label.** `entries.final_status` describes the end of the event; it is not
+  known before. It is stored as `final_status` to say so.
+- **Listed but empty events.** Cancelled rounds can stay in the calendar: 2019 Australia and 2020
+  Ypres are listed without entries or itinerary legs. They get `has_data = False` in the calendar
+  and no tables. Missing data is HTTP 200 with `[]`, or an itinerary without legs, not an error.
+- **UTC times only.** Instants come from the itinerary and the start lists in UTC. The event time
+  zone is not used: it is a Windows name in 2021, a placeholder (Sydney) for future events, and
+  `timeZoneOffset` ignores summer time. The `*Local` fields and the ISO and .NET duration strings
+  are not read; only the integer `*Ms` durations are. `start_date`, `finish_date` and `leg_date`
+  are calendar dates as the API gives them, without time.
+- **Double-encoded UTF-8.** Names are repaired at ingest ("SÃ©bastien" becomes "Sébastien"), in the
+  tables only. The repair tries to encode the text as cp1252 or latin-1 and decode it as UTF-8;
+  ASCII text and text that cannot be decoded again stays as it is. The 2018–2026 backfill repaired
+  no text at all: the API delivers correct UTF-8 today, so this is only a safety net. The fetch
+  counts repairs of entries and stages and logs a warning when there are any.
+- **Surfaces.** The API gives Gravel, Asphalt, Tarmac, Snow, Mixed, combinations such as
+  "Tarmac, Snow", "Snow, Ice", "Tarmac & Ice" and "Gravel, Tarmac", and blanks (10 events in 2018
+  and 2020). `events.surface_raw` keeps the API text; `events.surface`
+  is one of `gravel`, `tarmac`, `snow`, `mixed` via `SURFACE_MAP` in `data/calendar.py`.
+  `SURFACE_OVERRIDES` (per event id, wins over the map) fills in blanks and wrong values. An unknown
+  non-blank value is logged and gives a missing surface; so does a blank one without override, and
+  the fetch then warns that the event needs an override. The overrides cover the 10 blank events and
+  Monte-Carlo 2024 and 2025 (the API says "Mixed"; Monte-Carlo counts as tarmac in this project,
+  like its other editions). Catalunya 2018 and 2019 and Chile 2019 are `mixed`. After changing the
+  map or the overrides, run `uv run wrc fetch --force` to rewrite the calendars from the cache.
+- **Unknown event ids.** An unknown event id gives HTTP 500 with the body `{"error":"Request
+  failed with status code 403"}`. The client recognises an upstream 4xx in the body, raises "not
+  found" and does not retry. An unknown path gives a 404 HTML page, which is an error as well.
+- **A permanent server error on one stage.** The split times of three stages of 2018 Portugal
+  (stages 462, 474 and 475; 462 is SS1, a head-to-head super special stage) return HTTP 500 on
+  every attempt; no other event in 2018–2026 has this. Split times are the one
+  exception to "a failing request fails the event": when the client gives up on a stage's
+  `splittimes.json`, the event is stored without that stage's splits and the fetch adds the warning
+  "split times of stage N unavailable, stored without them". Splits are not needed for the results
+  or the stage times, so one upstream fault must not block an event forever. Every other endpoint
+  still fails the event. The failed response is not cached, so `wrc fetch --force` asks for it
+  again (five attempts, about 30 seconds).
+
+Hard rules and warnings of the data check (`check_event`): a final event with entries must have
+results and at least one RC1 entry, otherwise the event fails. Everything else is a warning,
+because it is a fact about the event: legs without a start list, no shakedown, repaired texts, values
+that are not in `KNOWN_VALUES`, and completed stages without stage times.
+
+## Calendar check
+
+The calendar comes from `season-detail.json` and was checked against the official calendar. The API
+lists 13 rounds for 2026 and that is correct: Rally Saudi Arabia (planned 11–14 November 2026) was
+cancelled in September 2026 and not replaced, so Rally Italia Sardegna (1–4 October) was the final
+round. 2019 Australia and 2020 Ypres are listed but empty because they were cancelled.
+
+The code resolves the WRC season ids from `seasons.json` (name "World Rally Championship"; the list
+also contains ERC seasons). For reference:
+
+| Year | 2018 | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | 2027 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `seasonId` | 1 | 4 | 6 | 8 | 11 | 20 | 28 | 34 | 47 | 50 |
+
+## Live behaviour
+
+Not verified yet. What is known: each response is fetched upstream and cached for 30 seconds
+(`x-results-fetched` shows when), and the data model has live statuses. The code path for a running
+event exists (`wrc fetch --event ID`: always fresh, no stage that has not started is requested,
+nothing is stored). Not known: how soon after a finish a stage appears, whether times are
+provisional, and when `publishedStatus` of a start list changes. Phase 4 logs this and phase 5
+measures it.
+
+## The 2018–2026 backfill
+
+The history was fetched on 2–3 December 2026 with `uv run wrc fetch --start 2018 --end 2026`, in
+two runs (the first was paused after 2019 Finland and resumed the next day without losing work).
+
+| | |
+|---|---|
+| Calendar | 113 rounds in 9 seasons (2025 has 14 rounds, including Rally Saudi Arabia) |
+| Stored | 111 events with all nine tables |
+| Listed without data | 2: 2019 Rally Australia and 2020 Ypres Rally (cancelled) |
+| Failures | none; 2018 Portugal is stored without the split times of three stages (see above) |
+| Requests | about 7,300 in total (474 of them in a first probe of seven events), roughly 1.5 hours |
+| `data/raw/` | about 210 MB of JSON (not in Git) |
+| `data/tables/` | 1,008 parquet files, 13.4 MB; the largest file is 50 kB |
+| Rows | 6,590 entries, 4,898 results, 2,063 stages, 109,471 stage times, 104,195 overall-after-stage rows, 387,233 split times, 21,029 start-list rows, 13,095 shakedown runs |
+
+## Tests
+
+All tests are offline (`tests/`): a `FixtureTransport` serves the trimmed recording of 2022 Rally
+Japan in `tests/fixtures/api/` as if it were the API, and the clock and the pauses are replaced at
+the boundary. Which quirks the fixture covers and which tests synthesize is described in
+[`tests/fixtures/README.md`](../tests/fixtures/README.md). Tests never call the API, never read
+`data/` and never write to `output/` or `README.md`.

@@ -35,11 +35,11 @@ updated automatically after every rally.
 
 ## Status
 
-🚧 Work in progress: the project skeleton exists, but there is no data or prediction yet. The
-phases, the data source and the deadline (a working pipeline with baseline predictions before
-Monte-Carlo 2027) are in the [roadmap](WRC-prediction-model-roadmap.md). Usage instructions
-follow once the first phases are done; setting up a development environment is in
-[docs/development.md](docs/development.md).
+🚧 Work in progress: the data pipeline works (`uv run wrc fetch`) and the 2018–2026 history is
+available as compact tables in `data/tables/`, but there is no prediction yet. The phases and the
+deadline (a working pipeline with baseline predictions before Monte-Carlo 2027) are in the
+[roadmap](WRC-prediction-model-roadmap.md). Usage instructions follow once the first phases are
+done; setting up a development environment is in [docs/development.md](docs/development.md).
 
 ## Transparency
 
@@ -50,11 +50,13 @@ replace those checks or human review.
 ## Documentation
 
 - [Development environment, project layout and quality checks](docs/development.md)
-- [Roadmap: phases, data source and planning](WRC-prediction-model-roadmap.md)
+- [Data pipeline: API, cache, rules, quirks and the committed tables](docs/data_pipeline.md)
+- [Data schema: tables, columns and labels](docs/data_schema.md)
+- [Roadmap: phases and planning](WRC-prediction-model-roadmap.md)
 - [Project context and working rules for LLMs](CLAUDE.md)
 
-The other documentation per topic (data pipeline, evaluation, automation, model) is added to
-`docs/` as the phases are completed.
+The other documentation per topic (evaluation, automation, model) is added to `docs/` as the
+phases are completed.
 
 ## Related
 

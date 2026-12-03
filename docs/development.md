@@ -40,16 +40,19 @@ This is the only complete layout of the project, per folder and module. Every ph
   exactly the same versions everywhere.
 - `.pre-commit-config.yaml`: the optional Git hooks (Ruff and basic file checks), see
   [Quality checks](#quality-checks).
-- `config/config.yaml` *(planned, phase 2)*: project configuration. Only the CLI reads this file.
-- `data/`: local data. `data/raw/` is the raw JSON cache of the WRC API and is not in Git; the
-  compact parquet of finished events is versioned *(planned, phase 2)*. Until then the folder only
-  contains `.gitkeep`.
+- `config/config.yaml`: project configuration. Only the CLI reads this file.
+- `data/`: local data. `data/raw/` is the raw JSON cache of the WRC API and is not in Git;
+  `data/tables/` holds the compact parquet tables (`{table}/{season}/{event_id}.parquet` plus
+  `events/{season}.parquet`) and is deliberately versioned, see
+  [Why the tables are committed](data_pipeline.md#why-the-tables-are-committed).
 - `output/`: predictions, backtest results and the prediction history, deliberately kept in Git
   and updated by the automation *(planned, phases 3–4)*; `output/models/` (trained models) is not
   in Git. Until then the folder only contains `.gitkeep`.
 - `docs/`: the documentation per topic; the overview is in the [README](../README.md).
 - `tests/`: offline tests, one file per module area. Tests never call the WRC API, never read
-  `data/` and never write to `output/` or `README.md`.
+  `data/` and never write to `output/` or `README.md`. `tests/conftest.py` holds the network
+  guard, `FakeClock` and `FixtureTransport`; `tests/fixtures/` is the trimmed recording of 2022
+  Rally Japan that the tests replay.
 - `.github/workflows/`: the CI workflow [`ci.yml`](../.github/workflows/ci.yml), see [CI](#ci), and
   the scheduled `predict.yml` *(planned, phase 4)*.
 - `CLAUDE.md`: project context and working rules for LLMs that work on the code.
@@ -57,13 +60,21 @@ This is the only complete layout of the project, per folder and module. Every ph
 
 ### `src/wrc_predictor/`
 
-- `cli.py`: the Typer app behind `wrc`. For now only `wrc version`; the commands `fetch`,
-  `backtest`, `predict`, `evaluate` and `readme` follow in phases 2–4. Only the CLI reads the
-  configuration; library functions receive explicit arguments.
-- `config.py`, `paths.py`, `output.py` *(planned, phase 2 and later)*: configuration loading,
-  path constants and atomic writing of the output files.
-- `data/`: API client, raw JSON cache, parsing, compact parquet and the calendar *(planned,
-  phase 2)*.
+- `cli.py`: the Typer app behind `wrc`: `wrc version` and `wrc fetch` (`--start`, `--end`,
+  `--force`, `--event ID`); the commands `backtest`, `predict`, `evaluate` and `readme` follow in
+  phases 3–4. Only the CLI reads the configuration; library functions receive explicit arguments.
+- `config.py`: loading and validating `config/config.yaml`.
+- `paths.py`: path constants.
+- `output.py`: atomic writing of files.
+- `data/`: the data pipeline, see [data_pipeline.md](data_pipeline.md):
+  - `client.py`: the only module that talks to the WRC API.
+  - `cache.py`: the raw JSON cache in `data/raw/`.
+  - `models.py`: pydantic models of the API responses.
+  - `schema.py`: the table schemas and `conform`.
+  - `parse.py`: API responses to tables.
+  - `calendar.py`: the calendar, the final-event rule and the surfaces.
+  - `store.py`: the parquet store in `data/tables/`.
+  - `fetch.py`: orchestration of `wrc fetch`.
 - `features/`: feature engineering for mode A and mode B *(planned, phases 7–8)*.
 - `models/`: baselines, models, training and predicting *(planned, phase 3 and later)*.
 - `evaluation/`: metrics, position score, backtests and the stage cut-off replay *(planned,
