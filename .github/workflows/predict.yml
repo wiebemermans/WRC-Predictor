@@ -1,0 +1,127 @@
+name: Prediction
+
+# Fetches the WRC data, predicts the next rally as far as the live data allows, scores the saved
+# predictions of finished rallies and commits output/, the two automatic blocks in README.md and
+# the newly stored tables (data/tables/) to main. Schedule, permissions and troubleshooting:
+# docs/automation.md.
+on:
+  schedule:
+    # Every hour, every day, at minute 17 UTC (not on the hour: less delay; GitHub also skips
+    # scheduled runs now and then, so more attempts are better). Not only Thursday to Monday: a
+    # rally can start on a Wednesday (2025 Saudi Arabia ran SS1 on Wednesday 17:35 UTC) and an
+    # event becomes final on Tuesday 00:00 UTC, so it can be stored and scored then.
+    # `wrc predict --next` decides whether there is anything to predict.
+    - cron: "17 * * * *"
+  workflow_dispatch:
+  pull_request:
+    # A change to this workflow first runs on the PR itself; nothing is ever committed there.
+    paths:
+      - .github/workflows/predict.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  # One run at a time that commits to main. PR runs are separate. A queued run waits instead of
+  # being cancelled, so no stage of a live rally is skipped because of a slow run.
+  group: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.ref) || 'output-commit' }}
+  cancel-in-progress: false
+
+jobs:
+  predict:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      UV_NO_DEV: "1" # also for `uv run`: no pytest or ruff needed
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The latest state of the branch at the start of the job, not the commit of the
+          # moment the run was created: a run that was queued thus sees the commit of the
+          # run before it and does not redo its work.
+          ref: ${{ github.ref }}
+          fetch-depth: 0 # full history, so that `git pull --rebase` works
+
+      # setup-uv publishes no floating major tag (no `@v10`), so this pin is bumped by hand.
+      - uses: astral-sh/setup-uv@v10.4.1
+        with:
+          enable-cache: true
+          cache-suffix: automation # different packages than ci.yml, so its own cache
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      # The four wrc steps continue on error: a failing step must not stop the later ones (a
+      # failed fetch still leaves something to predict from, a failed prediction still leaves
+      # results to score) nor the commit of what did work. The last step fails the run instead.
+      - name: Fetch data
+        id: fetch
+        continue-on-error: true
+        run: uv run wrc fetch
+
+      - name: Predict
+        id: predict
+        continue-on-error: true
+        run: uv run wrc predict --next
+
+      - name: Score saved predictions
+        id: evaluate
+        continue-on-error: true
+        run: uv run wrc evaluate
+
+      # Even without a new prediction: the README follows the latest prediction and the history,
+      # and only changes on news.
+      - name: Update README (prediction and score)
+        id: readme
+        continue-on-error: true
+        run: uv run wrc readme
+
+      - name: Commit to main
+        if: github.ref == 'refs/heads/main'
+        run: |
+          git add output/ README.md data/tables/
+          if git diff --cached --quiet; then
+            echo "Nothing new; nothing to commit."
+            exit 0
+          fi
+          names=$(git diff --cached --name-only | xargs -n1 basename | awk '!seen[$0]++')
+          files=$(echo "$names" | head -n 10 | tr '\n' ' ')
+          files="${files% }"
+          if [ "$(echo "$names" | wc -l)" -gt 10 ]; then
+            files="$files, ..."
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "update predictions and data: $files"
+          git pull --rebase origin main
+          git push origin HEAD:main
+
+      # The raw API responses of this run, so phase 5 can measure the live behaviour of the API
+      # from real snapshots (the cache folder is not in Git). The attempt number keeps the
+      # snapshot of an earlier attempt when a run is rerun (an artifact name must be unique).
+      - name: Raw API responses as artifact
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: raw-api-responses-${{ github.run_attempt }}
+          path: data/raw/events/
+          retention-days: 30
+          if-no-files-found: ignore
+
+      - name: Output as artifact (outside main)
+        if: always() && github.ref != 'refs/heads/main'
+        uses: actions/upload-artifact@v7
+        with:
+          name: output
+          path: |
+            output/predictions/
+            output/prediction_history.json
+            README.md
+          if-no-files-found: ignore
+          overwrite: true # a rerun replaces the output of the earlier attempt
+
+      - name: Fail if a step failed
+        if: steps.fetch.outcome == 'failure' || steps.predict.outcome == 'failure' || steps.evaluate.outcome == 'failure' || steps.readme.outcome == 'failure'
+        run: |
+          echo "::error::A step failed: fetch=${{ steps.fetch.outcome }} predict=${{ steps.predict.outcome }} evaluate=${{ steps.evaluate.outcome }} readme=${{ steps.readme.outcome }}"
+          exit 1
