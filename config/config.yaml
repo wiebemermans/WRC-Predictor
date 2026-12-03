@@ -1,5 +1,6 @@
 # Project configuration, read by the CLI (`uv run wrc ...`); `--config PATH` selects another file.
-# Unknown keys are rejected. The fields are described in docs/data_pipeline.md.
+# Unknown keys are rejected. The fields are described in docs/data_pipeline.md (seasons, api,
+# paths) and docs/evaluation.md (backtest).
 
 seasons:
   first: 2018 # first season fetched by `wrc fetch`
@@ -12,3 +13,7 @@ api:
 paths:
   raw_dir: data/raw # raw JSON cache (not in git), relative to the repository root
   tables_dir: data/tables # compact parquet tables (versioned)
+  output_dir: output # predictions and backtest results (versioned)
+
+backtest:
+  first_season: 2019 # first season that is scored; earlier seasons are training history only

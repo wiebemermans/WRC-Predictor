@@ -1,14 +1,16 @@
 """Command line interface of the WRC predictor.
 
-`wrc fetch` fetches the data (phase 2); `backtest`, `predict`, `evaluate` and `readme` are added
-by the phases 3-4 of the roadmap. Every command reads `config/config.yaml` (or the file behind
-`--config`) and passes the settings as explicit arguments to the library functions.
+`wrc fetch` fetches the data (phase 2) and `wrc backtest` scores the baselines (phase 3);
+`predict`, `evaluate` and `readme` follow in phase 4 of the roadmap. Every command reads
+`config/config.yaml` (or the file behind `--config`) and passes the settings as explicit
+arguments to the library functions.
 """
 
 import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime
+from enum import StrEnum
 from importlib.metadata import version
 from pathlib import Path
 from typing import Annotated, NoReturn
@@ -25,6 +27,7 @@ from wrc_predictor.data.fetch import (
     summarize,
 )
 from wrc_predictor.data.models import ApiShapeError
+from wrc_predictor.evaluation.backtest import run_baseline_backtest
 from wrc_predictor.paths import CONFIG_PATH
 
 app = typer.Typer(help="WRC predictor", no_args_is_help=True)
@@ -124,6 +127,47 @@ def fetch(
         log.info("Done: %d request(s), %d cache hit(s)", client.requests_made, client.cache_hits)
     if failures:
         _fail("Failed to fetch:\n" + "\n".join(f"  {failure}" for failure in failures))
+
+
+class Suite(StrEnum):
+    """What `wrc backtest` scores; the model suites follow in phases 7-8."""
+
+    baselines = "baselines"
+
+
+SUMMARY_COLUMNS_SHOWN = [
+    "mode",
+    "model",
+    "period",
+    "group",
+    "events",
+    "predictions",
+    "mae",
+    "winner_hit",
+    "podium_overlap",
+    "position_score",
+]
+
+
+@app.command()
+def backtest(
+    ctx: typer.Context,
+    suite: Annotated[Suite, typer.Option(help="What to backtest")] = Suite.baselines,
+) -> None:
+    """Walk-forward backtest, mode A and mode B -> output/backtests/."""
+    config = _project(ctx)
+    try:
+        _, summary = run_baseline_backtest(
+            config.paths.tables_path(),
+            config.paths.output_path(),
+            first_season=config.backtest.first_season,
+        )
+    except FileNotFoundError as error:
+        _fail(str(error))
+    except ValueError as error:
+        _fail(f"Backtest failed: {error}")
+    shown = summary[summary["period"] != "all"][SUMMARY_COLUMNS_SHOWN]
+    typer.echo(shown.to_string(index=False, float_format=lambda value: f"{value:.3f}"))
 
 
 @app.command("version")

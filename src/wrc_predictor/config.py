@@ -1,7 +1,8 @@
-"""Project configuration from `config/config.yaml`: seasons, API client and local paths.
+"""Project configuration from `config/config.yaml`: seasons, API client, paths and backtest.
 
 The CLI reads this file and passes the settings as explicit arguments to the library
-functions. Fields and defaults are described in `docs/data_pipeline.md`.
+functions. Fields and defaults are described in `docs/data_pipeline.md` (data) and
+`docs/evaluation.md` (backtest).
 """
 
 from __future__ import annotations
@@ -94,16 +95,33 @@ class ApiConfig(_Section):
 
 
 class PathsConfig(_Section):
-    """Local data folders, relative to the repository root unless absolute."""
+    """Local data and output folders, relative to the repository root unless absolute."""
 
     raw_dir: Path = Path("data/raw")
     tables_dir: Path = Path("data/tables")
+    output_dir: Path = Path("output")
 
     def raw_path(self, root: Path = ROOT) -> Path:
         return root / self.raw_dir
 
     def tables_path(self, root: Path = ROOT) -> Path:
         return root / self.tables_dir
+
+    def output_path(self, root: Path = ROOT) -> Path:
+        return root / self.output_dir
+
+
+class BacktestConfig(_Section):
+    """The walk-forward backtest: seasons before `first_season` are training history only."""
+
+    first_season: StrictInt = FIRST_SEASON + 1
+
+    @field_validator("first_season")
+    @classmethod
+    def _first_season_has_data(cls, value: int) -> int:
+        if value < FIRST_SEASON:
+            raise ValueError(f"first_season must be {FIRST_SEASON} or later, got {value}")
+        return value
 
 
 class ProjectConfig(_Section):
@@ -112,6 +130,7 @@ class ProjectConfig(_Section):
     seasons: SeasonsConfig = Field(default_factory=SeasonsConfig)
     api: ApiConfig = Field(default_factory=ApiConfig)
     paths: PathsConfig = Field(default_factory=PathsConfig)
+    backtest: BacktestConfig = Field(default_factory=BacktestConfig)
 
 
 def _describe(error: dict[str, Any]) -> str:
