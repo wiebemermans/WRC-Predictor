@@ -198,7 +198,7 @@ events as training; the first events are training history only. Validation ≤ 2
 - [x] Mode A and mode B baselines implemented; championship standing strictly from before the event (plus an entry-list baseline, decided 3 December 2026)
 - [x] `wrc backtest --suite baselines` → `output/backtests/backtest_baselines.csv` (+ `backtest_baselines_summary.csv`)
 - [x] Decided (3 December 2026): championship points with one table for every season (25-18-15-12-10-8-6-4-2-1 on the RC1-only final order plus 5-4-3-2-1 on the Power Stage; to be revisited if a season's real system matters), 2019 as the first scored season (2018 is history only), and an extra mode A baseline on the published entry-list order. Details in [`docs/evaluation.md`](docs/evaluation.md).
-- [ ] Merged into `main`
+- [x] Merged into `main`
 - [x] **Documentation updated:** prediction moments, metrics, tie-breaks, replay, backtest protocol and the baseline scores in `docs/evaluation.md`.
 
 **Done when:** you have reproducible baseline scores for mode A and for every cut-off of mode B,
