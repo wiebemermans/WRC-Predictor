@@ -97,3 +97,29 @@ def normalise_surface(raw: str | None, event_id: int) -> str | None:
     if category is None:
         logger.warning("Unknown surface %r for event %d; add it to SURFACE_MAP", raw, event_id)
     return category
+
+
+# The same rally in different seasons: slugs and event names change between editions (sponsors,
+# slug schemes), but the country code is stable. It is the key, except where a country hosted two
+# different rallies in 2018-2026. Per event_id; wins over the country code. A new rally in a
+# country that already has one needs an entry here. (EUR, the Central European Rally, is fine.)
+RALLY_KEY_OVERRIDES: Mapping[int, str] = {
+    170: "FIN-arctic",  # 2021 Arctic Rally Finland (Rovaniemi), not Rally Finland
+    148: "ITA-monza",  # 2020 ACI Rally Monza, not Rally Italia Sardegna
+    189: "ITA-monza",  # 2021 ACI Rally Monza
+    538: "ESP-canarias",  # 2025 Rally Islas Canarias, not Rally Catalunya
+    639: "ESP-canarias",  # 2026 Rally Islas Canarias
+}
+
+
+def rally_key(event_id: int, country_iso3: str | None) -> str | None:
+    """The key that identifies the same rally across seasons.
+
+    The override for the event wins, else the stripped, upper-cased country code; a missing
+    (None, NaN, NA) or blank country gives None.
+    """
+    if event_id in RALLY_KEY_OVERRIDES:
+        return RALLY_KEY_OVERRIDES[event_id]
+    if not isinstance(country_iso3, str) or not country_iso3.strip():
+        return None
+    return country_iso3.strip().upper()
