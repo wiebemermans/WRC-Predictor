@@ -671,6 +671,52 @@ def test_load_event_frames_without_any_shakedown(tmp_path):
     assert all(event.mode_a["best_shakedown_ms"].isna().all() for event in events)
 
 
+def test_load_event_frames_without_cutoffs_builds_only_the_mode_a_frames(tables_dir):
+    full = load_event_frames(tables_dir)
+    light = load_event_frames(tables_dir, cutoffs=False)
+
+    assert [event.event_id for event in light] == [event.event_id for event in full]
+    assert all(event.cutoffs == () for event in light)
+    for lean, complete in zip(light, full, strict=True):
+        pd.testing.assert_frame_equal(lean.mode_a, complete.mode_a)
+        assert (lean.season, lean.round, lean.name, lean.start_date) == (
+            complete.season,
+            complete.round,
+            complete.name,
+            complete.start_date,
+        )
+
+
+def test_load_event_frames_returns_an_empty_list_when_no_event_has_data(tmp_path):
+    # The calendar of a new season exists before any of its events is stored: the event tables are
+    # not even looked at (they do not exist here).
+    folder = tmp_path / "tables"
+    rows = [
+        {
+            "season": 2027,
+            "event_id": event_id,
+            "round": event_id,
+            "name": f"Rally {event_id}",
+            "country_iso3": "FIN",
+            "start_date": f"2027-0{event_id}-01",
+            "has_data": False,
+        }
+        for event_id in (1, 2)
+    ]
+    store.write_calendar(folder, 2027, frame("events", rows))
+
+    assert load_event_frames(folder) == []
+    assert load_event_frames(folder, cutoffs=False) == []
+
+
+def test_load_event_frames_returns_an_empty_list_when_has_data_is_missing(tmp_path):
+    folder = tmp_path / "tables"
+    row = {"season": 2027, "event_id": 1, "round": 1, "name": "Rally 1", "start_date": "2027-01-01"}
+    store.write_calendar(folder, 2027, frame("events", [row]))
+
+    assert load_event_frames(folder) == []
+
+
 def add_broken_event(folder: Path, broken: dict[str, pd.DataFrame]) -> None:
     """Store `broken` as 2023 event 7 ("Rally Broken") next to the synthetic events."""
     store.write_event_tables(folder, 2023, 7, broken)

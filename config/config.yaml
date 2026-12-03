@@ -1,6 +1,6 @@
 # Project configuration, read by the CLI (`uv run wrc ...`); `--config PATH` selects another file.
 # Unknown keys are rejected. The fields are described in docs/data_pipeline.md (seasons, api,
-# paths) and docs/evaluation.md (backtest).
+# paths), docs/evaluation.md (backtest) and docs/usage.md (predict).
 
 seasons:
   first: 2018 # first season fetched by `wrc fetch`
@@ -17,3 +17,7 @@ paths:
 
 backtest:
   first_season: 2019 # first season that is scored; earlier seasons are training history only
+
+predict:
+  mode_a_model: championship # baseline for the prediction before the first stage (mode A)
+  mode_b_model: current_order # baseline for the prediction after each completed stage (mode B)

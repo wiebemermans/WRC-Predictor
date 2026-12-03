@@ -87,10 +87,17 @@ def period_of(season: int) -> str:
     return "validation" if season <= VALIDATION_LAST_SEASON else "holdout"
 
 
-def load_event_frames(tables_dir: Path) -> list[EventFrames]:
-    """The frames of every stored event with data, in date order."""
+def load_event_frames(tables_dir: Path, *, cutoffs: bool = True) -> list[EventFrames]:
+    """The frames of every stored event with data, in date order.
+
+    Without `cutoffs` only the mode A frames are built (`EventFrames.cutoffs` is empty), which is
+    much faster. No stored event gives an empty list: the calendar of a new season can exist
+    before any of its events is stored.
+    """
     calendar = load_table(tables_dir, "events")
     calendar = calendar[calendar["has_data"].fillna(False).astype(bool)]
+    if calendar.empty:
+        return []
     calendar = calendar.sort_values(["start_date", "event_id"], kind="stable")
     by_event = {
         table: dict(tuple(load_table(tables_dir, table).groupby("event_id")))
@@ -109,7 +116,7 @@ def load_event_frames(tables_dir: Path) -> list[EventFrames]:
         try:
             replay = Replay(tables)
             mode_a = event_frame(row, tables, replay)
-            cut = tuple(cutoff_frame(mode_a, replay, k) for k in replay.cutoffs)
+            cut = tuple(cutoff_frame(mode_a, replay, k) for k in replay.cutoffs) if cutoffs else ()
         except ValueError as error:
             label = f"{row['season']} {row['name']} (event {event_id})"
             raise ValueError(f"{label}: {error}") from error

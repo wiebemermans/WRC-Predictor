@@ -1,9 +1,12 @@
-"""Calendar rules: when an event or a season is final, and the surface categories."""
+"""Calendar rules: when an event or a season is final, the prediction window, the next event and
+the surface categories."""
 
 import logging
 import re
 from collections.abc import Mapping
 from datetime import UTC, date, datetime, timedelta
+
+import pandas as pd
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +30,39 @@ def is_final(finish_date: date | None, now: datetime) -> bool:
     if finish_date is None:
         return False
     return now >= final_from(finish_date)
+
+
+# The first stage starts at most 17.5 h before the start date (00:00 UTC) in 2018-2026: one day
+# before covers every event.
+WINDOW_LEAD = timedelta(days=1)
+
+
+def prediction_window(start_date: date, finish_date: date) -> tuple[datetime, datetime]:
+    """The window in which an event is predicted: from `WINDOW_LEAD` before the start date
+    (00:00 UTC) until the event is final (`final_from(finish_date)`, end excluded)."""
+    opens = datetime(start_date.year, start_date.month, start_date.day, tzinfo=UTC) - WINDOW_LEAD
+    return opens, final_from(finish_date)
+
+
+def next_event(calendar: pd.DataFrame, now: datetime) -> dict[str, object] | None:
+    """The first event of an `events` table (by start date, then event id) that is not final.
+
+    Rows without a start or finish date are skipped with a warning. `None` if every event is
+    final at `now`; a naive `now` raises (see `is_final`).
+    """
+    dated = calendar["start_date"].notna() & calendar["finish_date"].notna()
+    for row in calendar[~dated].to_dict("records"):
+        logger.warning(
+            "Skipping %s round %s (event %s): start or finish date is missing",
+            row.get("season"),
+            row.get("round"),
+            row.get("event_id"),
+        )
+    ordered = calendar[dated].sort_values(["start_date", "event_id"], kind="stable")
+    for row in ordered.to_dict("records"):
+        if not is_final(pd.Timestamp(row["finish_date"]).date(), now):
+            return row
+    return None
 
 
 def season_fresh_after(season: int, now: datetime) -> datetime | None:
