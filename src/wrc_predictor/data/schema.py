@@ -178,7 +178,16 @@ KNOWN_VALUES: Mapping[tuple[str, str], frozenset[str]] = {
     ),
     ("stage_times", "source"): frozenset({"Default", "Notional", "Assessed", "Rally2"}),
     ("entries", "final_status"): frozenset(
-        {"Entry", "Retired", "Rejoined", "NonStarter", "ForceMajeure", "NotAuthorised", "Out"}
+        {
+            "Entry",
+            "Retired",
+            "Rejoined",
+            "NonStarter",
+            "ForceMajeure",
+            "NotAuthorised",
+            "Out",
+            "Excluded",
+        }
     ),
     ("start_lists", "published_status"): frozenset({"Published"}),
 }

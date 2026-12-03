@@ -47,6 +47,8 @@ SURFACE_MAP: Mapping[str, str] = {
     "gravel": "gravel",
     "asphalt": "tarmac",
     "tarmac": "tarmac",
+    "tarmac & ice": "tarmac",  # 2019 Rallye Monte-Carlo
+    "mixed": "mixed",
     "snow": "snow",
     "ice": "snow",
     "snow, ice": "snow",
@@ -59,9 +61,22 @@ SURFACE_MAP: Mapping[str, str] = {
     "asphalt, gravel": "mixed",
 }
 
-# Per event_id, wins over SURFACE_MAP. Filled after the backfill, for events whose raw value is
-# wrong or missing.
-SURFACE_OVERRIDES: Mapping[int, str] = {}
+# Per event_id; wins over the API value. Used where the API value is blank or does not fit the
+# project's categories (Monte-Carlo counts as tarmac).
+SURFACE_OVERRIDES: Mapping[int, str] = {
+    26: "tarmac",  # 2018 Rallye Monte-Carlo (blank)
+    30: "gravel",  # 2018 Rally Argentina (blank)
+    33: "gravel",  # 2018 Rally Finland (blank)
+    34: "tarmac",  # 2018 Rallye Deutschland (blank)
+    35: "gravel",  # 2018 Rally Turkey (blank)
+    36: "gravel",  # 2018 Wales Rally GB (blank)
+    37: "mixed",  # 2018 Rally Catalunya, gravel and tarmac (blank)
+    125: "snow",  # 2020 Rally Sweden (blank)
+    146: "gravel",  # 2020 Rally Estonia (blank)
+    148: "tarmac",  # 2020 ACI Rally Monza (blank)
+    446: "tarmac",  # 2024 Rallye Monte-Carlo (API: Mixed)
+    534: "tarmac",  # 2025 Rallye Monte-Carlo (API: Mixed)
+}
 
 
 def _normalise_key(raw: str) -> str:

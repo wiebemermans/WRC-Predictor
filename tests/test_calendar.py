@@ -58,6 +58,8 @@ def test_season_fresh_after():
         ("Asphalt ,  Snow", "tarmac"),
         ("Gravel, Tarmac", "mixed"),
         ("Asphalt, Gravel", "mixed"),
+        ("Tarmac & Ice", "tarmac"),
+        ("Mixed", "mixed"),
     ],
 )
 def test_normalise_surface_known_values(raw, expected):
@@ -66,6 +68,11 @@ def test_normalise_surface_known_values(raw, expected):
 
 def test_surface_map_only_uses_known_categories():
     assert set(SURFACE_MAP.values()) <= set(SURFACES)
+
+
+def test_overrides_fill_blank_and_replace_api_value():
+    assert normalise_surface("", 26) == "tarmac"  # 2018 Rallye Monte-Carlo, blank
+    assert normalise_surface("Mixed", 446) == "tarmac"  # 2024 Rallye Monte-Carlo
 
 
 def test_normalise_surface_override_blank_and_unknown_warns(monkeypatch, caplog):

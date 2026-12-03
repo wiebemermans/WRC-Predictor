@@ -487,7 +487,7 @@ def test_parse_calendar_sorts_by_order_and_keeps_raw_surface():
             "name": "WRC",
             "year": 2027,
             "seasonRounds": [
-                season_round(30, 3, {"surfaces": ""}),
+                season_round(9030, 3, {"surfaces": ""}),  # an id without a surface override
                 season_round(
                     20,
                     2,
@@ -506,7 +506,7 @@ def test_parse_calendar_sorts_by_order_and_keeps_raw_surface():
     )
     events = parse_calendar(2027, detail)
     assert_conformed(events, "events")
-    assert events["event_id"].tolist() == [10, 20, 30]
+    assert events["event_id"].tolist() == [10, 20, 9030]
     assert events["round"].tolist() == [1, 2, 3]
     assert set(events["season"]) == {2027}
     assert events["name"].iloc[0] == "Rallye Sébastien"
