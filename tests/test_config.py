@@ -7,6 +7,7 @@ import yaml
 
 from wrc_predictor.config import (
     ApiConfig,
+    BacktestConfig,
     ConfigError,
     PathsConfig,
     ProjectConfig,
@@ -30,7 +31,10 @@ def test_committed_config_loads_with_defaults():
     assert config.seasons == SeasonsConfig(first=2018, last=None)
     assert config.api.base_url == DEFAULT_BASE_URL
     assert config.api.min_interval_seconds == MIN_INTERVAL_SECONDS
-    assert config.paths == PathsConfig(raw_dir=Path("data/raw"), tables_dir=Path("data/tables"))
+    assert config.paths == PathsConfig(
+        raw_dir=Path("data/raw"), tables_dir=Path("data/tables"), output_dir=Path("output")
+    )
+    assert config.backtest == BacktestConfig(first_season=2019)
 
 
 def test_missing_sections_get_defaults():
@@ -79,6 +83,21 @@ def test_paths_resolve_against_root_and_absolute_paths_stay(tmp_path):
         ({"api": {"base_url": "http://example.com/"}}, r"api\.base_url: .*https://"),
         ({"paths": {"raw_dir": 5}}, r"paths\.raw_dir: "),
         ({"paths": {"tables_dir": ["data"]}}, r"paths\.tables_dir: "),
+        ({"paths": {"output_dir": 5}}, r"paths\.output_dir: "),
+        ({"backtest": {"first": 2019}}, "Unknown key 'first' in backtest"),
+        (
+            {"backtest": {"first_season": 2017}},
+            r"backtest\.first_season: first_season must be 2018",
+        ),
+        (
+            {"backtest": {"first_season": "2019"}},
+            r"backtest\.first_season: Input should be a valid",
+        ),
+        ({"backtest": {"first_season": True}}, r"backtest\.first_season: Input should be a valid"),
+        (
+            {"backtest": {"first_season": 2019.5}},
+            r"backtest\.first_season: Input should be a valid",
+        ),
     ],
 )
 def test_invalid_config(raw, message):
@@ -114,3 +133,49 @@ def test_load_config_empty_file_names_path(tmp_path):
 
     with pytest.raises(ConfigError, match=rf"^{re.escape(str(path))}: The configuration is empty$"):
         load_config(path)
+
+
+def test_backtest_and_output_defaults():
+    config = ProjectConfig()
+
+    assert config.backtest.first_season == 2019
+    assert config.paths.output_dir == Path("output")
+    assert parse_config({"backtest": {}}).backtest == BacktestConfig()
+    assert parse_config({"paths": {"raw_dir": "x"}}).paths.output_dir == Path("output")
+
+
+def test_first_season_accepts_the_first_supported_season():
+    assert parse_config({"backtest": {"first_season": 2018}}).backtest.first_season == 2018
+    assert parse_config({"backtest": {"first_season": 2024}}).backtest.first_season == 2024
+
+
+def test_output_path_resolves_against_root_and_absolute_paths_stay(tmp_path):
+    absolute = tmp_path / "elsewhere" / "output"
+
+    assert PathsConfig().output_path(root=tmp_path) == tmp_path / "output"
+    assert PathsConfig(output_dir=Path("results/x")).output_path(root=tmp_path) == (
+        tmp_path / "results" / "x"
+    )
+    assert PathsConfig(output_dir=absolute).output_path(root=tmp_path) == absolute
+
+
+def test_backtest_settings_are_read_from_a_file(tmp_path):
+    path = _write(
+        tmp_path / "config.yaml",
+        yaml.safe_dump(
+            {
+                "paths": {"output_dir": str(tmp_path / "out")},
+                "backtest": {"first_season": 2022},
+            }
+        ),
+    )
+
+    config = load_config(path)
+
+    assert config.backtest.first_season == 2022
+    assert config.paths.output_path() == tmp_path / "out"
+
+
+def test_sections_are_frozen():
+    with pytest.raises(ValueError, match="frozen"):
+        BacktestConfig().first_season = 2020

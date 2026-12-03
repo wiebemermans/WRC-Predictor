@@ -4,8 +4,10 @@ from datetime import UTC, datetime
 from importlib.metadata import version
 from pathlib import Path
 
+import pandas as pd
 import pytest
 import yaml
+from event_builder import write_synthetic_tables
 from typer.testing import CliRunner
 
 from wrc_predictor import cli
@@ -16,6 +18,8 @@ from wrc_predictor.data.client import WrcApiError, WrcClient, WrcNotFoundError
 from wrc_predictor.data.fetch import DataQualityError, EventData
 from wrc_predictor.data.models import ApiShapeError
 from wrc_predictor.data.schema import EVENT_TABLES, empty
+from wrc_predictor.evaluation.backtest import SUMMARY_COLUMNS
+from wrc_predictor.paths import ROOT
 
 runner = CliRunner()
 
@@ -270,3 +274,158 @@ def test_client_is_built_from_the_config(tmp_path):
 
 def test_now_is_timezone_aware_utc():
     assert REAL_NOW().utcoffset().total_seconds() == 0
+
+
+# --- wrc backtest ------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def backtest_config(tmp_path: Path) -> str:
+    path = tmp_path / "backtest_config.yaml"
+    path.write_text(
+        yaml.safe_dump(
+            {
+                "paths": {
+                    "tables_dir": str(tmp_path / "tables"),
+                    "output_dir": str(tmp_path / "out"),
+                },
+                "backtest": {"first_season": 2023},
+            }
+        ),
+        encoding="utf-8",
+    )
+    return str(path)
+
+
+def summary_frame() -> pd.DataFrame:
+    rows = [
+        ("A", "entry_list", "validation", "all", 3, 3, 1.111, 0.0, 2.0, 30.0),
+        ("A", "entry_list", "holdout", "all", 2, 2, 2.222, 1.0, 1.0, 20.0),
+        ("A", "entry_list", "all", "all", 5, 5, 3.333, 0.5, 1.5, 25.0),
+        ("B", "current_order", "validation", "final stage", 3, 3, 4.444, 1.0, 3.0, 90.0),
+        ("B", "current_order", "all", "final stage", 3, 3, 5.555, 1.0, 3.0, 90.0),
+    ]
+    frame = pd.DataFrame(
+        rows,
+        columns=[
+            "mode",
+            "model",
+            "period",
+            "group",
+            "events",
+            "predictions",
+            "mae",
+            "winner_hit",
+            "podium_overlap",
+            "position_score",
+        ],
+    )
+    for column in SUMMARY_COLUMNS:
+        if column not in frame.columns:
+            frame[column] = 0.0
+    return frame[list(SUMMARY_COLUMNS)]
+
+
+def test_help_lists_backtest():
+    assert "backtest" in runner.invoke(app, ["--help"]).output
+    assert "--suite" in plain(runner.invoke(app, ["backtest", "--help"]))
+
+
+def test_backtest_passes_the_config_and_prints_the_period_rows(
+    backtest_config, monkeypatch, tmp_path
+):
+    calls = []
+
+    def record(tables_dir, output_dir, first_season):
+        calls.append((tables_dir, output_dir, first_season))
+        return pd.DataFrame(), summary_frame()
+
+    monkeypatch.setattr(cli, "run_baseline_backtest", record)
+    result = invoke(backtest_config, "backtest")
+
+    assert result.exit_code == 0
+    assert calls == [(tmp_path / "tables", tmp_path / "out", 2023)]
+    shown = plain(result)
+    for text in ("validation", "holdout", "entry_list", "current_order", "final stage"):
+        assert text in shown
+    for value in ("1.111", "2.222", "4.444"):
+        assert value in shown
+    # The rows of the period "all" are in the CSV only.
+    for value in ("3.333", "5.555"):
+        assert value not in shown
+    assert "podium_overlap" in shown
+    assert "spearman" not in shown
+
+
+def test_backtest_defaults_come_from_the_config(config_file, monkeypatch, tmp_path):
+    calls = []
+
+    def record(tables_dir, output_dir, first_season):
+        calls.append((tables_dir, output_dir, first_season))
+        return pd.DataFrame(), summary_frame()
+
+    monkeypatch.setattr(cli, "run_baseline_backtest", record)
+    assert invoke(config_file, "backtest").exit_code == 0
+    assert calls == [(tmp_path / "tables", ROOT / "output", 2019)]
+
+
+def test_backtest_missing_tables_exits_1(backtest_config, monkeypatch, caplog):
+    message = "No events files in tables. Fetch the data first with `wrc fetch`."
+    monkeypatch.setattr(cli, "run_baseline_backtest", raise_error(FileNotFoundError(message)))
+    with caplog.at_level(logging.ERROR):
+        result = invoke(backtest_config, "backtest")
+    assert result.exit_code == 1
+    assert message in caplog.text
+
+
+def test_backtest_value_error_exits_1(backtest_config, monkeypatch, caplog):
+    monkeypatch.setattr(cli, "run_baseline_backtest", raise_error(ValueError("No event in sight")))
+    with caplog.at_level(logging.ERROR):
+        result = invoke(backtest_config, "backtest")
+    assert result.exit_code == 1
+    assert "Backtest failed: No event in sight" in caplog.text
+
+
+def test_backtest_config_error_exits_1(tmp_path, caplog):
+    with caplog.at_level(logging.ERROR):
+        result = runner.invoke(app, ["--config", str(tmp_path / "missing.yaml"), "backtest"])
+    assert result.exit_code == 1
+    assert "Configuration file not found" in caplog.text
+
+
+def test_backtest_accepts_the_baselines_suite(backtest_config, monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        cli,
+        "run_baseline_backtest",
+        lambda *args, **kwargs: calls.append(1) or (None, summary_frame()),
+    )
+    assert invoke(backtest_config, "backtest", "--suite", "baselines").exit_code == 0
+    assert calls == [1]
+
+
+def test_backtest_unknown_suite_exits_2(backtest_config, monkeypatch):
+    monkeypatch.setattr(cli, "run_baseline_backtest", raise_error(AssertionError("not called")))
+    result = invoke(backtest_config, "backtest", "--suite", "nonsense")
+    assert result.exit_code == 2
+    assert "nonsense" in plain(result)
+
+
+def test_backtest_runs_on_synthetic_tables(backtest_config, tmp_path):
+    write_synthetic_tables(tmp_path / "tables")
+    result = invoke(backtest_config, "backtest")
+
+    assert result.exit_code == 0
+    shown = plain(result)
+    assert "validation" in shown
+    assert "current_order" in shown
+    assert "previous_edition" in shown
+    assert (tmp_path / "out" / "backtests" / "backtest_baselines.csv").exists()
+    assert (tmp_path / "out" / "backtests" / "backtest_baselines_summary.csv").exists()
+
+
+def test_backtest_without_tables_exits_1(backtest_config, caplog):
+    with caplog.at_level(logging.ERROR):
+        result = invoke(backtest_config, "backtest")
+    assert result.exit_code == 1
+    assert "wrc fetch" in caplog.text

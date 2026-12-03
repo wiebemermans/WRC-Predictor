@@ -1,16 +1,19 @@
 import logging
 from datetime import UTC, date, datetime, timedelta
 
+import pandas as pd
 import pytest
 
 from wrc_predictor.data import calendar
 from wrc_predictor.data.calendar import (
     FINAL_AFTER,
+    RALLY_KEY_OVERRIDES,
     SURFACE_MAP,
     SURFACES,
     final_from,
     is_final,
     normalise_surface,
+    rally_key,
     season_fresh_after,
 )
 
@@ -85,3 +88,32 @@ def test_normalise_surface_override_blank_and_unknown_warns(monkeypatch, caplog)
         assert normalise_surface("Mud", 9) is None
     assert "Mud" in caplog.text
     assert "9" in caplog.text
+
+
+def test_rally_key_override_wins_over_country():
+    assert rally_key(170, "FIN") == "FIN-arctic"
+    assert rally_key(148, "ITA") == "ITA-monza"
+    assert rally_key(189, "ITA") == "ITA-monza"
+    assert rally_key(538, "ESP") == "ESP-canarias"
+    assert rally_key(639, "ESP") == "ESP-canarias"
+    assert rally_key(170, None) == "FIN-arctic"
+
+
+def test_rally_key_is_the_country_code_without_override():
+    assert rally_key(33, "FIN") == "FIN"
+    assert rally_key(37, "ESP") == "ESP"
+    assert rally_key(1, "EUR") == "EUR"
+
+
+def test_rally_key_normalises_case_and_whitespace():
+    assert rally_key(1, " fin ") == "FIN"
+    assert rally_key(1, "Esp") == "ESP"
+
+
+@pytest.mark.parametrize("missing", [None, float("nan"), pd.NA, "", "   "])
+def test_rally_key_missing_or_blank_country_gives_none(missing):
+    assert rally_key(1, missing) is None
+
+
+def test_rally_key_overrides_do_not_clash_with_a_plain_country_code():
+    assert all("-" in key for key in RALLY_KEY_OVERRIDES.values())

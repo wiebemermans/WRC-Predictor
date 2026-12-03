@@ -6,9 +6,10 @@ the first stage; **mode B** after every completed stage, using the stages alread
 comes from the undocumented JSON API behind wrc.com. Personal hobby project, built phase by phase
 and modelled on [F1-Predictor](https://github.com/wiebemermans/F1-Predictor).
 
-**Status:** phases 0-2 done (project skeleton; quality tooling: Ruff, coverage, pre-commit, CI;
-API client, raw cache and the compact tables for 2018-2026). `wrc version` and `wrc fetch` exist;
-the other `wrc` commands below are the target and follow in phases 3-4. Update this file when a
+**Status:** phases 0-3 done (project skeleton; quality tooling: Ruff, coverage, pre-commit, CI;
+API client, raw cache and the compact tables for 2018-2026; metrics, stage cut-off replay,
+baselines and the walk-forward backtest). `wrc version`, `wrc fetch` and `wrc backtest` exist;
+the other `wrc` commands below are the target and follow in phase 4. Update this file when a
 phase changes them.
 
 This file is the single source of working rules for LLMs (binding for every tool, not only
@@ -22,10 +23,12 @@ Claude Code).
   columns and which columns are labels: `docs/data_schema.md`.
 - `PLAN.md` (local only, not in git): the original design notes, if present. The roadmap is
   leading when they differ.
+- Prediction moments, target, metrics, the stage cut-off replay, baselines, the backtest protocol
+  and the baseline scores: `docs/evaluation.md`.
 - Environment, project layout and quality checks: `docs/development.md` (imported under Layout).
 - The other docs per topic in `docs/` are created by the phases (the roadmap says which phase
-  creates which doc): `evaluation.md`, `automation.md`, `exploration.md`, `features.md`,
-  `model.md`, `usage.md`, `testing.md`.
+  creates which doc): `automation.md`, `exploration.md`, `features.md`, `model.md`, `usage.md`,
+  `testing.md`.
 
 ## Way of working
 
@@ -53,8 +56,8 @@ uv run pre-commit install        # optional Git hooks: Ruff + file checks before
 uv run wrc version               # installed version
 uv run wrc fetch                 # API -> data/raw/ (JSON cache) -> compact parquet in data/tables/
 uv run wrc fetch --event ID      # one event, always fresh (also a running one)
-# target commands, added by phases 3-4:
-uv run wrc backtest              # walk-forward backtest, mode A and mode B -> output/
+uv run wrc backtest              # walk-forward backtest of the baselines -> output/backtests/
+# target commands, added by phase 4:
 uv run wrc predict --next        # the decision logic of the automation (see the roadmap, phase 4)
 uv run wrc evaluate              # score finished events -> output/prediction_history.json
 uv run wrc readme                # the two automatic blocks in README.md
@@ -106,11 +109,17 @@ always in context; a phase that adds a module updates it there, not here:
   rules) are classified, usually far down; "entries minus results" is not the same as "retired".
 - **Stage data:** stage `status` can be `Completed`, `Interrupted` or `Cancelled` (one finished
   2018 stage still says `Running`). Stage-time `source` is `Default`, `Notional`, `Assessed` or
-  `Rally2`; pace features use `Default` times only.
+  `Rally2`; pace features use `Default` times only. Driving order is (`leg_order`, `number`):
+  the number alone is not chronological (2020 Sweden) and stage ids are not ordered at all.
+- **Penalty times are written afterwards:** a car that rejoins under Rally2 rules gets a time for
+  every missed stage (fastest + 7 or + 10 min, source `Rally2` or `Assessed`), entered once it
+  rejoins. At a cut-off such a stage counts as missed; the rule lives in
+  `evaluation/replay.py` (see `docs/evaluation.md`). `stage_results` drops cars that retire for
+  good and keeps cars that will rejoin, so its membership is final state too.
 - **Start lists are per leg (day):** `startListId` sits on each itinerary leg. One or two legs
   lack a start list in 11 events (a missing one can also be a non-object body); see
   `docs/data_pipeline.md`. Per-car `startDateTime` in `splittimes.json` can rebuild the road order.
-- **Shakedown:** 1–4 runs per car, take the best; missing for 2021 Monte-Carlo and 2023 Acropolis,
+- **Shakedown:** 1–7 runs per car, take the best; missing for 2021 Monte-Carlo and 2023 Acropolis,
   so the feature allows missing values and mode A does not wait for it forever.
 - **Times and text:** use itinerary UTC times, never the event timezone (future events have
   placeholders). Names come as correct UTF-8; a repair for double-encoded text runs in the

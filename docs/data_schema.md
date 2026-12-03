@@ -96,7 +96,7 @@ The entry list: one row per car, including non-starters. Key: `event_id`, `entry
 | is_rc1 | bool | derived | The entry is in the top class: "RC1" is the group name or a class name. |
 | priority | str | `priority` | Priority category as delivered. |
 | eligibility | str | `eligibility` | Eligibility as delivered. |
-| entry_list_order | Int64 | `entryListOrder` | Position in the published entry list. |
+| entry_list_order | Int64 | `entryListOrder` | Position in the published entry list; 0 for every 2018 entry (treated as missing), otherwise it looks like the organiser's seeding. |
 | final_status | str | `status` | Status at the end of the event; a **label**, see [Labels](#labels). |
 
 ### `results`
@@ -184,9 +184,9 @@ The overall classification after each stage (the same shape as `results`, one se
 | stage_id | int64 | stage id of the request | The stage after which this is the classification. |
 | entry_id | int64 | `entryId` | Entry id. |
 | position | Int64 | `position` | Overall position after the stage, over all classes. |
-| stage_time_ms | Int64 | `stageTimeMs` | The car's time on this stage. |
-| penalty_ms | Int64 | `penaltyTimeMs` | Penalty time. |
-| total_ms | Int64 | `totalTimeMs` | Total time after the stage. |
+| stage_time_ms | Int64 | `stageTimeMs` | The car's cumulative time up to and including this stage, without penalty (`total_ms = stage_time_ms + penalty_ms`). |
+| penalty_ms | Int64 | `penaltyTimeMs` | Cumulative penalty time up to this stage. |
+| total_ms | Int64 | `totalTimeMs` | Total time after the stage, rounded down to 100 ms (only Power Stage times have millisecond precision). |
 | diff_first_ms | Int64 | `diffFirstMs` | Gap to the overall leader. |
 | diff_prev_ms | Int64 | `diffPrevMs` | Gap to the car in front. |
 
@@ -234,7 +234,7 @@ All shakedown runs of all cars. Key: `event_id`, `shakedown_time_id`. Sort: `eve
 | shakedown_time_id | int64 | `shakedownTimeId` | Id of the run. |
 | entry_id | int64 | `entryId` | Entry id. |
 | shakedown_number | int64 | `shakedownNumber` | Which shakedown (see below). |
-| run_number | int64 | `runNumber` | Run of the car; 1 to 4. |
+| run_number | int64 | `runNumber` | Run of the car; 1 to 7 (92 RC1 cars have 5 or more runs). |
 | run_ms | Int64 | `runDurationMs` | Time of the run. |
 
 All runs of a car are returned under `shakedownNumber=1`; the pipeline also asks the higher numbers
@@ -262,8 +262,19 @@ These columns describe the end of the event. They are **never a feature for the 
   `stage_times` of stages 1..k where this matters.
 - **Start lists by leg.** The start list of leg d may be used only from the end of leg d-1, because
   it is set by the standings of the previous day.
-- **The car set for mode A is the cars that started SS1**, not the entry list. The entry list still
-  contains non-starters.
+- **The car set is the RC1 cars that started**: those with a stage-time row that is not `DNS` on
+  the first stage that has times, not the entry list, which still contains non-starters. See [Car set and
+  target](./evaluation.md#car-set-and-target).
+- **Stage order is `(leg_order, number)`.** The stage `number` alone is not chronological (2020
+  Rally Sweden) and stage ids are not ordered at all.
+- **Penalty times for Rally2 restarts are entered afterwards.** A car that drops out and rejoins
+  gets a time for every stage it missed (fastest time plus 7 or 10 minutes, source `Rally2` or
+  `Assessed`), entered once it rejoins. In the final data they describe the future; see
+  [Stage cut-off replay](./evaluation.md#stage-cut-off-replay) for how they are recognised.
+- **`stage_results` drops cars that retire for good and keeps cars that will rejoin.** Its
+  membership is final-state information.
+- **Entry list order.** `entries.entry_list_order` is 0 for every 2018 entry (missing); otherwise
+  it looks like the organiser's seeding and is published before the event.
 
 ## Known values per column
 
