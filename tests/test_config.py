@@ -10,12 +10,14 @@ from wrc_predictor.config import (
     BacktestConfig,
     ConfigError,
     PathsConfig,
+    PredictConfig,
     ProjectConfig,
     SeasonsConfig,
     load_config,
     parse_config,
 )
 from wrc_predictor.data.client import DEFAULT_BASE_URL, MIN_INTERVAL_SECONDS
+from wrc_predictor.models.baselines import MODE_A_BASELINES, MODE_B_BASELINES
 from wrc_predictor.paths import CONFIG_PATH
 
 
@@ -179,3 +181,59 @@ def test_backtest_settings_are_read_from_a_file(tmp_path):
 def test_sections_are_frozen():
     with pytest.raises(ValueError, match="frozen"):
         BacktestConfig().first_season = 2020
+
+
+# --- predict section ---------------------------------------------------------------------------
+
+
+def test_predict_defaults_are_the_live_baselines():
+    config = ProjectConfig()
+
+    assert config.predict == PredictConfig(
+        mode_a_model="championship", mode_b_model="current_order"
+    )
+    assert parse_config({"predict": {}}).predict == PredictConfig()
+
+
+@pytest.mark.parametrize("name", sorted(MODE_A_BASELINES))
+def test_predict_accepts_every_mode_a_baseline(name):
+    assert parse_config({"predict": {"mode_a_model": name}}).predict.mode_a_model == name
+
+
+@pytest.mark.parametrize("name", sorted(MODE_B_BASELINES))
+def test_predict_accepts_every_mode_b_baseline(name):
+    assert parse_config({"predict": {"mode_b_model": name}}).predict.mode_b_model == name
+
+
+@pytest.mark.parametrize(
+    ("raw", "message"),
+    [
+        (
+            {"predict": {"mode_a_model": "current_order"}},
+            r"predict\.mode_a_model: mode_a_model must be one of championship, entry_list, "
+            r"previous_edition, shakedown, got 'current_order'",
+        ),
+        (
+            {"predict": {"mode_b_model": "championship"}},
+            r"predict\.mode_b_model: mode_b_model must be one of current_order, "
+            r"got 'championship'",
+        ),
+        ({"predict": {"mode_a_model": 3}}, r"predict\.mode_a_model: "),
+        ({"predict": {"model": "x"}}, "Unknown key 'model' in predict"),
+    ],
+)
+def test_invalid_predict_section(raw, message):
+    with pytest.raises(ConfigError, match=message):
+        parse_config(raw)
+
+
+def test_predict_models_are_read_from_a_file(tmp_path):
+    path = _write(
+        tmp_path / "config.yaml",
+        yaml.safe_dump({"predict": {"mode_a_model": "shakedown"}}),
+    )
+
+    config = load_config(path)
+
+    assert config.predict.mode_a_model == "shakedown"
+    assert config.predict.mode_b_model == "current_order"

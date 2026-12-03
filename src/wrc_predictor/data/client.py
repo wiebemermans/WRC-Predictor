@@ -67,6 +67,9 @@ class WrcClient:
         self.min_interval = min_interval
         self.requests_made = 0
         self.cache_hits = 0
+        # The `x-results-fetched` header of the API responses of this client's lifetime, per
+        # cache-relative path (parameters folded in); cache hits add nothing.
+        self.results_fetched: dict[str, str] = {}
         self._monotonic = monotonic
         self._sleep = sleep
         self._now = now
@@ -115,14 +118,17 @@ class WrcClient:
             json.loads(response.content)
         except ValueError as error:
             raise WrcApiError(f"Response from {response.url} is not valid JSON: {error}") from error
+        x_results_fetched = response.headers.get("x-results-fetched")
         self.cache.store(
             path,
             params,
             response.content,
             url=str(response.url),
             fetched_at=self._now(),
-            x_results_fetched=response.headers.get("x-results-fetched"),
+            x_results_fetched=x_results_fetched,
         )
+        if x_results_fetched is not None:
+            self.results_fetched[str(relative_path(path, params))] = x_results_fetched
         return response.content
 
     def _request(self, path: str, params: Mapping[str, int | str] | None) -> httpx.Response:

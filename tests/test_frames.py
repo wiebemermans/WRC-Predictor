@@ -7,8 +7,10 @@ from wrc_predictor.evaluation.frames import (
     CUTOFF_FRAME_COLUMNS,
     LABEL_COLUMNS,
     MODE_A_COLUMNS,
+    PRE_EVENT_FRAME_COLUMNS,
     cutoff_frame,
     event_frame,
+    pre_event_frame,
 )
 from wrc_predictor.evaluation.replay import STATE_COLUMNS, Replay
 from wrc_predictor.evaluation.target import final_order
@@ -279,3 +281,99 @@ def test_cutoff_frame_rejects_a_mode_a_frame_with_another_car_set(tables, mode_a
     extra = pd.concat([mode_a, mode_a.iloc[[0]].assign(entry_id=8)], ignore_index=True)
     with pytest.raises(ValueError, match="different car sets"):
         cutoff_frame(extra, replay, 2)
+
+
+# --- pre_event_frame ---------------------------------------------------------------------------
+
+
+def car_index(*entry_ids: int) -> pd.Index:
+    return pd.Index(entry_ids, dtype="int64", name="entry_id")
+
+
+def test_pre_event_columns_are_the_mode_a_columns_without_the_labels():
+    assert PRE_EVENT_FRAME_COLUMNS == (*frames.ID_COLUMNS, *frames.PRE_EVENT_COLUMNS)
+    assert MODE_A_COLUMNS == (*PRE_EVENT_FRAME_COLUMNS, *LABEL_COLUMNS)
+
+
+def test_pre_event_frame_is_the_mode_a_frame_without_the_labels(tables, mode_a):
+    frame = pre_event_frame(event_row(), tables, Replay(tables).car_set)
+
+    assert tuple(frame.columns) == PRE_EVENT_FRAME_COLUMNS
+    check_dtypes(frame)
+    pd.testing.assert_frame_equal(frame, mode_a[list(PRE_EVENT_FRAME_COLUMNS)])
+
+
+def test_event_frame_is_the_pre_event_frame_plus_the_labels(tables, mode_a):
+    pre = pre_event_frame(event_row(), tables, Replay(tables).car_set)
+    labels = final_order(tables).set_index("entry_id").reindex(pre["entry_id"])
+    expected = pre.assign(**{column: labels[column].to_numpy() for column in LABEL_COLUMNS})
+
+    pd.testing.assert_frame_equal(mode_a, expected[list(MODE_A_COLUMNS)], check_dtype=False)
+    pd.testing.assert_frame_equal(mode_a[list(PRE_EVENT_FRAME_COLUMNS)], pre)
+
+
+def test_pre_event_frame_works_without_stage_times_stage_results_or_results(tables):
+    """Before the first stage only the entry list and the shakedown exist."""
+    before = {
+        **tables,
+        "stages": tables["stages"].iloc[0:0],
+        "stage_times": tables["stage_times"].iloc[0:0],
+        "stage_results": tables["stage_results"].iloc[0:0],
+        "results": tables["results"].iloc[0:0],
+    }
+
+    frame = pre_event_frame(event_row(), before, car_index(1, 2, 3))
+
+    check_dtypes(frame)
+    pd.testing.assert_frame_equal(
+        frame, pre_event_frame(event_row(), tables, car_index(1, 2, 3)), check_dtype=True
+    )
+
+
+def test_pre_event_frame_reads_only_entries_and_shakedown(tables):
+    frame = pre_event_frame(
+        event_row(), {"entries": tables["entries"], "shakedown": tables["shakedown"]}, car_index(1)
+    )
+
+    assert frame["entry_id"].tolist() == [1]
+
+
+def test_pre_event_frame_covers_exactly_the_given_cars_sorted_by_entry_id(tables):
+    # Car 4 (a non-starter) and car 5 are valid entries; the order of the index is irrelevant.
+    frame = pre_event_frame(event_row(), tables, car_index(5, 1, 4))
+
+    assert frame["entry_id"].tolist() == [1, 4, 5]
+    assert frame.index.tolist() == [0, 1, 2]
+    assert frame["car_number"].tolist() == ["1", "4", "5"]
+    assert frame["best_shakedown_ms"].tolist() == [89000, pd.NA, pd.NA]
+
+
+def test_pre_event_frame_without_shakedown_rows(tables):
+    bare = {**tables, "shakedown": tables["shakedown"].iloc[0:0]}
+
+    frame = pre_event_frame(event_row(), bare, car_index(1, 2))
+
+    assert frame["best_shakedown_ms"].isna().all()
+    check_dtypes(frame)
+
+
+def test_pre_event_frame_with_no_cars_is_empty_with_the_columns(tables):
+    frame = pre_event_frame(event_row(), tables, car_index())
+
+    assert frame.empty
+    assert tuple(frame.columns) == PRE_EVENT_FRAME_COLUMNS
+    check_dtypes(frame)
+
+
+def test_pre_event_frame_rejects_a_car_that_is_not_in_the_entry_list(tables):
+    with pytest.raises(ValueError, match=r"\[7, 8\] are not in the entry list"):
+        pre_event_frame(event_row(), tables, car_index(1, 8, 7))
+
+
+def test_pre_event_frame_does_not_use_the_final_status_of_the_entries(tables):
+    changed = {**tables, "entries": tables["entries"].assign(final_status="Retired")}
+
+    pd.testing.assert_frame_equal(
+        pre_event_frame(event_row(), changed, car_index(1, 2, 3)),
+        pre_event_frame(event_row(), tables, car_index(1, 2, 3)),
+    )

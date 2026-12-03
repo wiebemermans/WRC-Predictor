@@ -9,7 +9,7 @@ stage, its cumulative time plus penalties, positions by total.
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 import pandas as pd
@@ -43,6 +43,7 @@ class EventBuilder:
         self._penalties: dict[tuple[int, int], int] = {}
         self._classified: list[int] = []
         self._shakedown: list[dict[str, object]] = []
+        self._start_lists: list[dict[str, object]] = []
 
     def _base(self) -> dict[str, object]:
         return {"season": self.season, "event_id": self.event_id}
@@ -79,6 +80,7 @@ class EventBuilder:
         status: str = "Completed",
         stage_type: str = "SpecialStage",
         distance_km: float = 10.0,
+        first_car_due_utc: datetime | None = None,
     ) -> EventBuilder:
         self._stages.append(
             {
@@ -93,6 +95,7 @@ class EventBuilder:
                 "leg_order": leg,
                 "leg_date": date(self.season, 5, leg),
                 "section_order": 1,
+                "first_car_due_utc": first_car_due_utc,
             }
         )
         return self
@@ -151,6 +154,24 @@ class EventBuilder:
             )
         return self
 
+    def start_list(
+        self, leg: int, *entry_ids: int, published_status: str = "Published"
+    ) -> EventBuilder:
+        """The start list of a leg: these cars in this order (`leg_id` is `100 + leg`)."""
+        for start_order, entry_id in enumerate(entry_ids, start=1):
+            self._start_lists.append(
+                {
+                    **self._base(),
+                    "leg_id": 100 + leg,
+                    "leg_order": leg,
+                    "start_list_id": 200 + leg,
+                    "published_status": published_status,
+                    "entry_id": entry_id,
+                    "start_order": start_order,
+                }
+            )
+        return self
+
     def tables(self) -> dict[str, pd.DataFrame]:
         stages = frame("stages", self._stages)
         times = frame("stage_times", self._times)
@@ -168,6 +189,7 @@ class EventBuilder:
                 ],
             ),
             shakedown=frame("shakedown", self._shakedown),
+            start_lists=frame("start_lists", self._start_lists),
         )
         return tables
 

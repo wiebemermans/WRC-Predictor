@@ -1,8 +1,8 @@
-"""Project configuration from `config/config.yaml`: seasons, API client, paths and backtest.
+"""Project configuration from `config/config.yaml`: seasons, API client, paths, backtest, predict.
 
 The CLI reads this file and passes the settings as explicit arguments to the library
-functions. Fields and defaults are described in `docs/data_pipeline.md` (data) and
-`docs/evaluation.md` (backtest).
+functions. Fields and defaults are described in `docs/data_pipeline.md` (data),
+`docs/evaluation.md` (backtest) and `docs/usage.md` (predict).
 """
 
 from __future__ import annotations
@@ -24,6 +24,7 @@ from pydantic import (
 )
 
 from wrc_predictor.data.client import DEFAULT_BASE_URL, MIN_INTERVAL_SECONDS
+from wrc_predictor.models.baselines import MODE_A_BASELINES, MODE_B_BASELINES
 from wrc_predictor.paths import CONFIG_PATH, ROOT
 
 FIRST_SEASON = 2018
@@ -124,6 +125,29 @@ class BacktestConfig(_Section):
         return value
 
 
+class PredictConfig(_Section):
+    """The models `wrc predict --next` uses; each must be a baseline of its mode."""
+
+    mode_a_model: str = "championship"
+    mode_b_model: str = "current_order"
+
+    @field_validator("mode_a_model")
+    @classmethod
+    def _mode_a_model_exists(cls, value: str) -> str:
+        return _known_model(value, MODE_A_BASELINES, "mode_a_model")
+
+    @field_validator("mode_b_model")
+    @classmethod
+    def _mode_b_model_exists(cls, value: str) -> str:
+        return _known_model(value, MODE_B_BASELINES, "mode_b_model")
+
+
+def _known_model(value: str, allowed: Mapping[str, object], name: str) -> str:
+    if value not in allowed:
+        raise ValueError(f"{name} must be one of {', '.join(sorted(allowed))}, got {value!r}")
+    return value
+
+
 class ProjectConfig(_Section):
     """The full configuration; every section has defaults."""
 
@@ -131,6 +155,7 @@ class ProjectConfig(_Section):
     api: ApiConfig = Field(default_factory=ApiConfig)
     paths: PathsConfig = Field(default_factory=PathsConfig)
     backtest: BacktestConfig = Field(default_factory=BacktestConfig)
+    predict: PredictConfig = Field(default_factory=PredictConfig)
 
 
 def _describe(error: dict[str, Any]) -> str:

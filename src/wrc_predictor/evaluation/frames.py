@@ -35,26 +35,28 @@ CUTOFF_COLUMNS = ("stage_index", "stage_number", "stages_completed", "distance_s
 # an input for the same event: predictors must give the same prediction without them.
 LABEL_COLUMNS = TARGET_COLUMNS
 
-MODE_A_COLUMNS = (*ID_COLUMNS, *PRE_EVENT_COLUMNS, *LABEL_COLUMNS)
+PRE_EVENT_FRAME_COLUMNS = (*ID_COLUMNS, *PRE_EVENT_COLUMNS)
+MODE_A_COLUMNS = (*PRE_EVENT_FRAME_COLUMNS, *LABEL_COLUMNS)
 CUTOFF_FRAME_COLUMNS = (*MODE_A_COLUMNS, *CUTOFF_COLUMNS, *STATE_COLUMNS)
 
 
-def event_frame(
-    event: Mapping[str, object], tables: Mapping[str, pd.DataFrame], replay: Replay | None = None
+def pre_event_frame(
+    event: Mapping[str, object], tables: Mapping[str, pd.DataFrame], car_set: pd.Index
 ) -> pd.DataFrame:
-    """The mode A frame of one event, with its labels.
+    """The mode A frame of one event without its labels, for the cars in `car_set`.
 
-    `event` is the event's row of the `events` table (`season`, `round`, `event_id`, `start_date`,
-    `country_iso3`); `tables` are its event tables, and `replay` optionally the same event already
-    prepared by `Replay`. One row per car of the car set (the RC1 cars that started). An entry
-    list order of 0 means missing.
+    It reads only `entries` and `shakedown`: no stage times and no results, so it can be built
+    before the first stage. `event` is the event's row of the `events` table (`season`, `round`,
+    `event_id`, `start_date`, `country_iso3`). A car of `car_set` that is not in the entry list
+    raises a `ValueError`. An entry list order of 0 means missing.
     """
-    replay = Replay(tables) if replay is None else replay
     event_id = int(event["event_id"])
-    car_set = replay.car_set
-    entries = tables["entries"].set_index("entry_id").reindex(car_set)
+    entries = tables["entries"].set_index("entry_id")
+    unknown = car_set.difference(entries.index)
+    if len(unknown):
+        raise ValueError(f"Cars {sorted(unknown.tolist())} are not in the entry list")
+    entries = entries.reindex(car_set)
     shakedown = tables["shakedown"].groupby("entry_id")["run_ms"].min()
-    labels = final_order(tables, replay).set_index("entry_id").reindex(car_set)
     entry_list_order = entries["entry_list_order"].astype("Int64")
 
     frame = pd.DataFrame(
@@ -69,9 +71,26 @@ def event_frame(
             "car_number": entries["car_number"].to_numpy(),
             "entry_list_order": entry_list_order.mask(entry_list_order == 0).to_numpy(),
             "best_shakedown_ms": shakedown.reindex(car_set).to_numpy(),
-            **{column: labels[column].to_numpy() for column in LABEL_COLUMNS},
         }
     )
+    return _typed(frame, PRE_EVENT_FRAME_COLUMNS)
+
+
+def event_frame(
+    event: Mapping[str, object], tables: Mapping[str, pd.DataFrame], replay: Replay | None = None
+) -> pd.DataFrame:
+    """The mode A frame of one event, with its labels.
+
+    `event` is the event's row of the `events` table (`season`, `round`, `event_id`, `start_date`,
+    `country_iso3`); `tables` are its event tables, and `replay` optionally the same event already
+    prepared by `Replay`. One row per car of the car set (the RC1 cars that started): the
+    `pre_event_frame` of those cars plus the labels.
+    """
+    replay = Replay(tables) if replay is None else replay
+    frame = pre_event_frame(event, tables, replay.car_set)
+    labels = final_order(tables, replay).set_index("entry_id").reindex(frame["entry_id"])
+    for column in LABEL_COLUMNS:
+        frame[column] = labels[column].to_numpy()
     return _typed(frame, MODE_A_COLUMNS)
 
 

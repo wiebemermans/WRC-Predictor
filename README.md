@@ -21,7 +21,8 @@ personal, non-commercial project and is not affiliated with the WRC, the FIA or 
 No prediction yet. The first one is planned for **Rallye Monte-Carlo 2027** (21–24 January).
 <!-- prediction:end -->
 
-This block will be updated automatically before the rally and after every completed stage.
+This block is updated automatically before the rally and after every completed stage, by a
+scheduled workflow ([how it works](docs/automation.md)).
 
 ## Prediction scores
 
@@ -30,7 +31,7 @@ No scored rallies yet.
 <!-- score:end -->
 
 The position score compares the predicted order with the result: 100 is perfect, 0 is as good as
-a random order, and every place off costs points. Only classified cars count. This block will be
+a random order, and every place off costs points. Only classified cars count. This block is
 updated automatically after every rally.
 
 ## Status
@@ -38,10 +39,13 @@ updated automatically after every rally.
 🚧 Work in progress: the data pipeline works (`uv run wrc fetch`) and the 2018–2026 history is
 available as compact tables in `data/tables/`. Phase 3 is done: the baselines, the metrics, the
 stage cut-off replay and a reproducible walk-forward backtest (`uv run wrc backtest`, results in
-`output/backtests/`). There is no live prediction yet. The phases and the
-deadline (a working pipeline with baseline predictions before Monte-Carlo 2027) are in the
-[roadmap](WRC-prediction-model-roadmap.md). Usage instructions follow once the first phases are
-done; setting up a development environment is in [docs/development.md](docs/development.md).
+`output/backtests/`). Phase 4 is done: the automation runs. A scheduled workflow predicts the next
+rally with the baselines, before the start and after every completed stage, scores the saved
+predictions of finished rallies and updates the two blocks above. The first live predictions are
+planned for Rallye Monte-Carlo 2027; how the live API behaves during a rally is not measured yet.
+The phases and the deadline are in the [roadmap](WRC-prediction-model-roadmap.md). How to use it
+(quick start, configuration, commands and the JSON files) is in [docs/usage.md](docs/usage.md);
+setting up a development environment is in [docs/development.md](docs/development.md).
 
 ## Transparency
 
@@ -54,12 +58,14 @@ replace those checks or human review.
 - [Development environment, project layout and quality checks](docs/development.md)
 - [Data pipeline: API, cache, rules, quirks and the committed tables](docs/data_pipeline.md)
 - [Data schema: tables, columns and labels](docs/data_schema.md)
-- [Evaluation: prediction moments, metrics, stage cut-off replay, baselines, backtest and baseline scores](docs/evaluation.md)
+- [Evaluation: prediction moments, metrics, stage cut-off replay, baselines, backtest, baseline scores and live scores](docs/evaluation.md)
+- [Automation: the scheduled workflow, the decision logic, generated files and troubleshooting](docs/automation.md)
+- [Usage: quick start, configuration, commands and the JSON contracts](docs/usage.md)
 - [Roadmap: phases and planning](WRC-prediction-model-roadmap.md)
 - [Project context and working rules for LLMs](CLAUDE.md)
 
-The other documentation per topic (automation, model) is added to `docs/` as the
-phases are completed.
+The other documentation per topic (exploration, features, model, testing) is added to `docs/` as
+the phases are completed.
 
 ## Related
 

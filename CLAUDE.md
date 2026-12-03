@@ -6,10 +6,12 @@ the first stage; **mode B** after every completed stage, using the stages alread
 comes from the undocumented JSON API behind wrc.com. Personal hobby project, built phase by phase
 and modelled on [F1-Predictor](https://github.com/wiebemermans/F1-Predictor).
 
-**Status:** phases 0-3 done (project skeleton; quality tooling: Ruff, coverage, pre-commit, CI;
+**Status:** phases 0-4 done (project skeleton; quality tooling: Ruff, coverage, pre-commit, CI;
 API client, raw cache and the compact tables for 2018-2026; metrics, stage cut-off replay,
-baselines and the walk-forward backtest). `wrc version`, `wrc fetch` and `wrc backtest` exist;
-the other `wrc` commands below are the target and follow in phase 4. Update this file when a
+baselines and the walk-forward backtest; the automation with baseline predictions). All `wrc`
+commands below exist: `version`, `fetch`, `backtest`, `predict --next`, `evaluate` and `readme`.
+The scheduled workflow `predict.yml` runs `fetch`, `predict --next`, `evaluate` and `readme` every
+hour on `main`; live behaviour during a rally is measured in phase 5. Update this file when a
 phase changes them.
 
 This file is the single source of working rules for LLMs (binding for every tool, not only
@@ -26,9 +28,11 @@ Claude Code).
 - Prediction moments, target, metrics, the stage cut-off replay, baselines, the backtest protocol
   and the baseline scores: `docs/evaluation.md`.
 - Environment, project layout and quality checks: `docs/development.md` (imported under Layout).
+- The scheduled workflow, the decision logic of `wrc predict --next`, the generated files, manual
+  runs and troubleshooting: `docs/automation.md`. Configuration, commands and the JSON contract
+  of the prediction files and the prediction history: `docs/usage.md`.
 - The other docs per topic in `docs/` are created by the phases (the roadmap says which phase
-  creates which doc): `automation.md`, `exploration.md`, `features.md`, `model.md`, `usage.md`,
-  `testing.md`.
+  creates which doc): `exploration.md`, `features.md`, `model.md`, `testing.md`.
 
 ## Way of working
 
@@ -57,9 +61,8 @@ uv run wrc version               # installed version
 uv run wrc fetch                 # API -> data/raw/ (JSON cache) -> compact parquet in data/tables/
 uv run wrc fetch --event ID      # one event, always fresh (also a running one)
 uv run wrc backtest              # walk-forward backtest of the baselines -> output/backtests/
-# target commands, added by phase 4:
-uv run wrc predict --next        # the decision logic of the automation (see the roadmap, phase 4)
-uv run wrc evaluate              # score finished events -> output/prediction_history.json
+uv run wrc predict --next        # the decision logic of the automation -> output/predictions/
+uv run wrc evaluate              # score saved predictions -> output/prediction_history.json
 uv run wrc readme                # the two automatic blocks in README.md
 ```
 
@@ -154,7 +157,8 @@ always in context; a phase that adds a module updates it there, not here:
 - Never commit secrets, credentials, caches or generated files unless the project deliberately
   versions that output (such as `output/` and the compact parquet history).
 - `PLAN.md` is a local planning file and is not versioned; never add it to a commit.
-- Once the automation exists (roadmap phase 4), the automation bot (`github-actions[bot]`) pushes
-  `output/` and the two automatic blocks in `README.md` directly to `main`. That is a deliberate
-  choice of the user and does not apply to agents. Run `git pull` first before working locally on
-  `output/` or `README.md`: the bot commits there on rally weekends.
+- The automation bot (`github-actions[bot]`, workflow `predict.yml`) pushes `output/`,
+  `data/tables/` and the two automatic blocks in `README.md` directly to `main`. That is a
+  deliberate choice of the user and does not apply to agents. Run `git pull` first before working
+  locally on `output/`, `data/tables/` or `README.md`: the bot commits there whenever a rally runs
+  or becomes final.

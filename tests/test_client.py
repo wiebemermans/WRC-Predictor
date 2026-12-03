@@ -450,3 +450,73 @@ def test_fixture_transport_serves_overrides_in_order(tmp_path: Path):
     assert http.get(API_PATH_PREFIX + "b.json").status_code == 201
     assert http.get(API_PATH_PREFIX + "b.json").status_code == 201
     assert transport.requests == ["a.json"] * 4 + ["b.json"] * 2
+
+
+# ---------------------------------------------------------------- results_fetched
+
+
+def test_results_fetched_is_empty_at_the_start(tmp_path: Path, clock: FakeClock):
+    client = make_client(tmp_path, clock, scripted_transport(tmp_path, []))
+
+    assert client.results_fetched == {}
+
+
+def test_results_fetched_records_the_header_under_the_cache_relative_path(
+    tmp_path: Path, clock: FakeClock
+):
+    reply = json_response(**{"x-results-fetched": "2026-12-02T11:58:00.000Z"})
+    transport = FixtureTransport(
+        tmp_path / "no-fixtures", {"events/212/stages/4057/results__rallyId-238.json": [reply]}
+    )
+    client = make_client(tmp_path, clock, transport)
+
+    client.get("events/212/stages/4057/results.json", {"rallyId": 238})
+
+    assert client.results_fetched == {
+        "events/212/stages/4057/results__rallyId-238.json": "2026-12-02T11:58:00.000Z"
+    }
+
+
+def test_results_fetched_ignores_responses_without_the_header(tmp_path: Path, clock: FakeClock):
+    client = make_client(tmp_path, clock, scripted_transport(tmp_path, [json_response()]))
+
+    client.get("events/1.json")
+
+    assert client.results_fetched == {}
+
+
+def test_results_fetched_keeps_the_latest_value_per_path(tmp_path: Path, clock: FakeClock):
+    replies = [
+        json_response(**{"x-results-fetched": "first"}),
+        json_response(**{"x-results-fetched": "second"}),
+    ]
+    client = make_client(tmp_path, clock, scripted_transport(tmp_path, replies))
+
+    client.get("events/1.json")
+    client.get("events/1.json")
+
+    assert client.results_fetched == {"events/1.json": "second"}
+
+
+def test_results_fetched_is_not_touched_by_a_cache_hit(tmp_path: Path, clock: FakeClock):
+    reply = json_response(**{"x-results-fetched": "first"})
+    transport = scripted_transport(tmp_path, [reply])
+    first = make_client(tmp_path, clock, transport)
+    first.get("events/1.json")
+    second = make_client(tmp_path, clock, transport)
+
+    second.get("events/1.json", fresh_after=clock.now() - timedelta(hours=1))
+
+    assert second.cache_hits == 1
+    assert second.requests_made == 0
+    assert second.results_fetched == {}
+
+
+def test_results_fetched_is_not_recorded_for_a_failed_request(tmp_path: Path, clock: FakeClock):
+    reply = json_response(404, **{"x-results-fetched": "ignored"})
+    client = make_client(tmp_path, clock, scripted_transport(tmp_path, [reply]))
+
+    with pytest.raises(WrcApiError):
+        client.get("events/1.json")
+
+    assert client.results_fetched == {}

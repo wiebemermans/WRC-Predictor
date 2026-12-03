@@ -54,7 +54,7 @@ WRC-Predictor/
 ├── .github/
 │   └── workflows/
 │       ├── ci.yml              # tests + linting on every push and pull request
-│       └── predict.yml         # hourly Thu-Mon: decide, fetch the current event, predict, score
+│       └── predict.yml         # hourly: fetch, decide, predict, score, update the README, commit
 ├── config/
 │   └── config.yaml         # seasons, features, chosen models, backtest
 ├── src/wrc_predictor/
@@ -67,7 +67,7 @@ WRC-Predictor/
 ├── tests/                  # offline, with a small recorded API fixture
 ├── data/                   # raw/ is ignored (JSON cache); compact parquet of finished events is versioned
 ├── output/
-│   ├── predictions/        # {season}-{event}-{stages}.json + latest.json
+│   ├── predictions/        # {season}-{round}-{stages}.json + latest.json
 │   ├── backtests/          # CSVs of backtests and tuning
 │   └── prediction_history.json
 ├── docs/                   # documentation per topic
@@ -198,7 +198,7 @@ events as training; the first events are training history only. Validation ≤ 2
 - [x] Mode A and mode B baselines implemented; championship standing strictly from before the event (plus an entry-list baseline, decided 3 December 2026)
 - [x] `wrc backtest --suite baselines` → `output/backtests/backtest_baselines.csv` (+ `backtest_baselines_summary.csv`)
 - [x] Decided (3 December 2026): championship points with one table for every season (25-18-15-12-10-8-6-4-2-1 on the RC1-only final order plus 5-4-3-2-1 on the Power Stage; to be revisited if a season's real system matters), 2019 as the first scored season (2018 is history only), and an extra mode A baseline on the published entry-list order. Details in [`docs/evaluation.md`](docs/evaluation.md).
-- [ ] Merged into `main`
+- [x] Merged into `main`
 - [x] **Documentation updated:** prediction moments, metrics, tie-breaks, replay, backtest protocol and the baseline scores in `docs/evaluation.md`.
 
 **Done when:** you have reproducible baseline scores for mode A and for every cut-off of mode B,
@@ -213,19 +213,22 @@ on the same events and with the same rules.
 `wrc predict --next` decides what to do:
 
 1. Read the calendar and find the event that is running or next.
-2. Not in the window (before shakedown or well after the finish, by itinerary UTC times)? Exit 0, "nothing to do".
+2. Not in the window (from 00:00 UTC on the day before the start date until the event is final, 00:00 UTC two days after the finish date)? Exit 0, "nothing to do".
 3. Fetch only that event and log the stage statuses, `publishedStatus` values and `x-results-fetched` timestamps it saw.
-4. First run: if entries and start list are published and no prediction exists yet, write the mode A prediction. Wait for shakedown times; if none have appeared by the start of the first stage, predict without them.
+4. Mode A: recompute it on every run until the first stage's planned start and rewrite it only when its content changes (late start list or shakedown news); from the planned start on it is frozen. If none exists when the first stage has started, write it once as long as no stage is completed; once a stage is completed, skip a missing mode A with a warning. Shakedown times are not waited for.
 5. Updates: if more stages are completed than in the latest prediction, write a mode B prediction for that cut-off; otherwise exit 0 without changes.
-6. After the finish: fetch the final results, score all predictions of the event (`wrc evaluate`) and update the README (`wrc readme`).
+6. Once the event is final: `wrc fetch` stores it with the final results, `wrc evaluate` scores all predictions of the event and `wrc readme` updates the README.
 
-- [ ] `wrc predict --next`, `wrc evaluate`, `wrc readme` with the decision logic above
-- [ ] Output keyed by `(season, event, stages_completed)`: `output/predictions/{season}-{event}-{stages}.json` + `latest.json`; JSON with `schema_version`, `generated_at`, mode, cut-off, model name and the predicted order
-- [ ] README blocks "Latest prediction" and "Prediction scores", only rewritten when they change
-- [ ] `predict.yml`: cron `17 * * * 0,1,4,5,6` (hourly Thu–Mon at an odd minute) plus `workflow_dispatch`; `concurrency` group, short timeout, `contents: write` only; commit only when a file changes
-- [ ] Dry runs on replayed events: a fake clock walks through a recorded rally, and every expected prediction and "nothing to do" appears exactly once
-- [ ] Remember: scheduled runs can be delayed or silently dropped (the next run catches up), they only run on the default branch, and they are disabled after 60 days without activity. The winter break is longer than that, so re-enable with `gh workflow enable predict.yml` if needed
-- [ ] **Documentation updated:** triggers, schedule, decision logic, permissions, generated files, manual runs and troubleshooting in `docs/automation.md`; CLI and JSON contract in `docs/usage.md`.
+- [x] Branch `feat/automation`
+- [x] `wrc predict --next`, `wrc evaluate`, `wrc readme` with the decision logic above
+- [x] Output keyed by `(season, round, stages_completed)`: `output/predictions/{season}-{round:02d}-{stages:02d}.json` (`00` is mode A) + `latest.json`, the event id inside the JSON; JSON with `schema_version`, `generated_at`, mode, cut-off, model name and the predicted order
+- [x] README blocks "Latest prediction" and "Prediction scores", only rewritten when they change
+- [x] `predict.yml`: cron `17 * * * *` (hourly, every day, at an odd minute; not Thursday to Monday only: 3 of 111 events start on a Wednesday, 2025 Saudi Arabia ran SS1 on Wednesday 17:35 UTC, and an event is final on Tuesday 00:00 UTC, when it can be stored and scored) plus `workflow_dispatch`; `concurrency` group, short timeout, `contents: write` only; commit only when a file changes
+- [x] Dry runs on replayed events: a fake clock walks through a recorded rally, and every expected prediction and "nothing to do" appears exactly once
+- [x] Remember: scheduled runs can be delayed or silently dropped (the next run catches up), they only run on the default branch, and they are disabled after 60 days without activity. The winter break is longer than that, so re-enable with `gh workflow enable predict.yml` if needed (documented in [`docs/automation.md`](docs/automation.md#points-of-attention))
+- [x] Decided (3 December 2026): (1) the bot commits `data/tables/` (newly final events and the current season's calendar, written by `wrc fetch`) together with `output/` and the two README blocks, directly to `main`; (2) the schedule is hourly every day; (3) mode A is recomputed on every run until the first stage's planned start, rewritten only when its content changes, then frozen; if none exists when the first stage has started it is written once as long as no stage is completed, otherwise skipped with a warning; (4) the raw API responses of every run are uploaded as an artifact (`raw-api-responses-<attempt>`, 30 days) so that phase 5 can measure the live behaviour; (5) file names `output/predictions/{season}-{round:02d}-{stages:02d}.json` plus `latest.json`, the event id inside the JSON; (6) live models: mode A `championship` (the best position score of the mode A baselines in validation and holdout), mode B `current_order`, set in `predict.*` in the config. Details in [`docs/automation.md`](docs/automation.md) and [`docs/usage.md`](docs/usage.md).
+- [ ] Merged into `main`
+- [x] **Documentation updated:** triggers, schedule, decision logic, permissions, generated files, manual runs and troubleshooting in `docs/automation.md`; CLI and JSON contract in `docs/usage.md`.
 
 **Done when:** a dry run over a replayed rally produces the expected predictions and scores, and
 the workflow runs green on `main`.
