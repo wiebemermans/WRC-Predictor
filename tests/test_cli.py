@@ -1,4 +1,5 @@
 import logging
+import re
 from datetime import UTC, datetime
 from importlib.metadata import version
 from pathlib import Path
@@ -72,6 +73,11 @@ def invoke(config_file: str, *args: str):
     return runner.invoke(app, ["--config", config_file, *args])
 
 
+def plain(result) -> str:
+    """The output without ANSI styling: typer forces Rich colours when GITHUB_ACTIONS is set."""
+    return re.sub(r"\x1b\[[0-9;]*m", "", result.output)
+
+
 def test_help_lists_commands():
     result = runner.invoke(app, ["--help"])
     assert result.exit_code == 0
@@ -83,7 +89,7 @@ def test_help_lists_fetch():
     assert "fetch" in result.output
     detail = runner.invoke(app, ["fetch", "--help"])
     for option in ("--start", "--end", "--force", "--event"):
-        assert option in detail.output
+        assert option in plain(detail)
 
 
 def test_version_shows_installed_version():
@@ -95,14 +101,14 @@ def test_version_shows_installed_version():
 def test_fetch_start_after_end_exits_2(config_file):
     result = invoke(config_file, "fetch", "--start", "2025", "--end", "2024")
     assert result.exit_code == 2
-    assert "--start" in result.output
+    assert "--start" in plain(result)
 
 
 @pytest.mark.parametrize("option", [["--start", "2020"], ["--end", "2021"], ["--force"]])
 def test_fetch_event_with_season_options_exits_2(config_file, option):
     result = invoke(config_file, "fetch", "--event", "212", *option)
     assert result.exit_code == 2
-    assert "--event" in result.output
+    assert "--event" in plain(result)
 
 
 def test_config_error_exits_1(tmp_path, caplog):
