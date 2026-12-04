@@ -1,15 +1,15 @@
 """Small synthetic events with the exact table schemas, for the evaluation tests.
 
 A test describes an event in a few lines (entries, stages, stage times, penalties, the final
-classification) and `EventBuilder.tables()` returns all nine event tables, conformed. Columns a
-test does not set get a neutral value (0, False or missing). The overall classification after
-each stage (`stage_results`) is derived the way the API reports it: every car with a time on the
-stage, its cumulative time plus penalties, positions by total.
+classification, start lists, split start times) and `EventBuilder.tables()` returns all nine
+event tables, conformed. Columns a test does not set get a neutral value (0, False or missing).
+The overall classification after each stage (`stage_results`) is derived the way the API reports
+it: every car with a time on the stage, its cumulative time plus penalties, positions by total.
 """
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pandas as pd
@@ -44,6 +44,7 @@ class EventBuilder:
         self._classified: list[int] = []
         self._shakedown: list[dict[str, object]] = []
         self._start_lists: list[dict[str, object]] = []
+        self._splits: list[dict[str, object]] = []
 
     def _base(self) -> dict[str, object]:
         return {"season": self.season, "event_id": self.event_id}
@@ -177,6 +178,41 @@ class EventBuilder:
             )
         return self
 
+    def split(
+        self,
+        entry_id: int,
+        number: int,
+        start_utc: datetime,
+        *,
+        elapsed_ms: int | None = None,
+        split_point: int = 1,
+    ) -> EventBuilder:
+        """A split row of one car on a stage: when it started (`start_utc`) and a split time."""
+        self._splits.append(
+            {
+                **self._base(),
+                "stage_id": 1000 + number,
+                "split_point_id": 100 * number + split_point,
+                "entry_id": entry_id,
+                "elapsed_ms": elapsed_ms,
+                "start_utc": start_utc,
+            }
+        )
+        return self
+
+    def road_order(
+        self,
+        number: int,
+        *entry_ids: int,
+        first_start: datetime | None = None,
+        interval_s: int = 120,
+    ) -> EventBuilder:
+        """The road order on a stage: these cars start in this order, `interval_s` apart."""
+        first = datetime(self.season, 5, 1, 8, tzinfo=UTC) if first_start is None else first_start
+        for position, entry_id in enumerate(entry_ids):
+            self.split(entry_id, number, first + timedelta(seconds=interval_s * position))
+        return self
+
     def tables(self) -> dict[str, pd.DataFrame]:
         stages = frame("stages", self._stages)
         times = frame("stage_times", self._times)
@@ -195,6 +231,7 @@ class EventBuilder:
             ),
             shakedown=frame("shakedown", self._shakedown),
             start_lists=frame("start_lists", self._start_lists),
+            splits=frame("splits", self._splits),
         )
         return tables
 
@@ -262,6 +299,12 @@ def event_tables(
     return builder.tables()
 
 
+SURFACE_BY_COUNTRY = {
+    "FIN": ("Gravel", "gravel"),
+    "SWE": ("Snow", "snow"),
+    "ESP": ("Tarmac", "tarmac"),
+}
+
 # (season, event_id, start, round, country, final order, shakedown rows)
 STORED_EVENTS = (
     (2022, 1, "2022-03-01", 1, "FIN", (3, 2, 1), True),
@@ -290,6 +333,8 @@ def write_synthetic_tables(tables_dir: Path, *, shakedown: bool = True) -> None:
                     "name": f"Rally {event_id}",
                     "country_iso3": country,
                     "start_date": start,
+                    "surface_raw": SURFACE_BY_COUNTRY[country][0],
+                    "surface": SURFACE_BY_COUNTRY[country][1],
                     "has_data": True,
                 }
             )
@@ -302,6 +347,8 @@ def write_synthetic_tables(tables_dir: Path, *, shakedown: bool = True) -> None:
                     "name": "Rally 5",
                     "country_iso3": "ESP",
                     "start_date": "2023-09-01",
+                    "surface_raw": SURFACE_BY_COUNTRY["ESP"][0],
+                    "surface": SURFACE_BY_COUNTRY["ESP"][1],
                     "has_data": False,
                 }
             )

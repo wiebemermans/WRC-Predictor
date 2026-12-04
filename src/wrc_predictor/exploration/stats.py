@@ -1,0 +1,196 @@
+"""Shared statistics of the exploration: event bootstrap, grouped rates and a dispersion check.
+
+Rallies are the independent units: cars of one rally share the road, the weather and the stage
+plan, so intervals resample whole events (with replacement) on per-event sufficient statistics
+(a count and a total), never single rows. Everything is deterministic: every random draw comes
+from `numpy.random.default_rng(seed)`, and `resamples` and `seed` are explicit arguments so a test
+can use few resamples. Intervals are 95% percentile intervals. A cell with fewer than
+`MIN_EVENTS` events or `MIN_OBSERVATIONS` observations is flagged `small`; its values are kept.
+"""
+
+from collections.abc import Sequence
+
+import numpy as np
+import pandas as pd
+
+BOOTSTRAP_RESAMPLES = 2000
+BOOTSTRAP_SEED = 20261204
+MIN_EVENTS = 8
+MIN_OBSERVATIONS = 30
+DECIMALS = 4
+
+INTERVAL_PERCENTILES = (2.5, 97.5)
+GROUPED_RATE_COLUMNS = ("observations", "events", "rate", "ci_low", "ci_high", "small")
+_TIE = 1e-12  # tolerance when comparing a permuted statistic with the observed one
+
+
+def bootstrap_ratio(
+    numerators: Sequence[float] | np.ndarray,
+    denominators: Sequence[float] | np.ndarray,
+    *,
+    resamples: int = BOOTSTRAP_RESAMPLES,
+    seed: int = BOOTSTRAP_SEED,
+) -> tuple[float, float]:
+    """95% interval of `sum(numerators) / sum(denominators)` over events resampled with replacement.
+
+    One entry per event in each argument (for example the retired cars and the starters of that
+    event). A resample whose denominators sum to 0 gives no ratio and is left out; if every
+    resample has none, the interval is `(nan, nan)`.
+    """
+    num = np.asarray(numerators, dtype="float64")
+    den = np.asarray(denominators, dtype="float64")
+    if num.ndim != 1 or num.shape != den.shape:
+        raise ValueError("numerators and denominators must be 1-D and have the same length")
+    if len(num) == 0:
+        raise ValueError("A bootstrap needs at least one event")
+    if resamples < 1:
+        raise ValueError(f"resamples must be at least 1, got {resamples}")
+    rng = np.random.default_rng(seed)
+    index = rng.integers(0, len(num), size=(resamples, len(num)))
+    totals = den[index].sum(axis=1)
+    sums = num[index].sum(axis=1)
+    ratios = sums[totals > 0] / totals[totals > 0]
+    if len(ratios) == 0:
+        return float("nan"), float("nan")
+    low, high = np.percentile(ratios, INTERVAL_PERCENTILES)
+    return float(low), float(high)
+
+
+def bootstrap_mean(
+    values: Sequence[float] | np.ndarray,
+    *,
+    resamples: int = BOOTSTRAP_RESAMPLES,
+    seed: int = BOOTSTRAP_SEED,
+) -> tuple[float, float]:
+    """95% interval of the mean of per-event values (for example a Spearman per event)."""
+    values = np.asarray(values, dtype="float64")
+    return bootstrap_ratio(values, np.ones_like(values), resamples=resamples, seed=seed)
+
+
+def is_small(events: int, observations: int) -> bool:
+    """True if a cell has fewer than `MIN_EVENTS` events or `MIN_OBSERVATIONS` observations."""
+    return events < MIN_EVENTS or observations < MIN_OBSERVATIONS
+
+
+def _require_columns(df: pd.DataFrame, columns: Sequence[str]) -> None:
+    missing = [column for column in columns if column not in df.columns]
+    if missing:
+        raise ValueError(f"Missing columns {missing}; the frame has {list(df.columns)}")
+
+
+def _checked_outcome(df: pd.DataFrame, outcome: str) -> pd.Series:
+    """The outcome column as floats; it must be complete and numeric or boolean."""
+    if df[outcome].isna().any():
+        raise ValueError(f"Outcome column '{outcome}' has missing values")
+    return df[outcome].astype("float64")
+
+
+def grouped_rates(
+    df: pd.DataFrame,
+    by: str | Sequence[str],
+    outcome: str,
+    *,
+    event: str = "event_id",
+    resamples: int = BOOTSTRAP_RESAMPLES,
+    seed: int = BOOTSTRAP_SEED,
+) -> pd.DataFrame:
+    """The mean of `outcome` per group of `by`, with an event-bootstrap interval.
+
+    `df` has one row per observation (for example per car and event) and an `outcome` that is 0/1
+    or a number. Per group the result has `observations`, `events`, `rate` (the mean), `ci_low`,
+    `ci_high` (resampling the events of the group, ratio of sums) and `small`
+    (see `is_small`). Rows are sorted by the group columns. No rows give an empty frame.
+    """
+    keys = [by] if isinstance(by, str) else list(by)
+    _require_columns(df, [*keys, outcome, event])
+    columns = [*keys, *GROUPED_RATE_COLUMNS]
+    if df.empty:
+        return pd.DataFrame(columns=columns)
+    data = df[[*keys, event]].assign(_outcome=_checked_outcome(df, outcome))
+    rows = []
+    for group, part in data.groupby(keys, sort=True):
+        per_event = part.groupby(event)["_outcome"].agg(["sum", "count"])
+        low, high = bootstrap_ratio(
+            per_event["sum"], per_event["count"], resamples=resamples, seed=seed
+        )
+        group = group if isinstance(group, tuple) else (group,)
+        observations, events = len(part), len(per_event)
+        rows.append(
+            {
+                **dict(zip(keys, group, strict=True)),
+                "observations": observations,
+                "events": events,
+                "rate": part["_outcome"].mean(),
+                "ci_low": low,
+                "ci_high": high,
+                "small": is_small(events, observations),
+            }
+        )
+    return pd.DataFrame(rows, columns=columns)
+
+
+def _dispersion_statistic(sums: np.ndarray, sizes: np.ndarray, pooled: float) -> float:
+    """`sum_g n_g (p_g - p)^2 / (p (1 - p))`: about chi-square with G - 1 degrees of freedom."""
+    return float((sizes * (sums / sizes - pooled) ** 2).sum() / (pooled * (1 - pooled)))
+
+
+def dispersion_check(
+    df: pd.DataFrame,
+    by: str | Sequence[str],
+    outcome: str,
+    *,
+    resamples: int = BOOTSTRAP_RESAMPLES,
+    seed: int = BOOTSTRAP_SEED,
+) -> dict[str, float]:
+    """Do the group rates of a 0/1 `outcome` differ more than binomial noise alone explains?
+
+    Compares the spread of the group rates with what independent 0/1 draws at the pooled rate give.
+    `observed_sd` is the observation-weighted SD of the group rates around the pooled rate;
+    `expected_sd` is its expectation under the binomial null, `sqrt((G - 1) p (1 - p) / N)` (the
+    pooled rate is estimated from the same rows, hence `G - 1`); `statistic` is
+    `sum_g n_g (p_g - p)^2 / (p (1 - p))`. `p_value` is a permutation p-value: the outcomes are
+    shuffled across the rows (group sizes fixed), `resamples` times, and it is the share of
+    shuffles with a statistic at least as large (counting the observed one). It treats the rows
+    as exchangeable, so it only fits a null of independent observations. Returns `observed_sd`,
+    `expected_sd`, `statistic`, `p_value`, `groups` and `observations`. Needs at least two groups;
+    a pooled rate of exactly 0 or 1 has no spread to test and gives `nan` for `statistic` and
+    `p_value`.
+    """
+    keys = [by] if isinstance(by, str) else list(by)
+    _require_columns(df, [*keys, outcome])
+    values = _checked_outcome(df, outcome).to_numpy()
+    if not np.isin(values, (0.0, 1.0)).all():
+        raise ValueError(f"Outcome column '{outcome}' must be 0/1")
+    codes, uniques = pd.factorize(pd.MultiIndex.from_frame(df[keys]))
+    groups, observations = len(uniques), len(values)
+    if groups < 2:
+        raise ValueError(f"A dispersion check needs at least two groups, got {groups}")
+    sizes = np.bincount(codes).astype("float64")
+    sums = np.bincount(codes, weights=values)
+    pooled = float(values.mean())
+    observed_sd = float(np.sqrt((sizes * (sums / sizes - pooled) ** 2).sum() / observations))
+    result = {
+        "observed_sd": observed_sd,
+        "expected_sd": float(np.sqrt((groups - 1) * pooled * (1 - pooled) / observations)),
+        "statistic": float("nan"),
+        "p_value": float("nan"),
+        "groups": groups,
+        "observations": observations,
+    }
+    if pooled in (0.0, 1.0):
+        return result
+    statistic = _dispersion_statistic(sums, sizes, pooled)
+    rng = np.random.default_rng(seed)
+    at_least_as_large = 0
+    for _ in range(resamples):
+        shuffled = np.bincount(codes, weights=rng.permutation(values))
+        if _dispersion_statistic(shuffled, sizes, pooled) >= statistic - _TIE:
+            at_least_as_large += 1
+    result["statistic"] = statistic
+    result["p_value"] = (1 + at_least_as_large) / (resamples + 1)
+    return result
+
+
+def round_for_csv(df: pd.DataFrame) -> pd.DataFrame:
+    """Round every float column to `DECIMALS` places, so a rerun gives identical CSV bytes."""
+    return df.round(DECIMALS)
