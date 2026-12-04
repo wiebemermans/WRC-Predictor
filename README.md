@@ -59,13 +59,14 @@ replace those checks or human review.
 - [Data pipeline: API, cache, rules, quirks and the committed tables](docs/data_pipeline.md)
 - [Data schema: tables, columns and labels](docs/data_schema.md)
 - [Evaluation: prediction moments, metrics, stage cut-off replay, baselines, backtest, baseline scores and live scores](docs/evaluation.md)
+- [Exploration: where the signal and the noise are (data quality, leader, road order, mode A signals, retirements, event history)](docs/exploration.md)
 - [Automation: the scheduled workflow, the decision logic, generated files and troubleshooting](docs/automation.md)
 - [Usage: quick start, configuration, commands and the JSON contracts](docs/usage.md)
 - [Roadmap: phases and planning](WRC-prediction-model-roadmap.md)
 - [Project context and working rules for LLMs](CLAUDE.md)
 
-The other documentation per topic (exploration, features, model, testing) is added to `docs/` as
-the phases are completed.
+The other documentation per topic (features, model, testing) is added to `docs/` as the phases are
+completed.
 
 ## Related
 

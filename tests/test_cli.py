@@ -7,12 +7,13 @@ from pathlib import Path
 import pandas as pd
 import pytest
 import yaml
-from event_builder import write_synthetic_tables
+from event_builder import event_tables, frame, write_synthetic_tables
 from typer.testing import CliRunner
 
 from wrc_predictor import cli
 from wrc_predictor.cli import app
 from wrc_predictor.config import ProjectConfig, parse_config
+from wrc_predictor.data import store
 from wrc_predictor.data.cache import RawCache
 from wrc_predictor.data.client import WrcApiError, WrcClient, WrcNotFoundError
 from wrc_predictor.data.fetch import DataQualityError, EventData
@@ -431,6 +432,110 @@ def test_backtest_without_tables_exits_1(backtest_config, caplog):
         result = invoke(backtest_config, "backtest")
     assert result.exit_code == 1
     assert "wrc fetch" in caplog.text
+
+
+# --- wrc explore -------------------------------------------------------------------------------
+
+EXPLORATION_CSVS = (
+    "quality_seasons",
+    "leader_wins",
+    "winner_position",
+    "retirement_rates",
+    "retirement_dispersion",
+    "retirement_persistence",
+    "retirement_hazard",
+    "rejoin",
+    "road_rules",
+    "road_effect",
+    "stage_noise",
+    "signals_summary",
+    "noise_floor",
+    "history_value",
+)
+
+
+def test_explore_passes_the_config_and_echoes_the_files(backtest_config, monkeypatch, tmp_path):
+    calls = []
+
+    def record(tables_dir, output_dir, first_season):
+        calls.append((tables_dir, output_dir, first_season))
+        return {"quality_seasons": pd.DataFrame({"a": [1, 2, 3]}), "rejoin": pd.DataFrame()}
+
+    monkeypatch.setattr(cli, "run_exploration", record)
+    result = invoke(backtest_config, "explore")
+
+    assert result.exit_code == 0
+    assert calls == [(tmp_path / "tables", tmp_path / "out", 2023)]
+    shown = plain(result)
+    assert "quality_seasons.csv: 3 rows" in shown
+    assert "rejoin.csv: 0 rows" in shown
+    assert str(tmp_path / "out" / "exploration") in shown
+
+
+def test_explore_missing_tables_exits_1(backtest_config, monkeypatch, caplog):
+    message = "No events files in tables. Fetch the data first with `wrc fetch`."
+    monkeypatch.setattr(cli, "run_exploration", raise_error(FileNotFoundError(message)))
+    with caplog.at_level(logging.ERROR):
+        result = invoke(backtest_config, "explore")
+    assert result.exit_code == 1
+    assert message in caplog.text
+
+
+def test_explore_value_error_exits_1(backtest_config, monkeypatch, caplog):
+    monkeypatch.setattr(cli, "run_exploration", raise_error(ValueError("No event in sight")))
+    with caplog.at_level(logging.ERROR):
+        result = invoke(backtest_config, "explore")
+    assert result.exit_code == 1
+    assert "Exploration failed: No event in sight" in caplog.text
+
+
+def test_explore_config_error_exits_1(tmp_path, caplog):
+    with caplog.at_level(logging.ERROR):
+        result = runner.invoke(app, ["--config", str(tmp_path / "missing.yaml"), "explore"])
+    assert result.exit_code == 1
+    assert "Configuration file not found" in caplog.text
+
+
+def test_explore_runs_on_synthetic_tables(backtest_config, tmp_path):
+    write_synthetic_tables(tmp_path / "tables")
+    result = invoke(backtest_config, "explore")
+
+    assert result.exit_code == 0
+    shown = plain(result)
+    folder = tmp_path / "out" / "exploration"
+    for name in EXPLORATION_CSVS:
+        assert f"{name}.csv:" in shown
+        assert (folder / f"{name}.csv").exists()
+    assert str(folder) in shown
+    assert sorted(path.name for path in folder.iterdir()) == sorted(
+        f"{name}.csv" for name in EXPLORATION_CSVS
+    )
+
+
+def test_explore_without_tables_exits_1(backtest_config, caplog):
+    with caplog.at_level(logging.ERROR):
+        result = invoke(backtest_config, "explore")
+    assert result.exit_code == 1
+    assert "wrc fetch" in caplog.text
+
+
+def test_explore_with_only_holdout_events_exits_1(backtest_config, tmp_path, caplog):
+    tables = tmp_path / "tables"
+    store.write_event_tables(tables, 2024, 9, event_tables(2024, 9))
+    row = {
+        "season": 2024,
+        "event_id": 9,
+        "round": 1,
+        "name": "Rally 9",
+        "country_iso3": "FIN",
+        "start_date": "2024-03-01",
+        "has_data": True,
+    }
+    store.write_calendar(tables, 2024, frame("events", [row]))
+    with caplog.at_level(logging.ERROR):
+        result = invoke(backtest_config, "explore")
+    assert result.exit_code == 1
+    assert "Exploration failed: Items 2-6 need stored events up to 2023" in caplog.text
 
 
 # --- wrc predict, evaluate and readme ----------------------------------------------------------

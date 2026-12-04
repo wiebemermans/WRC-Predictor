@@ -1,0 +1,172 @@
+dimension,group,outcome,observations,events,rate,ci_low,ci_high,small
+all,all,not_classified,782,71,0.1547,0.1323,0.177,False
+all,all,out_at_end,782,71,0.1445,0.123,0.1652,False
+all,all,ever_out,782,71,0.3005,0.2668,0.3338,False
+season,2018,not_classified,167,13,0.1677,0.125,0.2147,False
+season,2019,not_classified,148,13,0.1216,0.0625,0.1824,False
+season,2020,not_classified,76,7,0.2368,0.1579,0.3038,True
+season,2021,not_classified,128,12,0.125,0.093,0.1562,False
+season,2022,not_classified,144,13,0.1667,0.131,0.2057,False
+season,2023,not_classified,119,13,0.1429,0.0956,0.1901,False
+season,2018,out_at_end,167,13,0.1557,0.1149,0.1964,False
+season,2019,out_at_end,148,13,0.1081,0.0584,0.162,False
+season,2020,out_at_end,76,7,0.2368,0.1791,0.2933,True
+season,2021,out_at_end,128,12,0.1094,0.0794,0.1395,False
+season,2022,out_at_end,144,13,0.1528,0.1074,0.2,False
+season,2023,out_at_end,119,13,0.1429,0.0956,0.1901,False
+season,2018,ever_out,167,13,0.3114,0.2249,0.3954,False
+season,2019,ever_out,148,13,0.25,0.1812,0.3262,False
+season,2020,ever_out,76,7,0.3289,0.2368,0.4211,True
+season,2021,ever_out,128,12,0.3125,0.2296,0.4074,False
+season,2022,ever_out,144,13,0.3333,0.2653,0.3958,False
+season,2023,ever_out,119,13,0.2773,0.1966,0.3559,False
+era,2018-2021,not_classified,519,45,0.1541,0.1248,0.183,False
+era,2022-2023,not_classified,263,26,0.1559,0.1264,0.1859,False
+era,2018-2021,out_at_end,519,45,0.1426,0.1161,0.1699,False
+era,2022-2023,out_at_end,263,26,0.1483,0.1163,0.1811,False
+era,2018-2021,ever_out,519,45,0.2967,0.2524,0.3434,False
+era,2022-2023,ever_out,263,26,0.308,0.2557,0.3585,False
+surface,gravel,not_classified,435,40,0.1747,0.1478,0.2032,False
+surface,mixed,not_classified,36,3,0.0833,0.0714,0.0909,True
+surface,snow,not_classified,70,6,0.1,0.0513,0.1515,True
+surface,tarmac,not_classified,241,22,0.1452,0.1053,0.185,False
+surface,gravel,out_at_end,435,40,0.1655,0.1415,0.1895,False
+surface,mixed,out_at_end,36,3,0.0833,0.0714,0.0909,True
+surface,snow,out_at_end,70,6,0.0857,0.04,0.1406,True
+surface,tarmac,out_at_end,241,22,0.1328,0.0894,0.1767,False
+surface,gravel,ever_out,435,40,0.3471,0.3057,0.3867,False
+surface,mixed,ever_out,36,3,0.1389,0.0714,0.1818,True
+surface,snow,ever_out,70,6,0.2286,0.1515,0.3144,True
+surface,tarmac,ever_out,241,22,0.2614,0.2,0.3222,False
+manufacturer,Citroen,not_classified,67,28,0.1642,0.0909,0.2388,False
+manufacturer,Ford,not_classified,228,71,0.2105,0.1696,0.2511,False
+manufacturer,Hyundai,not_classified,229,71,0.1572,0.1169,0.2009,False
+manufacturer,Toyota,not_classified,258,71,0.1008,0.0656,0.136,False
+manufacturer,Citroen,out_at_end,67,28,0.1493,0.0746,0.2286,False
+manufacturer,Ford,out_at_end,228,71,0.193,0.1542,0.233,False
+manufacturer,Hyundai,out_at_end,229,71,0.1441,0.1062,0.1864,False
+manufacturer,Toyota,out_at_end,258,71,0.1008,0.0656,0.136,False
+manufacturer,Citroen,ever_out,67,28,0.3284,0.2258,0.4375,False
+manufacturer,Ford,ever_out,228,71,0.3816,0.3178,0.4468,False
+manufacturer,Hyundai,ever_out,229,71,0.2664,0.2087,0.3276,False
+manufacturer,Toyota,ever_out,258,71,0.2519,0.2056,0.3016,False
+rally_key,ARG,not_classified,22,2,0.1818,0.1667,0.2,True
+rally_key,AUS,not_classified,12,1,0.25,0.25,0.25,True
+rally_key,BEL,not_classified,20,2,0.15,0.1,0.2,True
+rally_key,CHL,not_classified,20,2,0.15,0.0909,0.2222,True
+rally_key,DEU,not_classified,24,2,0.125,0.0,0.2308,True
+rally_key,ESP,not_classified,50,4,0.12,0.08,0.16,True
+rally_key,EST,not_classified,42,4,0.1667,0.0556,0.2653,True
+rally_key,EUR,not_classified,10,1,0.1,0.1,0.1,True
+rally_key,FIN,not_classified,54,5,0.1667,0.1053,0.2449,True
+rally_key,FIN-arctic,not_classified,13,1,0.0769,0.0769,0.0769,True
+rally_key,FRA,not_classified,28,2,0.1071,0.0,0.2143,True
+rally_key,GBR,not_classified,22,2,0.1364,0.0909,0.1818,True
+rally_key,GRC,not_classified,32,3,0.1562,0.1,0.25,True
+rally_key,HRV,not_classified,30,3,0.1333,0.0,0.1818,True
+rally_key,ITA,not_classified,70,6,0.1571,0.1111,0.2059,True
+rally_key,ITA-monza,not_classified,21,2,0.1905,0.0,0.3636,True
+rally_key,JPN,not_classified,18,2,0.1667,0.1111,0.2222,True
+rally_key,KEN,not_classified,33,3,0.1515,0.0833,0.2,True
+rally_key,MCO,not_classified,65,6,0.1538,0.0937,0.2188,True
+rally_key,MEX,not_classified,40,4,0.15,0.0952,0.2105,True
+rally_key,NZL,not_classified,10,1,0.3,0.3,0.3,True
+rally_key,PRT,not_classified,56,5,0.2143,0.0962,0.3276,True
+rally_key,SWE,not_classified,57,5,0.1053,0.0455,0.1667,True
+rally_key,TUR,not_classified,33,3,0.1818,0.0,0.3,True
+rally_key,ARG,out_at_end,22,2,0.1818,0.1667,0.2,True
+rally_key,AUS,out_at_end,12,1,0.25,0.25,0.25,True
+rally_key,BEL,out_at_end,20,2,0.15,0.1,0.2,True
+rally_key,CHL,out_at_end,20,2,0.15,0.0909,0.2222,True
+rally_key,DEU,out_at_end,24,2,0.125,0.0,0.2308,True
+rally_key,ESP,out_at_end,50,4,0.06,0.0196,0.087,True
+rally_key,EST,out_at_end,42,4,0.1429,0.0556,0.2083,True
+rally_key,EUR,out_at_end,10,1,0.1,0.1,0.1,True
+rally_key,FIN,out_at_end,54,5,0.1667,0.1053,0.2449,True
+rally_key,FIN-arctic,out_at_end,13,1,0.0769,0.0769,0.0769,True
+rally_key,FRA,out_at_end,28,2,0.1071,0.0,0.2143,True
+rally_key,GBR,out_at_end,22,2,0.1364,0.0909,0.1818,True
+rally_key,GRC,out_at_end,32,3,0.1562,0.1,0.25,True
+rally_key,HRV,out_at_end,30,3,0.1,0.0,0.1818,True
+rally_key,ITA,out_at_end,70,6,0.1571,0.1111,0.2059,True
+rally_key,ITA-monza,out_at_end,21,2,0.1905,0.0,0.3636,True
+rally_key,JPN,out_at_end,18,2,0.1667,0.1111,0.2222,True
+rally_key,KEN,out_at_end,33,3,0.1515,0.0833,0.2,True
+rally_key,MCO,out_at_end,65,6,0.1692,0.1093,0.2286,True
+rally_key,MEX,out_at_end,40,4,0.125,0.093,0.1892,True
+rally_key,NZL,out_at_end,10,1,0.3,0.3,0.3,True
+rally_key,PRT,out_at_end,56,5,0.1786,0.0962,0.2586,True
+rally_key,SWE,out_at_end,57,5,0.0877,0.0323,0.1489,True
+rally_key,TUR,out_at_end,33,3,0.1818,0.0,0.3,True
+rally_key,ARG,ever_out,22,2,0.2273,0.1667,0.3,True
+rally_key,AUS,ever_out,12,1,0.3333,0.3333,0.3333,True
+rally_key,BEL,ever_out,20,2,0.4,0.4,0.4,True
+rally_key,CHL,ever_out,20,2,0.25,0.1818,0.3333,True
+rally_key,DEU,ever_out,24,2,0.2083,0.0909,0.3077,True
+rally_key,ESP,ever_out,50,4,0.14,0.0741,0.2174,True
+rally_key,EST,ever_out,42,4,0.2381,0.0882,0.3043,True
+rally_key,EUR,ever_out,10,1,0.2,0.2,0.2,True
+rally_key,FIN,ever_out,54,5,0.2593,0.1897,0.3542,True
+rally_key,FIN-arctic,ever_out,13,1,0.3077,0.3077,0.3077,True
+rally_key,FRA,ever_out,28,2,0.2143,0.0714,0.3571,True
+rally_key,GBR,ever_out,22,2,0.2727,0.2727,0.2727,True
+rally_key,GRC,ever_out,32,3,0.2812,0.1,0.4167,True
+rally_key,HRV,ever_out,30,3,0.2667,0.125,0.4545,True
+rally_key,ITA,ever_out,70,6,0.4286,0.3243,0.5362,True
+rally_key,ITA-monza,ever_out,21,2,0.3333,0.1,0.5455,True
+rally_key,JPN,ever_out,18,2,0.2778,0.2222,0.3333,True
+rally_key,KEN,ever_out,33,3,0.4545,0.3,0.5455,True
+rally_key,MCO,ever_out,65,6,0.2769,0.1719,0.3881,True
+rally_key,MEX,ever_out,40,4,0.425,0.3684,0.4762,True
+rally_key,NZL,ever_out,10,1,0.4,0.4,0.4,True
+rally_key,PRT,ever_out,56,5,0.375,0.2931,0.4531,True
+rally_key,SWE,ever_out,57,5,0.2105,0.1154,0.3148,True
+rally_key,TUR,ever_out,33,3,0.3939,0.1,0.6154,True
+driver,andreas mikkelsen,not_classified,23,23,0.087,0.0,0.2174,True
+driver,craig breen,not_classified,34,34,0.0588,0.0,0.1471,False
+driver,daniel sordo,not_classified,37,37,0.1622,0.0541,0.2973,False
+driver,elfyn evans,not_classified,68,68,0.1029,0.0294,0.1765,False
+driver,esapekka lappi,not_classified,53,53,0.2075,0.0943,0.3208,False
+driver,gus greensmith,not_classified,34,34,0.1765,0.0588,0.3235,False
+driver,jari-matti latvala,not_classified,28,28,0.1786,0.0357,0.3214,True
+driver,kalle rovanpera,not_classified,45,45,0.0667,0.0,0.1556,False
+driver,ott tanak,not_classified,70,70,0.1143,0.0429,0.2,False
+driver,pierre-louis loubet,not_classified,30,30,0.3667,0.2,0.5333,False
+driver,sebastien ogier,not_classified,59,59,0.0339,0.0,0.0847,False
+driver,takamoto katsuta,not_classified,44,44,0.1364,0.0455,0.25,False
+driver,teemu suninen,not_classified,39,39,0.1795,0.0769,0.3077,False
+driver,thierry neuville,not_classified,71,71,0.0986,0.0423,0.1694,False
+driver,andreas mikkelsen,out_at_end,23,23,0.0435,0.0,0.1304,True
+driver,craig breen,out_at_end,34,34,0.0588,0.0,0.1471,False
+driver,daniel sordo,out_at_end,37,37,0.1622,0.0541,0.2973,False
+driver,elfyn evans,out_at_end,68,68,0.1029,0.0294,0.1765,False
+driver,esapekka lappi,out_at_end,53,53,0.2075,0.0943,0.3208,False
+driver,gus greensmith,out_at_end,34,34,0.1765,0.0588,0.3235,False
+driver,jari-matti latvala,out_at_end,28,28,0.1786,0.0357,0.3214,True
+driver,kalle rovanpera,out_at_end,45,45,0.0667,0.0,0.1556,False
+driver,ott tanak,out_at_end,70,70,0.1143,0.0429,0.2,False
+driver,pierre-louis loubet,out_at_end,30,30,0.3667,0.2,0.5333,False
+driver,sebastien ogier,out_at_end,59,59,0.0169,0.0,0.0508,False
+driver,takamoto katsuta,out_at_end,44,44,0.1364,0.0455,0.25,False
+driver,teemu suninen,out_at_end,39,39,0.1795,0.0769,0.3077,False
+driver,thierry neuville,out_at_end,71,71,0.0845,0.0282,0.1549,False
+driver,andreas mikkelsen,ever_out,23,23,0.2609,0.087,0.4348,True
+driver,craig breen,ever_out,34,34,0.2647,0.1176,0.4118,False
+driver,daniel sordo,ever_out,37,37,0.2432,0.1081,0.3784,False
+driver,elfyn evans,ever_out,68,68,0.2059,0.1176,0.3088,False
+driver,esapekka lappi,ever_out,53,53,0.3396,0.2075,0.4717,False
+driver,gus greensmith,ever_out,34,34,0.4412,0.2941,0.5882,False
+driver,jari-matti latvala,ever_out,28,28,0.4643,0.2857,0.6429,True
+driver,kalle rovanpera,ever_out,45,45,0.1778,0.0667,0.2889,False
+driver,ott tanak,ever_out,70,70,0.2714,0.1714,0.3714,False
+driver,pierre-louis loubet,ever_out,30,30,0.6333,0.4667,0.8,False
+driver,sebastien ogier,ever_out,59,59,0.1525,0.0678,0.2542,False
+driver,takamoto katsuta,ever_out,44,44,0.2955,0.1591,0.4318,False
+driver,teemu suninen,ever_out,39,39,0.359,0.2308,0.5128,False
+driver,thierry neuville,ever_out,71,71,0.2254,0.1408,0.3239,False
+previous_event,clean before,not_classified,622,70,0.1495,0.1262,0.1726,False
+previous_event,out before,not_classified,109,58,0.1651,0.0982,0.2328,False
+previous_event,clean before,out_at_end,629,70,0.1399,0.1176,0.1615,False
+previous_event,out before,out_at_end,102,57,0.1471,0.0833,0.2222,False
+previous_event,clean before,ever_out,514,70,0.2938,0.258,0.3286,False
+previous_event,out before,ever_out,217,69,0.3134,0.2446,0.3762,False

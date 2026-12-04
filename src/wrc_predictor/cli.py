@@ -1,11 +1,11 @@
 """Command line interface of the WRC predictor.
 
-`wrc fetch` fetches the data, `wrc backtest` scores the baselines on history, `wrc predict --next`
-predicts the next rally as far as the live data allows, `wrc evaluate` scores the saved
-predictions against the stored results and `wrc readme` updates the two automatic blocks in
-README.md. The last three are what the scheduled workflow runs. Every command reads
-`config/config.yaml` (or the file behind `--config`) and passes the settings as explicit
-arguments to the library functions.
+`wrc fetch` fetches the data, `wrc backtest` scores the baselines on history, `wrc explore` writes
+the data exploration, `wrc predict --next` predicts the next rally as far as the live data allows,
+`wrc evaluate` scores the saved predictions against the stored results and `wrc readme` updates the
+two automatic blocks in README.md. The last three are what the scheduled workflow runs. Every
+command reads `config/config.yaml` (or the file behind `--config`) and passes the settings as
+explicit arguments to the library functions.
 """
 
 import logging
@@ -31,6 +31,7 @@ from wrc_predictor.data.fetch import (
 from wrc_predictor.data.models import ApiShapeError
 from wrc_predictor.evaluation.backtest import run_baseline_backtest
 from wrc_predictor.evaluation.history import evaluate_predictions, format_history, write_history
+from wrc_predictor.exploration.run import EXPLORATION_FOLDER, run_exploration
 from wrc_predictor.live import PredictionError, predict_next
 from wrc_predictor.paths import CONFIG_PATH, README_PATH
 from wrc_predictor.readme import update_readme
@@ -173,6 +174,27 @@ def backtest(
         _fail(f"Backtest failed: {error}")
     shown = summary[summary["period"] != "all"][SUMMARY_COLUMNS_SHOWN]
     typer.echo(shown.to_string(index=False, float_format=lambda value: f"{value:.3f}"))
+
+
+@app.command()
+def explore(ctx: typer.Context) -> None:
+    """Explore the stored data (2018-2023 for the analyses, all seasons for the data quality) ->
+    output/exploration/."""
+    config = _project(ctx)
+    log.info("Exploring the stored data; this takes about half a minute")
+    try:
+        results = run_exploration(
+            config.paths.tables_path(),
+            config.paths.output_path(),
+            first_season=config.backtest.first_season,
+        )
+    except FileNotFoundError as error:
+        _fail(str(error))
+    except ValueError as error:
+        _fail(f"Exploration failed: {error}")
+    for name, result in results.items():
+        typer.echo(f"{name}.csv: {len(result)} rows")
+    typer.echo(f"Written to {config.paths.output_path() / EXPLORATION_FOLDER}")
 
 
 @app.command()

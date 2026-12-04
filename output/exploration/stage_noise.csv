@@ -1,0 +1,66 @@
+dimension,group,subgroup,car_stages,stages,events,residual_sd
+surface,all,,8643,1053,71,1.0091385498918986
+surface,gravel,,4963,623,40,1.0204389531334632
+surface,mixed,,424,42,3,0.919616964826058
+surface,snow,,785,82,6,1.0183289022755169
+surface,tarmac,,2471,306,22,0.998588300203367
+length_class,<10 km,,1259,157,54,1.1237778102627576
+length_class,10-20 km,,4324,532,71,1.0113029626134664
+length_class,>=20 km,,3060,364,69,0.9551388835096463
+surface_by_length,gravel,<10 km,804,104,35,1.1671759755611144
+surface_by_length,gravel,10-20 km,2444,305,40,1.0180779865858451
+surface_by_length,gravel,>=20 km,1715,214,40,0.9481465358167782
+surface_by_length,mixed,<10 km,84,8,3,1.1200707423907224
+surface_by_length,mixed,10-20 km,150,15,3,0.9553693793272211
+surface_by_length,mixed,>=20 km,190,19,3,0.788823778750002
+surface_by_length,snow,<10 km,87,9,5,1.3751313810342731
+surface_by_length,snow,10-20 km,321,36,6,1.0848367537023003
+surface_by_length,snow,>=20 km,377,37,6,0.8533096222859433
+surface_by_length,tarmac,<10 km,284,36,11,0.8976192294167387
+surface_by_length,tarmac,10-20 km,1409,176,22,0.9887703073490677
+surface_by_length,tarmac,>=20 km,778,94,20,1.0511117747049308
+sample,all,timed,13443,,,
+sample,all,not_default,952,,,
+sample,all,interrupted,917,,,
+sample,all,stage_type,1288,,,
+sample,all,after_out,782,,,
+sample,all,no_road_position,17,,,
+sample,all,incident,532,,,
+sample,all,single_day,312,,,
+sample,all,used,8643,,,
+sample,gravel,timed,7919,,,
+sample,gravel,not_default,583,,,
+sample,gravel,interrupted,513,,,
+sample,gravel,stage_type,857,,,
+sample,gravel,after_out,512,,,
+sample,gravel,no_road_position,12,,,
+sample,gravel,incident,263,,,
+sample,gravel,single_day,216,,,
+sample,gravel,used,4963,,,
+sample,mixed,timed,571,,,
+sample,mixed,not_default,13,,,
+sample,mixed,interrupted,54,,,
+sample,mixed,stage_type,33,,,
+sample,mixed,after_out,6,,,
+sample,mixed,no_road_position,0,,,
+sample,mixed,incident,32,,,
+sample,mixed,single_day,9,,,
+sample,mixed,used,424,,,
+sample,snow,timed,1067,,,
+sample,snow,not_default,71,,,
+sample,snow,interrupted,0,,,
+sample,snow,stage_type,106,,,
+sample,snow,after_out,58,,,
+sample,snow,no_road_position,0,,,
+sample,snow,incident,24,,,
+sample,snow,single_day,23,,,
+sample,snow,used,785,,,
+sample,tarmac,timed,3886,,,
+sample,tarmac,not_default,285,,,
+sample,tarmac,interrupted,350,,,
+sample,tarmac,stage_type,292,,,
+sample,tarmac,after_out,206,,,
+sample,tarmac,no_road_position,5,,,
+sample,tarmac,incident,213,,,
+sample,tarmac,single_day,64,,,
+sample,tarmac,used,2471,,,

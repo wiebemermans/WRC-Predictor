@@ -1,22 +1,25 @@
 """Small synthetic events with the exact table schemas, for the evaluation tests.
 
 A test describes an event in a few lines (entries, stages, stage times, penalties, the final
-classification) and `EventBuilder.tables()` returns all nine event tables, conformed. Columns a
-test does not set get a neutral value (0, False or missing). The overall classification after
-each stage (`stage_results`) is derived the way the API reports it: every car with a time on the
-stage, its cumulative time plus penalties, positions by total.
+classification, start lists, split start times) and `EventBuilder.tables()` returns all nine
+event tables, conformed. Columns a test does not set get a neutral value (0, False or missing).
+The overall classification after each stage (`stage_results`) is derived the way the API reports
+it: every car with a time on the stage, its cumulative time plus penalties, positions by total.
 """
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pandas as pd
 
 from wrc_predictor.data import store
 from wrc_predictor.data.schema import EVENT_TABLES, TABLES, conform
-from wrc_predictor.evaluation.replay import ordered_stages
+from wrc_predictor.evaluation.frames import cutoff_frame, event_frame
+from wrc_predictor.evaluation.replay import Replay, ordered_stages
 
 _DEFAULTS = {"int64": 0, "bool": False, "float64": 0.0}
 
@@ -44,6 +47,7 @@ class EventBuilder:
         self._classified: list[int] = []
         self._shakedown: list[dict[str, object]] = []
         self._start_lists: list[dict[str, object]] = []
+        self._splits: list[dict[str, object]] = []
 
     def _base(self) -> dict[str, object]:
         return {"season": self.season, "event_id": self.event_id}
@@ -177,6 +181,41 @@ class EventBuilder:
             )
         return self
 
+    def split(
+        self,
+        entry_id: int,
+        number: int,
+        start_utc: datetime,
+        *,
+        elapsed_ms: int | None = None,
+        split_point: int = 1,
+    ) -> EventBuilder:
+        """A split row of one car on a stage: when it started (`start_utc`) and a split time."""
+        self._splits.append(
+            {
+                **self._base(),
+                "stage_id": 1000 + number,
+                "split_point_id": 100 * number + split_point,
+                "entry_id": entry_id,
+                "elapsed_ms": elapsed_ms,
+                "start_utc": start_utc,
+            }
+        )
+        return self
+
+    def road_order(
+        self,
+        number: int,
+        *entry_ids: int,
+        first_start: datetime | None = None,
+        interval_s: int = 120,
+    ) -> EventBuilder:
+        """The road order on a stage: these cars start in this order, `interval_s` apart."""
+        first = datetime(self.season, 5, 1, 8, tzinfo=UTC) if first_start is None else first_start
+        for position, entry_id in enumerate(entry_ids):
+            self.split(entry_id, number, first + timedelta(seconds=interval_s * position))
+        return self
+
     def tables(self) -> dict[str, pd.DataFrame]:
         stages = frame("stages", self._stages)
         times = frame("stage_times", self._times)
@@ -195,6 +234,7 @@ class EventBuilder:
             ),
             shakedown=frame("shakedown", self._shakedown),
             start_lists=frame("start_lists", self._start_lists),
+            splits=frame("splits", self._splits),
         )
         return tables
 
@@ -262,6 +302,12 @@ def event_tables(
     return builder.tables()
 
 
+SURFACE_BY_COUNTRY = {
+    "FIN": ("Gravel", "gravel"),
+    "SWE": ("Snow", "snow"),
+    "ESP": ("Tarmac", "tarmac"),
+}
+
 # (season, event_id, start, round, country, final order, shakedown rows)
 STORED_EVENTS = (
     (2022, 1, "2022-03-01", 1, "FIN", (3, 2, 1), True),
@@ -290,6 +336,8 @@ def write_synthetic_tables(tables_dir: Path, *, shakedown: bool = True) -> None:
                     "name": f"Rally {event_id}",
                     "country_iso3": country,
                     "start_date": start,
+                    "surface_raw": SURFACE_BY_COUNTRY[country][0],
+                    "surface": SURFACE_BY_COUNTRY[country][1],
                     "has_data": True,
                 }
             )
@@ -302,10 +350,77 @@ def write_synthetic_tables(tables_dir: Path, *, shakedown: bool = True) -> None:
                     "name": "Rally 5",
                     "country_iso3": "ESP",
                     "start_date": "2023-09-01",
+                    "surface_raw": SURFACE_BY_COUNTRY["ESP"][0],
+                    "surface": SURFACE_BY_COUNTRY["ESP"][1],
                     "has_data": False,
                 }
             )
         store.write_calendar(tables_dir, season, frame("events", rows))
+
+
+# --- The inputs of the exploration tests ---------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class ExplorationData:
+    """The cut-off frames and the stored tables of a few events, as the analyses take them."""
+
+    cutoffs: pd.DataFrame
+    mode_a: pd.DataFrame
+    events: pd.DataFrame
+    entries: pd.DataFrame
+    stages: pd.DataFrame
+    stage_times: pd.DataFrame
+    splits: pd.DataFrame
+    start_lists: pd.DataFrame
+
+
+def exploration_data(
+    builders: Sequence[EventBuilder],
+    *,
+    starts: Sequence[str] | None = None,
+    surfaces: Sequence[str] | None = None,
+) -> ExplorationData:
+    """Frames and tables of the events (in the given order); `starts` are their start dates.
+
+    Every event is in the calendar with country FIN, `round` 1, the given surface (gravel by
+    default) and, by default, the start date 2022-03-01 plus 30 days per event.
+    """
+    starts = starts or [
+        str(date(2022, 3, 1) + timedelta(days=30 * i)) for i in range(len(builders))
+    ]
+    surfaces = surfaces or ["gravel"] * len(builders)
+    rows, cutoffs, mode_a, parts = [], [], [], [b.tables() for b in builders]
+    for builder, tables, start, surface in zip(builders, parts, starts, surfaces, strict=True):
+        row = {
+            "season": builder.season,
+            "round": 1,
+            "event_id": builder.event_id,
+            "name": f"Rally {builder.event_id}",
+            "country_iso3": "FIN",
+            "start_date": pd.Timestamp(start),
+            "surface": surface,
+            "has_data": True,
+        }
+        rows.append(row)
+        replay = Replay(tables)
+        frame_a = event_frame(row, tables, replay)
+        mode_a.append(frame_a)
+        cutoffs.extend(cutoff_frame(frame_a, replay, k) for k in replay.cutoffs)
+
+    def stacked(name: str) -> pd.DataFrame:
+        return conform(pd.concat([t[name] for t in parts], ignore_index=True), name)
+
+    return ExplorationData(
+        cutoffs=pd.concat(cutoffs, ignore_index=True),
+        mode_a=pd.concat(mode_a, ignore_index=True),
+        events=frame("events", rows),
+        entries=stacked("entries"),
+        stages=stacked("stages"),
+        stage_times=stacked("stage_times"),
+        splits=stacked("splits"),
+        start_lists=stacked("start_lists"),
+    )
 
 
 # --- An event for the leakage tests ----------------------------------------------------------

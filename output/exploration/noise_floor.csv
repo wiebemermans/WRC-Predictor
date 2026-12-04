@@ -1,0 +1,11 @@
+kind,signal,other,events,mean,sd,se,ci_low,ci_high
+single,championship,,58,27.0274,22.6834,2.9785,20.9397,32.7152
+single,entry_list,,58,24.3739,25.5751,3.3582,17.782,30.8673
+single,previous_edition,,58,22.4497,27.3807,3.5953,15.3725,29.2126
+single,shakedown,,58,24.6688,25.8995,3.4008,17.9374,31.2471
+pair,championship,entry_list,58,2.6535,17.7392,2.3293,-1.7939,6.9866
+pair,championship,previous_edition,58,4.5777,24.95,3.2761,-2.05,10.9457
+pair,championship,shakedown,58,2.3586,24.668,3.2391,-3.698,8.675
+pair,entry_list,previous_edition,58,1.9242,25.134,3.3003,-4.8347,8.4876
+pair,entry_list,shakedown,58,-0.2948,23.2844,3.0574,-6.1769,5.9191
+pair,previous_edition,shakedown,58,-2.2191,26.9258,3.5355,-9.0183,4.759
