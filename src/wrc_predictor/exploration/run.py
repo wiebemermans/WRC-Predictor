@@ -18,6 +18,14 @@ from wrc_predictor.evaluation.backtest import (
     write_csv,
 )
 from wrc_predictor.exploration.leader import leader_table, leader_wins, winner_position
+from wrc_predictor.exploration.pre_event import (
+    championship_informative,
+    event_signal_scores,
+    history_value,
+    noise_floor,
+    signal_predictions,
+    signals_summary,
+)
 from wrc_predictor.exploration.quality import season_quality
 from wrc_predictor.exploration.retirements import (
     car_outcomes,
@@ -27,6 +35,15 @@ from wrc_predictor.exploration.retirements import (
     retirement_hazard,
     retirement_persistence,
     retirement_rates,
+)
+from wrc_predictor.exploration.road_order import (
+    analysed,
+    leg_road_rules,
+    road_effect,
+    road_positions,
+    road_rules,
+    road_sample,
+    stage_noise,
 )
 from wrc_predictor.exploration.stats import BOOTSTRAP_RESAMPLES, BOOTSTRAP_SEED, round_for_csv
 
@@ -63,10 +80,20 @@ def load_inputs(tables_dir: Path) -> ExplorationInputs:
         if event.season <= VALIDATION_LAST_SEASON
         for frame in event.cutoffs
     ]
+    if not window:
+        raise ValueError(
+            f"Items 2-6 need stored events up to {VALIDATION_LAST_SEASON}, "
+            f"but {tables_dir} has none."
+        )
     cutoffs = pd.concat(window, ignore_index=True)
     tables = {table: load_table(tables_dir, table) for table in TABLES_USED}
     log.info("Loaded %d events with %d RC1 starters", len(events), len(mode_a))
     return ExplorationInputs(events=events, mode_a=mode_a, cutoffs=cutoffs, tables=tables)
+
+
+def _window(df: pd.DataFrame) -> pd.DataFrame:
+    """The rows of the validation seasons (`season <= VALIDATION_LAST_SEASON`)."""
+    return df[df["season"] <= VALIDATION_LAST_SEASON]
 
 
 def run_exploration(
@@ -82,7 +109,8 @@ def run_exploration(
     Returns the results by name. `first_season` is the first evaluated season of the analyses that
     need a previous season; `resamples` and `seed` are for the bootstrap and permutation draws.
     The analyses are added step by step; every result is written to
-    `{output_dir}/exploration/{name}.csv`. Items 2 and 5 use the validation seasons only.
+    `{output_dir}/exploration/{name}.csv`. Items 2-6 use the validation seasons only (item 4 from
+    `first_season`); item 1 uses all seasons.
     """
     inputs = load_inputs(tables_dir)
     tables = inputs.tables
@@ -90,6 +118,33 @@ def run_exploration(
     leader = leader_table(inputs.cutoffs, tables["stages"])
     cars = car_outcomes(inputs.cutoffs, tables["events"], tables["entries"])
     steps = car_stage_steps(inputs.cutoffs, tables["stages"])
+    window = _window(inputs.mode_a)
+    predictions = signal_predictions(window)
+    championship = predictions[predictions["signal"] == "championship"]
+    scores = event_signal_scores(window, predictions, tables["events"], first_season)
+    road = road_positions(
+        _window(tables["stages"]),
+        _window(tables["stage_times"]),
+        _window(tables["splits"]),
+        _window(tables["start_lists"]),
+        window,
+    )
+    legs = leg_road_rules(
+        road,
+        _window(tables["stages"]),
+        inputs.cutoffs,
+        championship,
+        championship_informative(window),
+    )
+    sample = road_sample(
+        _window(tables["stages"]),
+        _window(tables["stage_times"]),
+        road,
+        inputs.cutoffs,
+        tables["events"],
+        legs,
+    )
+    used = analysed(sample)
     results = {
         "quality_seasons": season_quality(
             tables["events"],
@@ -107,6 +162,12 @@ def run_exploration(
         "retirement_persistence": retirement_persistence(cars, **options),
         "retirement_hazard": retirement_hazard(steps, cars, **options),
         "rejoin": rejoin(steps, **options),
+        "road_rules": road_rules(legs),
+        "road_effect": road_effect(used, **options),
+        "stage_noise": stage_noise(sample, used),
+        "signals_summary": signals_summary(scores, **options),
+        "noise_floor": noise_floor(scores, **options),
+        "history_value": history_value(window, championship, **options),
     }
     results = {name: round_for_csv(result) for name, result in results.items()}
     folder = output_dir / EXPLORATION_FOLDER

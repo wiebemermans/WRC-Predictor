@@ -21,6 +21,12 @@ CSV_NAMES = [
     "retirement_persistence",
     "retirement_hazard",
     "rejoin",
+    "road_rules",
+    "road_effect",
+    "stage_noise",
+    "signals_summary",
+    "noise_floor",
+    "history_value",
 ]
 
 
@@ -50,36 +56,32 @@ def holdout_event():
     """A 2024 event in which a car retires: it would change the retirement tables."""
     builder = EventBuilder(2024, 9).entry(1).entry(2).entry(3)
     for number in (1, 2, 3):
-        builder.stage(number)
+        builder.stage(number).road_order(number, 1, 2, 3)
     builder.times(1, {n: 60_000 for n in (1, 2, 3)}).times(2, {n: 61_000 for n in (1, 2, 3)})
     builder.times(3, {1: 59_000}).time(3, 2, None)
     return builder.classify(1, 2).tables()
 
 
-def test_items_2_and_5_do_not_use_the_holdout_seasons(tmp_path):
+def holdout_calendar():
+    row = {
+        "season": 2024,
+        "event_id": 9,
+        "round": 1,
+        "name": "Rally 9",
+        "country_iso3": "FIN",
+        "start_date": "2024-03-01",
+        "surface": "gravel",
+        "surface_raw": "Gravel",
+        "has_data": True,
+    }
+    return frame("events", [row])
+
+
+def test_items_2_to_6_do_not_use_the_holdout_seasons(tmp_path):
     write_synthetic_tables(tmp_path / "plain")
     write_synthetic_tables(tmp_path / "with_2024")
     store.write_event_tables(tmp_path / "with_2024", 2024, 9, holdout_event())
-    store.write_calendar(
-        tmp_path / "with_2024",
-        2024,
-        frame(
-            "events",
-            [
-                {
-                    "season": 2024,
-                    "event_id": 9,
-                    "round": 1,
-                    "name": "Rally 9",
-                    "country_iso3": "FIN",
-                    "start_date": "2024-03-01",
-                    "surface": "gravel",
-                    "surface_raw": "Gravel",
-                    "has_data": True,
-                }
-            ],
-        ),
-    )
+    store.write_calendar(tmp_path / "with_2024", 2024, holdout_calendar())
     inputs = load_inputs(tmp_path / "with_2024")
     assert 2024 in {event.season for event in inputs.events}
     assert inputs.cutoffs["season"].max() == 2023
@@ -92,6 +94,7 @@ def test_items_2_and_5_do_not_use_the_holdout_seasons(tmp_path):
     seasons = results["retirement_rates"].query("dimension == 'season'")["group"].unique()
     assert sorted(seasons) == ["2022", "2023"]
     assert results["quality_seasons"]["season"].tolist() == [2022, 2023, 2024]
+    assert set(results["signals_summary"]["group"]) <= {"all", "2023", "1", "2-3", "gravel", "snow"}
 
 
 def test_load_inputs_gives_the_frames_and_the_tables_once(tmp_path):
@@ -101,6 +104,13 @@ def test_load_inputs_gives_the_frames_and_the_tables_once(tmp_path):
     assert len(inputs.mode_a) == 12  # 3 RC1 cars in each of the 4 stored events
     assert inputs.cutoffs["event_id"].nunique() == 4
     assert set(inputs.tables) == set(TABLES_USED)
+
+
+def test_run_exploration_without_an_event_in_the_validation_seasons_raises(tmp_path):
+    store.write_event_tables(tmp_path, 2024, 9, holdout_event())
+    store.write_calendar(tmp_path, 2024, holdout_calendar())
+    with pytest.raises(ValueError, match="Items 2-6 need stored events up to 2023"):
+        load_inputs(tmp_path)
 
 
 def test_run_exploration_without_a_stored_event_with_data_raises(tmp_path):

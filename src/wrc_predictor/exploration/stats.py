@@ -211,6 +211,90 @@ def bootstrap_correlation(
     return point, float(low), float(high)
 
 
+def _event_sums(values: np.ndarray, events: Sequence) -> tuple[np.ndarray, np.ndarray]:
+    """The event codes of the rows and the number of events; rows are grouped by `events`."""
+    codes, uniques = pd.factorize(pd.Series(list(events)))
+    if len(codes) != len(values):
+        raise ValueError("events must have one label per row")
+    return codes, len(uniques)
+
+
+def bootstrap_pooled_ols(
+    x: Sequence[Sequence[float]] | np.ndarray,
+    y: Sequence[float] | np.ndarray,
+    events: Sequence,
+    *,
+    resamples: int = BOOTSTRAP_RESAMPLES,
+    seed: int = BOOTSTRAP_SEED,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Pooled least squares `y ~ 1 + x` with 95% intervals from resampling whole events.
+
+    `x` has one row per observation and one column per regressor (no intercept column), `events`
+    one event label per row. Returns the coefficients (the intercept first), their lower and upper
+    interval ends. A resample works on per-event sums of `X'X` and `X'y`, and solves with a
+    pseudo-inverse, so a resample with collinear regressors still gives a (minimum-norm) answer.
+    """
+    xs = np.asarray(x, dtype="float64")
+    ys = np.asarray(y, dtype="float64")
+    if xs.ndim != 2 or len(xs) != len(ys):
+        raise ValueError("x must be 2-D with one row per y")
+    if resamples < 1:
+        raise ValueError(f"resamples must be at least 1, got {resamples}")
+    design = np.column_stack([np.ones(len(xs)), xs])
+    codes, count = _event_sums(ys, events)
+    width = design.shape[1]
+    xtx = np.zeros((count, width, width))
+    xty = np.zeros((count, width))
+    np.add.at(xtx, codes, design[:, :, None] * design[:, None, :])
+    np.add.at(xty, codes, design * ys[:, None])
+    point = np.linalg.pinv(xtx.sum(axis=0)) @ xty.sum(axis=0)
+    rng = np.random.default_rng(seed)
+    index = rng.integers(0, count, size=(resamples, count))
+    solved = np.einsum("rij,rj->ri", np.linalg.pinv(xtx[index].sum(axis=1)), xty[index].sum(axis=1))
+    low, high = np.percentile(solved, INTERVAL_PERCENTILES, axis=0)
+    return point, low, high
+
+
+def bootstrap_pooled_correlation(
+    a: Sequence[float] | np.ndarray,
+    b: Sequence[float] | np.ndarray,
+    events: Sequence,
+    *,
+    resamples: int = BOOTSTRAP_RESAMPLES,
+    seed: int = BOOTSTRAP_SEED,
+) -> tuple[float, float, float]:
+    """Pearson r over all rows pooled, with a 95% interval from resampling whole events.
+
+    Returns `(r, low, high)`; resamples without spread in `a` or `b` are left out, and if all are
+    the interval is `(nan, nan)`.
+    """
+    xs, ys = np.asarray(a, dtype="float64"), np.asarray(b, dtype="float64")
+    if xs.ndim != 1 or xs.shape != ys.shape:
+        raise ValueError("a and b must be 1-D and have the same length")
+    if resamples < 1:
+        raise ValueError(f"resamples must be at least 1, got {resamples}")
+    codes, count = _event_sums(xs, events)
+    sums = np.zeros((count, 6))
+    for column, values in enumerate((np.ones(len(xs)), xs, ys, xs * xs, ys * ys, xs * ys)):
+        np.add.at(sums[:, column], codes, values)
+
+    def pearson(total: np.ndarray) -> np.ndarray:
+        n, sx, sy, sxx, syy, sxy = total.T
+        spread = (n * sxx - sx**2) * (n * syy - sy**2)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            return np.where(spread > 0, (n * sxy - sx * sy) / np.sqrt(spread), np.nan)
+
+    point = float(pearson(sums.sum(axis=0)[None, :])[0])
+    rng = np.random.default_rng(seed)
+    index = rng.integers(0, count, size=(resamples, count))
+    r = pearson(sums[index].sum(axis=1))
+    r = r[~np.isnan(r)]
+    if len(r) == 0:
+        return point, float("nan"), float("nan")
+    low, high = np.percentile(r, INTERVAL_PERCENTILES)
+    return point, float(low), float(high)
+
+
 def _dispersion_statistic(sums: np.ndarray, sizes: np.ndarray, pooled: float) -> float:
     """`sum_g n_g (p_g - p)^2 / (p (1 - p))`: about chi-square with G - 1 degrees of freedom."""
     return float((sizes * (sums / sizes - pooled) ** 2).sum() / (pooled * (1 - pooled)))

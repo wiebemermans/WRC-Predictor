@@ -366,9 +366,13 @@ class ExplorationData:
     """The cut-off frames and the stored tables of a few events, as the analyses take them."""
 
     cutoffs: pd.DataFrame
+    mode_a: pd.DataFrame
     events: pd.DataFrame
     entries: pd.DataFrame
     stages: pd.DataFrame
+    stage_times: pd.DataFrame
+    splits: pd.DataFrame
+    start_lists: pd.DataFrame
 
 
 def exploration_data(
@@ -386,7 +390,7 @@ def exploration_data(
         str(date(2022, 3, 1) + timedelta(days=30 * i)) for i in range(len(builders))
     ]
     surfaces = surfaces or ["gravel"] * len(builders)
-    rows, cutoffs, parts = [], [], [b.tables() for b in builders]
+    rows, cutoffs, mode_a, parts = [], [], [], [b.tables() for b in builders]
     for builder, tables, start, surface in zip(builders, parts, starts, surfaces, strict=True):
         row = {
             "season": builder.season,
@@ -400,17 +404,22 @@ def exploration_data(
         }
         rows.append(row)
         replay = Replay(tables)
-        mode_a = event_frame(row, tables, replay)
-        cutoffs.extend(cutoff_frame(mode_a, replay, k) for k in replay.cutoffs)
+        frame_a = event_frame(row, tables, replay)
+        mode_a.append(frame_a)
+        cutoffs.extend(cutoff_frame(frame_a, replay, k) for k in replay.cutoffs)
 
     def stacked(name: str) -> pd.DataFrame:
         return conform(pd.concat([t[name] for t in parts], ignore_index=True), name)
 
     return ExplorationData(
         cutoffs=pd.concat(cutoffs, ignore_index=True),
+        mode_a=pd.concat(mode_a, ignore_index=True),
         events=frame("events", rows),
         entries=stacked("entries"),
         stages=stacked("stages"),
+        stage_times=stacked("stage_times"),
+        splits=stacked("splits"),
+        start_lists=stacked("start_lists"),
     )
 
 

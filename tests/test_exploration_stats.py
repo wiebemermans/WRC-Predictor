@@ -263,3 +263,66 @@ def test_bootstrap_correlation_with_a_constant_sample_and_bad_input():
         stats.bootstrap_correlation([1], [1], **FEW)
     with pytest.raises(ValueError, match="resamples"):
         stats.bootstrap_correlation([1, 2], [1, 2], resamples=0)
+
+
+# --- pooled regression and correlation over events ----------------------------------------------
+
+
+def planted_regression():
+    rng = np.random.default_rng(8)
+    x = rng.normal(size=(60, 2))
+    events = np.repeat(np.arange(6), 10)
+    return x, 1.0 + 2.0 * x[:, 0] - 0.5 * x[:, 1], events
+
+
+def test_bootstrap_pooled_ols_recovers_a_planted_relation():
+    x, y, events = planted_regression()
+    point, low, high = stats.bootstrap_pooled_ols(x, y, events, **FEW)
+    assert point == pytest.approx([1.0, 2.0, -0.5])
+    assert low == pytest.approx([1.0, 2.0, -0.5])  # an exact relation: every resample agrees
+    assert high == pytest.approx([1.0, 2.0, -0.5])
+
+
+def test_bootstrap_pooled_ols_interval_widens_with_noise_and_is_deterministic():
+    x, y, events = planted_regression()
+    noisy = y + np.random.default_rng(9).normal(scale=1.0, size=len(y))
+    first = stats.bootstrap_pooled_ols(x, noisy, events, **FEW)
+    again = stats.bootstrap_pooled_ols(x, noisy, events, **FEW)
+    assert all(np.array_equal(a, b) for a, b in zip(first, again, strict=True))
+    point, low, high = first
+    assert (low < point).all() and (point < high).all()
+    reference = np.linalg.lstsq(np.column_stack([np.ones(60), x]), noisy, rcond=None)[0]
+    assert point == pytest.approx(reference)
+
+
+def test_bootstrap_pooled_ols_handles_collinear_regressors_and_bad_input():
+    x = np.column_stack([np.arange(8.0), 2 * np.arange(8.0)])
+    point, low, high = stats.bootstrap_pooled_ols(x, np.arange(8.0), np.repeat([0, 1], 4), **FEW)
+    assert np.isfinite(point).all() and np.isfinite(low).all() and np.isfinite(high).all()
+    with pytest.raises(ValueError, match="one row per y"):
+        stats.bootstrap_pooled_ols(x, np.arange(3.0), [0, 0, 1], **FEW)
+    with pytest.raises(ValueError, match="resamples"):
+        stats.bootstrap_pooled_ols(x, np.arange(8.0), np.repeat([0, 1], 4), resamples=0)
+    with pytest.raises(ValueError, match="one label per row"):
+        stats.bootstrap_pooled_ols(x, np.arange(8.0), [0, 1], **FEW)
+
+
+def test_bootstrap_pooled_correlation_of_a_hand_example():
+    events = [0, 0, 1, 1, 2, 2]
+    r, low, high = stats.bootstrap_pooled_correlation(
+        [1, 2, 3, 4, 5, 6], [2, 4, 6, 8, 10, 12], events, **FEW
+    )
+    assert (r, low, high) == (pytest.approx(1.0), pytest.approx(1.0), pytest.approx(1.0))
+    r, _, _ = stats.bootstrap_pooled_correlation([1, 2, 3, 4], [4, 1, 3, 2], [0, 0, 1, 1], **FEW)
+    assert r == pytest.approx(np.corrcoef([1, 2, 3, 4], [4, 1, 3, 2])[0, 1])
+
+
+def test_bootstrap_pooled_correlation_with_a_constant_sample_and_bad_input():
+    r, low, high = stats.bootstrap_pooled_correlation(
+        [1, 1, 1, 1], [1, 2, 3, 4], [0, 0, 1, 1], **FEW
+    )
+    assert np.isnan(r) and np.isnan(low) and np.isnan(high)
+    with pytest.raises(ValueError, match="same length"):
+        stats.bootstrap_pooled_correlation([1, 2], [1], [0, 0], **FEW)
+    with pytest.raises(ValueError, match="resamples"):
+        stats.bootstrap_pooled_correlation([1, 2], [1, 2], [0, 1], resamples=0)
