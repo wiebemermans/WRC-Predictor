@@ -205,11 +205,11 @@ def tables() -> dict[str, pd.DataFrame]:
 
 def hist_frame(event_id: int, start: str, classify: tuple[int, ...], round_: int = 1):
     event = {**EVENT, "event_id": event_id, "round": round_, "start_date": pd.Timestamp(start)}
-    return event_frame(event, event_tables(2022, event_id, classify=classify))
+    return event_frame(event, named(event_tables(2022, event_id, classify=classify)))
 
 
 def mode_b_history() -> pd.DataFrame:
-    tables = event_tables(2022, 1, classify=(3, 2, 1))
+    tables = named(event_tables(2022, 1, classify=(3, 2, 1)))
     replay = Replay(tables)
     mode_a = event_frame({**EVENT, "event_id": 1, "start_date": pd.Timestamp("2022-03-01")}, tables)
     return cutoff_frame(mode_a, replay, 2)
@@ -735,9 +735,9 @@ def test_format_prediction_mode_b_has_position_now_and_gap(three_stages):
         "baseline current_order"
     )
     assert lines[1].split() == ["Pos", "No.", "Driver", "Team", "Now", "Gap"]
-    assert lines[2].split() == ["1", "1", "-", "-", "1", "+0.0"]
-    assert lines[3].split() == ["2", "2", "-", "-", "2", "+3.0"]
-    assert lines[4].split() == ["3", "3", "-", "-", "out", "-"]
+    assert lines[2].split() == ["1", "1", "D101", "-", "1", "+0.0"]
+    assert lines[3].split() == ["2", "2", "D102", "-", "2", "+3.0"]
+    assert lines[4].split() == ["3", "3", "D103", "-", "out", "-"]
 
 
 @pytest.mark.parametrize(

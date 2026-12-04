@@ -45,8 +45,11 @@ key (no duplicates, no missing key values) and a fixed sort order; both are list
 ## Tables
 
 All ids (`event_id`, `entry_id`, `stage_id`, ...) are the API's own integer ids. `entry_id` is
-specific to an event: the same driver has a different `entry_id` in every event, and `driver_id`
-links the events. A column that has no API field is marked "derived".
+specific to an event: the same driver has a different `entry_id` in every event. `driver_id` links
+the events of 2018–2025 and, separately, those of one later season, but not across the 2025/2026
+boundary (see [Data quirks](./data_pipeline.md#data-quirks-and-how-each-is-handled)); the frames
+link drivers across events by name (`driver_key`). A column that has no API field is marked
+"derived".
 
 ### `events`
 
@@ -78,7 +81,7 @@ The entry list: one row per car, including non-starters. Key: `event_id`, `entry
 | event_id | int64 | `eventId` | Event id. |
 | entry_id | int64 | `entryId` | Entry id (per event). |
 | car_number | str | `identifier` | Car number as text. |
-| driver_id | int64 | `driverId` | Driver id, stable over events. |
+| driver_id | int64 | `driverId` | Driver id; per season since 2026 (the API renumbered all people), so it does not link events across the 2025/2026 boundary. |
 | driver_first_name | str | `driver.firstName` | First name (text repaired). |
 | driver_last_name | str | `driver.lastName` | Last name (text repaired). |
 | driver_code | str | `driver.code` | Three-letter driver code. |

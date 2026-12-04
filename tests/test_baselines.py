@@ -28,8 +28,12 @@ def make_frame(
     points=None,
     current_position=None,
     index=None,
+    keys=None,
 ):
-    """A frame of one event with the columns and dtypes of the spec (plus mode B columns)."""
+    """A frame of one event with the columns and dtypes of the spec (plus mode B columns).
+
+    `driver_key` is "driver <id>" unless `keys` (one name per car) says otherwise.
+    """
     n = len(drivers)
     frame = pd.DataFrame(
         {
@@ -40,6 +44,9 @@ def make_frame(
             "rally_key": pd.Series([rally] * n, dtype="str"),
             "entry_id": pd.Series(range(100, 100 + n), dtype="int64"),
             "driver_id": pd.Series(drivers, dtype="int64"),
+            "driver_key": pd.Series(
+                [f"driver {d}" for d in drivers] if keys is None else list(keys), dtype="str"
+            ),
             "car_number": pd.Series([str(i + 1) for i in range(n)], dtype="str"),
             "entry_list_order": pd.Series(
                 range(1, n + 1) if entry_order is None else entry_order, dtype="Int64"
@@ -168,6 +175,35 @@ def test_championship_round_one_uses_the_previous_season():
     assert predicted(ChampionshipBaseline, train, event) == [2, 3, 1]
 
 
+def test_championship_round_one_matches_a_renumbered_driver_by_name():
+    # The same three drivers got new driver_ids in 2022 (as the API did for 2026).
+    train = make_frame(
+        [1, 2, 3], event_id=1, season=2021, start="2021-10-20", points=[10, 25, 18], keys="abc"
+    )
+    event = make_frame([31, 21, 11], event_id=2, season=2022, start="2022-01-20", keys="cba")
+    # By name: b (25), c (18), a (10), so the driver_ids 21, 31 and 11 in that order.
+    assert predicted(ChampionshipBaseline, train, event) == [21, 31, 11]
+
+
+def test_championship_season_points_match_a_renumbered_driver_by_name():
+    train = history(
+        make_frame([1, 2], event_id=1, season=2021, start="2021-10-20", points=[25, 0], keys="ab"),
+        make_frame([9, 8], event_id=2, season=2022, start="2022-01-20", points=[0, 18], keys="ab"),
+    )
+    event = make_frame([9, 8], event_id=3, season=2022, start="2022-02-20", keys="ab")
+    # Season points of 2022 decide: b (18) before a (0), whatever the ids were in 2021.
+    assert predicted(ChampionshipBaseline, train, event) == [8, 9]
+
+
+def test_championship_does_not_link_drivers_by_driver_id():
+    train = make_frame([1, 2], event_id=1, season=2021, start="2021-10-20", points=[25, 0])
+    # Driver id 1 is now another person.
+    event = make_frame([1, 2], event_id=2, season=2022, start="2022-01-20", keys=["new", "x"])
+    assert predicted(ChampionshipBaseline, train, event) == [1, 2]  # no points: entry list order
+    event = make_frame([2, 1], event_id=2, season=2022, start="2022-01-20", keys=["driver 1", "x"])
+    assert predicted(ChampionshipBaseline, train, event) == [2, 1]  # driver 1 by name: 25 points
+
+
 def test_championship_unknown_driver_ranks_after_drivers_with_points():
     train = make_frame([1, 2], event_id=1, start="2022-01-20", points=[25, 18])
     event = make_frame([9, 1, 2], event_id=2, start="2022-02-20", entry_order=[1, 2, 3])
@@ -217,6 +253,15 @@ def test_previous_edition_uses_the_latest_earlier_edition_of_the_same_rally():
     )
     event = make_frame([1, 2, 3], event_id=4, season=2022, start="2022-01-20")
     assert predicted(PreviousEditionBaseline, train, event) == [3, 2, 1]
+
+
+def test_previous_edition_matches_a_renumbered_driver_by_name():
+    train = make_frame(
+        [1, 2, 3], event_id=1, season=2025, start="2025-01-20", final_rank=[3, 1, 2], keys="abc"
+    )
+    event = make_frame([30, 20, 10], event_id=2, season=2026, start="2026-01-20", keys="cba")
+    # Final ranks of the previous edition by name: b (1), c (2), a (3).
+    assert predicted(PreviousEditionBaseline, train, event) == [20, 30, 10]
 
 
 def test_previous_edition_may_be_years_earlier_and_never_the_event_or_later():
@@ -321,9 +366,12 @@ def _with(frame, **columns):
             "exactly one event",
         ),
         (lambda: _with(_valid_event(), driver_id=[1, 2, 2]), "duplicate driver_id"),
+        (lambda: _with(_valid_event(), driver_key=["a", "b", "a"]), "duplicate driver_key"),
+        (lambda: _with(_valid_event(), driver_key=[None, "b", "c"]), "missing"),
         (lambda: _with(_valid_event(), driver_id=pd.array([1, None, 3], dtype="Int64")), "missing"),
         (lambda: _valid_event().drop(columns=["season"]), "lacks required columns"),
         (lambda: _valid_event().drop(columns=["driver_id"]), "lacks required columns"),
+        (lambda: _valid_event().drop(columns=["driver_key"]), "lacks required columns"),
     ],
 )
 def test_invalid_event_raises(name, event, message):
@@ -351,6 +399,7 @@ def test_event_without_the_baseline_column_raises(name, column):
     ("name", "column"),
     [
         *[(name, "points") for name in MODE_A_BASELINES],
+        *[(name, "driver_key") for name in MODE_A_BASELINES],
         *[(name, "start_date") for name in MODE_A_BASELINES],
         ("previous_edition", "final_rank"),
         ("previous_edition", "rally_key"),

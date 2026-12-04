@@ -57,12 +57,17 @@ class EventBuilder:
         entry_list_order: int | None = None,
         car_number: str | None = None,
         final_status: str = "Entry",
+        name: tuple[str, str] | None = None,
     ) -> EventBuilder:
+        driver_id = entry_id + 100 if driver_id is None else driver_id
+        first_name, last_name = (None, f"D{driver_id}") if name is None else name
         self._entries.append(
             {
                 **self._base(),
                 "entry_id": entry_id,
-                "driver_id": entry_id + 100 if driver_id is None else driver_id,
+                "driver_id": driver_id,
+                "driver_first_name": first_name,
+                "driver_last_name": last_name,
                 "car_number": str(entry_id) if car_number is None else car_number,
                 "is_rc1": rc1,
                 "group_name": "Rally1" if rc1 else "Rally2",
