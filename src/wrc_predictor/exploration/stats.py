@@ -129,6 +129,88 @@ def grouped_rates(
     return pd.DataFrame(rows, columns=columns)
 
 
+def add_all_group(df: pd.DataFrame, group: str = "group", label: str = "all") -> pd.DataFrame:
+    """`df` with every row repeated once more with `group` set to `label` (the whole sample)."""
+    return pd.concat([df, df.assign(**{group: label})], ignore_index=True)
+
+
+def wide_rates(
+    df: pd.DataFrame,
+    by: str | Sequence[str],
+    outcomes: Sequence[str],
+    *,
+    event: str = "event_id",
+    resamples: int = BOOTSTRAP_RESAMPLES,
+    seed: int = BOOTSTRAP_SEED,
+) -> pd.DataFrame:
+    """`grouped_rates` of several 0/1 outcomes side by side, one row per group.
+
+    Columns: the group columns, `observations`, `events`, `small`, then `{outcome}_rate`,
+    `{outcome}_ci_low` and `{outcome}_ci_high` per outcome. The counts and `small` do not depend
+    on the outcome.
+    """
+    keys = [by] if isinstance(by, str) else list(by)
+    out = None
+    for outcome in outcomes:
+        rates = grouped_rates(df, keys, outcome, event=event, resamples=resamples, seed=seed)
+        renamed = rates.rename(
+            columns={
+                "rate": f"{outcome}_rate",
+                "ci_low": f"{outcome}_ci_low",
+                "ci_high": f"{outcome}_ci_high",
+            }
+        )
+        out = (
+            renamed
+            if out is None
+            else out.merge(renamed, on=[*keys, "observations", "events", "small"])
+        )
+    if out is None:
+        raise ValueError("wide_rates needs at least one outcome")
+    counts = ["observations", "events", "small"]
+    return out[[*keys, *counts, *(c for c in out.columns if c not in [*keys, *counts])]]
+
+
+def _pearson(x: np.ndarray, y: np.ndarray) -> float:
+    """Pearson correlation of two samples; `nan` if either is constant."""
+    xm, ym = x - x.mean(), y - y.mean()
+    denominator = np.sqrt((xm**2).sum() * (ym**2).sum())
+    return float((xm * ym).sum() / denominator) if denominator > 0 else float("nan")
+
+
+def bootstrap_correlation(
+    x: Sequence[float] | np.ndarray,
+    y: Sequence[float] | np.ndarray,
+    *,
+    resamples: int = BOOTSTRAP_RESAMPLES,
+    seed: int = BOOTSTRAP_SEED,
+) -> tuple[float, float, float]:
+    """Pearson r of paired samples and its 95% interval from resampling the pairs.
+
+    Returns `(r, low, high)`. Resamples in which `x` or `y` is constant give no r and are left
+    out; if all are, the interval is `(nan, nan)`. Needs at least two pairs.
+    """
+    xs, ys = np.asarray(x, dtype="float64"), np.asarray(y, dtype="float64")
+    if xs.ndim != 1 or xs.shape != ys.shape:
+        raise ValueError("x and y must be 1-D and have the same length")
+    if len(xs) < 2:
+        raise ValueError("A correlation needs at least two pairs")
+    if resamples < 1:
+        raise ValueError(f"resamples must be at least 1, got {resamples}")
+    rng = np.random.default_rng(seed)
+    index = rng.integers(0, len(xs), size=(resamples, len(xs)))
+    xm = xs[index] - xs[index].mean(axis=1, keepdims=True)
+    ym = ys[index] - ys[index].mean(axis=1, keepdims=True)
+    denominator = np.sqrt((xm**2).sum(axis=1) * (ym**2).sum(axis=1))
+    valid = denominator > 0
+    point = _pearson(xs, ys)
+    if not valid.any():
+        return point, float("nan"), float("nan")
+    r = (xm[valid] * ym[valid]).sum(axis=1) / denominator[valid]
+    low, high = np.percentile(r, INTERVAL_PERCENTILES)
+    return point, float(low), float(high)
+
+
 def _dispersion_statistic(sums: np.ndarray, sizes: np.ndarray, pooled: float) -> float:
     """`sum_g n_g (p_g - p)^2 / (p (1 - p))`: about chi-square with G - 1 degrees of freedom."""
     return float((sizes * (sums / sizes - pooled) ** 2).sum() / (pooled * (1 - pooled)))

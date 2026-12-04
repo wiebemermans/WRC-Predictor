@@ -9,6 +9,8 @@ it: every car with a time on the stage, its cumulative time plus penalties, posi
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
@@ -16,7 +18,8 @@ import pandas as pd
 
 from wrc_predictor.data import store
 from wrc_predictor.data.schema import EVENT_TABLES, TABLES, conform
-from wrc_predictor.evaluation.replay import ordered_stages
+from wrc_predictor.evaluation.frames import cutoff_frame, event_frame
+from wrc_predictor.evaluation.replay import Replay, ordered_stages
 
 _DEFAULTS = {"int64": 0, "bool": False, "float64": 0.0}
 
@@ -353,6 +356,62 @@ def write_synthetic_tables(tables_dir: Path, *, shakedown: bool = True) -> None:
                 }
             )
         store.write_calendar(tables_dir, season, frame("events", rows))
+
+
+# --- The inputs of the exploration tests ---------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class ExplorationData:
+    """The cut-off frames and the stored tables of a few events, as the analyses take them."""
+
+    cutoffs: pd.DataFrame
+    events: pd.DataFrame
+    entries: pd.DataFrame
+    stages: pd.DataFrame
+
+
+def exploration_data(
+    builders: Sequence[EventBuilder],
+    *,
+    starts: Sequence[str] | None = None,
+    surfaces: Sequence[str] | None = None,
+) -> ExplorationData:
+    """Frames and tables of the events (in the given order); `starts` are their start dates.
+
+    Every event is in the calendar with country FIN, `round` 1, the given surface (gravel by
+    default) and, by default, the start date 2022-03-01 plus 30 days per event.
+    """
+    starts = starts or [
+        str(date(2022, 3, 1) + timedelta(days=30 * i)) for i in range(len(builders))
+    ]
+    surfaces = surfaces or ["gravel"] * len(builders)
+    rows, cutoffs, parts = [], [], [b.tables() for b in builders]
+    for builder, tables, start, surface in zip(builders, parts, starts, surfaces, strict=True):
+        row = {
+            "season": builder.season,
+            "round": 1,
+            "event_id": builder.event_id,
+            "name": f"Rally {builder.event_id}",
+            "country_iso3": "FIN",
+            "start_date": pd.Timestamp(start),
+            "surface": surface,
+            "has_data": True,
+        }
+        rows.append(row)
+        replay = Replay(tables)
+        mode_a = event_frame(row, tables, replay)
+        cutoffs.extend(cutoff_frame(mode_a, replay, k) for k in replay.cutoffs)
+
+    def stacked(name: str) -> pd.DataFrame:
+        return conform(pd.concat([t[name] for t in parts], ignore_index=True), name)
+
+    return ExplorationData(
+        cutoffs=pd.concat(cutoffs, ignore_index=True),
+        events=frame("events", rows),
+        entries=stacked("entries"),
+        stages=stacked("stages"),
+    )
 
 
 # --- An event for the leakage tests ----------------------------------------------------------

@@ -202,3 +202,64 @@ def test_round_for_csv_rounds_floats_only():
     out = round_for_csv(df)
     assert out["a"].iloc[0] == 1.1235
     assert out["n"].iloc[0] == 3
+
+
+# --- wide_rates, add_all_group and bootstrap_correlation -----------------------------------------
+
+
+def test_add_all_group_repeats_every_row_for_the_whole_sample():
+    df = pd.DataFrame({"group": ["a", "b"], "x": [1, 2]})
+    out = stats.add_all_group(df)
+    assert out["group"].tolist() == ["a", "b", "all", "all"]
+    assert out["x"].tolist() == [1, 2, 1, 2]
+
+
+def test_wide_rates_puts_the_outcomes_side_by_side():
+    df = rate_frame().assign(other=lambda d: (d["event_id"] > 5).astype(int))
+    out = stats.wide_rates(df, "surface", ["out", "other"], **FEW)
+    assert list(out.columns) == [
+        "surface",
+        "observations",
+        "events",
+        "small",
+        "out_rate",
+        "out_ci_low",
+        "out_ci_high",
+        "other_rate",
+        "other_ci_low",
+        "other_ci_high",
+    ]
+    a = out.set_index("surface").loc["A"]
+    assert a["out_rate"] == pytest.approx(6 / 20)
+    assert a["other_rate"] == pytest.approx(8 / 20)  # events 7 and 9 of A's 1, 3, 5, 7, 9
+    with pytest.raises(ValueError, match="at least one outcome"):
+        stats.wide_rates(df, "surface", [], **FEW)
+
+
+def test_bootstrap_correlation_of_a_perfect_relation_is_degenerate():
+    r, low, high = stats.bootstrap_correlation([1, 2, 3, 4], [2, 4, 6, 8], **FEW)
+    assert (r, low, high) == (pytest.approx(1.0), pytest.approx(1.0), pytest.approx(1.0))
+    r, low, high = stats.bootstrap_correlation([1, 2, 3, 4], [8, 6, 4, 2], **FEW)
+    assert (r, low, high) == (pytest.approx(-1.0), pytest.approx(-1.0), pytest.approx(-1.0))
+
+
+def test_bootstrap_correlation_is_deterministic_and_brackets_a_noisy_relation():
+    rng = np.random.default_rng(5)
+    x = rng.normal(size=40)
+    y = x + rng.normal(size=40)
+    first = stats.bootstrap_correlation(x, y, **FEW)
+    assert stats.bootstrap_correlation(x, y, **FEW) == first
+    r, low, high = first
+    assert low < r < high
+    assert r == pytest.approx(np.corrcoef(x, y)[0, 1])
+
+
+def test_bootstrap_correlation_with_a_constant_sample_and_bad_input():
+    r, low, high = stats.bootstrap_correlation([1, 1, 1], [1, 2, 3], **FEW)
+    assert np.isnan(r) and np.isnan(low) and np.isnan(high)
+    with pytest.raises(ValueError, match="same length"):
+        stats.bootstrap_correlation([1, 2], [1], **FEW)
+    with pytest.raises(ValueError, match="two pairs"):
+        stats.bootstrap_correlation([1], [1], **FEW)
+    with pytest.raises(ValueError, match="resamples"):
+        stats.bootstrap_correlation([1, 2], [1, 2], resamples=0)
