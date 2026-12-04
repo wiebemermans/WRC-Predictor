@@ -291,6 +291,15 @@ The raw cache is never touched. Quirks are handled in the parsing or documented 
 metric that has to deal with them; see also [Deliberately not resolved in the
 tables](./data_schema.md#deliberately-not-resolved-in-the-tables).
 
+- **Person ids are renumbered per season since 2026.** In 2026 the API made person records
+  season-scoped: every person object carries `"seasonId": 47`, and every driver and co-driver got
+  a new id (Elfyn Evans 534 in 2018–2025, 21336 in 2026; Sébastien Ogier 670 and 21334).
+  Entrant and manufacturer ids did not change. 2027 (season id 50) will very likely be
+  renumbered again. So `entries.driver_id` and `codriver_id` do not link events across the
+  2025/2026 boundary (they do within 2018–2025 and within one season). The raw data stays as it
+  is; the frames link drivers across events by `driver_key`, the normalised name (accents,
+  case and whitespace removed), see [Frames](./evaluation.md#frames). Within 2018–2025 every
+  RC1 name maps to exactly one `driver_id` and vice versa.
 - **RC1 detection.** An entry is RC1 (`entries.is_rc1`) if "RC1" is the group name or the name of
   any of its classes (case-insensitive, whole name). Seen: 2018–2021 group "WRC" with class "RC1";
   the normal Rally1 era group "Rally1" with class "RC1"; and swapped (group "RC1", class "Rally1")

@@ -244,7 +244,8 @@ earlier events. A **mode A frame** (`event_frame`) has the columns below up to t
 | `season`, `round`, `event_id` | int64 | The event. |
 | `start_date` | datetime64[ms] | First day of the event; the order of events in the backtest. |
 | `rally_key` | str | The same rally across seasons, see [previous edition](#baselines); can be missing. |
-| `entry_id`, `driver_id` | int64 | The car and the driver. |
+| `entry_id`, `driver_id` | int64 | The car and the driver. `driver_id` is not stable across seasons: the API renumbered every person for 2026. Use it only within one event. |
+| `driver_key` | str | The driver across events: first and last name without accents, casefolded, whitespace collapsed (`driver_key`, "Ott TÄNAK" gives `ott tanak`), from `entries`. Empty names raise an error. Not a label. |
 | `car_number` | str | Car number. |
 | `entry_list_order` | Int64 | Position in the published entry list; 0 in the API (all of 2018) is turned into missing. |
 | `best_shakedown_ms` | Int64 | Fastest of all shakedown runs of the car; missing without one. |
@@ -279,10 +280,12 @@ the same chain, so the order is always complete and deterministic:
 1. `season_points`, descending: the points of the driver at earlier events of this season;
 2. `previous_season_points`, descending: the sum over last season (round 1 has no points yet);
 3. `entry_list_order`, ascending: the organiser's seeding, published before the event;
-4. `driver_id`, ascending, so equal cars never depend on the row order.
+4. `driver_id`, ascending, so equal cars never depend on the row order (within one event only).
 
 Missing values rank last for every key. The points are the [points label](#car-set-and-target) of
-earlier events; drivers without train rows have 0.
+earlier events; drivers without train rows have 0. Drivers are matched across events (season
+points, the previous edition) by `driver_key`, never by `driver_id`, which the API renumbered for
+2026; an event frame with two cars of the same `driver_key` raises an error.
 
 | Baseline (mode) | Ranks by |
 |---|---|
@@ -371,19 +374,22 @@ change in a score then shows up as a diff.
 
 ## Baseline scores
 
-Snapshot of 3 December 2026 (data 2018–2026, 111 events with data, 98 scored). They come from
+Snapshot of 4 December 2026 (data 2018–2026, 111 events with data, 98 scored). They come from
 `output/backtests/backtest_baselines_summary.csv` and change when the data or the code changes:
 rerun `uv run wrc backtest` and read the file for the current values. `Winner` is `winner_hit` as
 a percentage; `Podium` is `podium_overlap` (0 to 3).
+The snapshot of 3 December was affected by the 2026 id break (drivers were matched by
+`driver_id`, which the API renumbered for 2026); only the 2026 rows of `championship` and
+`previous_edition` changed.
 
 **Mode A, mean per event.**
 
 | Model | Period | Events | MAE | Spearman | Winner | Podium | Position score |
 |---|---|---|---|---|---|---|---|
 | championship | validation | 58 | 2.617 | 0.389 | 29.3% | 1.50 | 27.0 |
-| championship | holdout | 40 | 2.462 | 0.400 | 10.0% | 1.32 | 27.1 |
+| championship | holdout | 40 | 2.480 | 0.394 | 10.0% | 1.30 | 26.8 |
 | previous_edition | validation | 58 | 2.790 | 0.317 | 27.6% | 1.28 | 22.4 |
-| previous_edition | holdout | 40 | 2.484 | 0.389 | 12.5% | 1.38 | 26.3 |
+| previous_edition | holdout | 40 | 2.500 | 0.366 | 17.5% | 1.45 | 25.9 |
 | shakedown | validation | 58 | 2.704 | 0.332 | 31.0% | 1.36 | 24.7 |
 | shakedown | holdout | 40 | 2.683 | 0.292 | 20.0% | 1.25 | 22.0 |
 | entry_list | validation | 58 | 2.713 | 0.357 | 24.1% | 1.48 | 24.4 |
@@ -411,7 +417,7 @@ a percentage; `Podium` is `podium_overlap` (0 to 3).
 **What the numbers show.**
 
 - In mode A, the championship standing has the best position score in both periods (27.0
-  validation, 27.1 holdout) and the best MAE in both. All four baselines are far from a perfect
+  validation, 26.8 holdout) and the best MAE in both. All four baselines are far from a perfect
   order: the position score is 22 to 27 on a scale where 0 is random and 100 is perfect.
 - The shakedown baseline picks the winner most often in validation (31.0%) and in the holdout
   (20.0%, 8 of 40), but it has the lowest position score and Spearman of the four in the holdout

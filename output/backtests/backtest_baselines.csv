@@ -84,19 +84,19 @@ A,championship,holdout,2025,11,551,Rally Chile Bio Bío,0,,0,0.0,11,11,2.0,0.69
 A,championship,holdout,2025,12,553,Central European Rally,0,,0,0.0,10,9,2.6,0.309091,0,2,40.0
 A,championship,holdout,2025,13,554,FORUM8 Rally Japan,0,,0,0.0,10,7,2.2,0.515152,0,2,25.0
 A,championship,holdout,2025,14,555,Rally Saudi Arabia,0,,0,0.0,12,11,2.833333,0.51049,0,1,20.0
-A,championship,holdout,2026,1,635,Rallye Monte Carlo,0,,0,0.0,11,7,2.363636,0.563636,0,2,25.0
+A,championship,holdout,2026,1,635,Rallye Monte Carlo,0,,0,0.0,11,7,2.727273,0.409091,0,2,25.0
 A,championship,holdout,2026,2,636,Rally Sweden,0,,0,0.0,11,11,2.363636,0.690909,0,1,35.0
 A,championship,holdout,2026,3,637,Safari Rally Kenya,0,,0,0.0,10,9,2.4,0.381818,0,1,10.0
 A,championship,holdout,2026,4,638,Croatia Rally,0,,0,0.0,9,8,3.555556,-0.216667,0,1,-23.809524
 A,championship,holdout,2026,5,639,Rally Islas Canarias,0,,0,0.0,10,9,2.4,0.393939,0,1,47.5
-A,championship,holdout,2026,6,640,Vodafone Rally de Portugal,0,,0,0.0,11,10,2.181818,0.627273,0,2,39.393939
-A,championship,holdout,2026,7,641,FORUM8 Rally Japan,0,,0,0.0,10,10,2.0,0.527273,1,1,39.393939
-A,championship,holdout,2026,8,642,EKO Acropolis Rally Greece,0,,0,0.0,12,11,2.833333,0.531469,0,1,25.0
-A,championship,holdout,2026,9,643,Rally Estonia,0,,0,0.0,11,11,3.272727,0.254545,0,0,10.0
+A,championship,holdout,2026,6,640,Vodafone Rally de Portugal,0,,0,0.0,11,10,2.363636,0.581818,0,1,33.333333
+A,championship,holdout,2026,7,641,FORUM8 Rally Japan,0,,0,0.0,10,10,2.0,0.515152,1,1,39.393939
+A,championship,holdout,2026,8,642,EKO Acropolis Rally Greece,0,,0,0.0,12,11,3.0,0.51049,0,1,20.0
+A,championship,holdout,2026,9,643,Rally Estonia,0,,0,0.0,11,11,3.272727,0.245455,0,0,10.0
 A,championship,holdout,2026,10,644,Secto Rally Finland,0,,0,0.0,11,9,2.363636,0.590909,0,2,47.5
 A,championship,holdout,2026,11,645,Ueno Rally Del Paraguay,0,,0,0.0,10,8,2.8,0.139394,0,1,4.761905
 A,championship,holdout,2026,12,646,Rally Chile Bío Bío,0,,0,0.0,10,9,2.8,0.418182,0,1,17.5
-A,championship,holdout,2026,13,647,Rally Italia Sardegna,0,,0,0.0,11,10,1.454545,0.818182,0,2,51.515152
+A,championship,holdout,2026,13,647,Rally Italia Sardegna,0,,0,0.0,11,10,1.454545,0.836364,0,2,51.515152
 A,entry_list,validation,2019,1,78,87e Rallye Automobile Monte-Carlo,0,,0,0.0,12,9,2.666667,0.503497,1,3,77.5
 A,entry_list,validation,2019,2,79,Rally Sweden,0,,0,0.0,14,14,4.714286,-0.01978,0,1,-1.538462
 A,entry_list,validation,2019,3,80,Rally Guanajuato Mexico,0,,0,0.0,10,8,3.2,0.006061,1,1,-4.761905
@@ -280,19 +280,19 @@ A,previous_edition,holdout,2025,11,551,Rally Chile Bio Bío,0,,0,0.0,11,11,2.18
 A,previous_edition,holdout,2025,12,553,Central European Rally,0,,0,0.0,10,9,2.8,0.127273,0,2,25.0
 A,previous_edition,holdout,2025,13,554,FORUM8 Rally Japan,0,,0,0.0,10,7,2.4,0.430303,0,2,25.0
 A,previous_edition,holdout,2025,14,555,Rally Saudi Arabia,0,,0,0.0,12,11,2.833333,0.51049,0,1,20.0
-A,previous_edition,holdout,2026,1,635,Rallye Monte Carlo,0,,0,0.0,11,7,2.363636,0.563636,0,2,25.0
-A,previous_edition,holdout,2026,2,636,Rally Sweden,0,,0,0.0,11,11,2.363636,0.690909,0,1,35.0
-A,previous_edition,holdout,2026,3,637,Safari Rally Kenya,0,,0,0.0,10,9,2.4,0.381818,0,1,10.0
-A,previous_edition,holdout,2026,4,638,Croatia Rally,0,,0,0.0,9,8,3.555556,-0.216667,0,1,-23.809524
-A,previous_edition,holdout,2026,5,639,Rally Islas Canarias,0,,0,0.0,10,9,2.4,0.393939,0,1,47.5
-A,previous_edition,holdout,2026,6,640,Vodafone Rally de Portugal,0,,0,0.0,11,10,2.181818,0.627273,0,2,39.393939
-A,previous_edition,holdout,2026,7,641,FORUM8 Rally Japan,0,,0,0.0,10,10,2.0,0.527273,1,1,39.393939
-A,previous_edition,holdout,2026,8,642,EKO Acropolis Rally Greece,0,,0,0.0,12,11,2.833333,0.531469,0,1,25.0
-A,previous_edition,holdout,2026,9,643,Rally Estonia,0,,0,0.0,11,11,3.272727,0.254545,0,0,10.0
-A,previous_edition,holdout,2026,10,644,Secto Rally Finland,0,,0,0.0,11,9,2.363636,0.590909,0,2,47.5
-A,previous_edition,holdout,2026,11,645,Ueno Rally Del Paraguay,0,,0,0.0,10,8,2.8,0.139394,0,1,4.761905
-A,previous_edition,holdout,2026,12,646,Rally Chile Bío Bío,0,,0,0.0,10,9,2.8,0.418182,0,1,17.5
-A,previous_edition,holdout,2026,13,647,Rally Italia Sardegna,0,,0,0.0,11,10,1.454545,0.818182,0,2,51.515152
+A,previous_edition,holdout,2026,1,635,Rallye Monte Carlo,0,,0,0.0,11,7,2.727273,0.409091,0,2,37.5
+A,previous_edition,holdout,2026,2,636,Rally Sweden,0,,0,0.0,11,11,2.363636,0.527273,1,2,35.0
+A,previous_edition,holdout,2026,3,637,Safari Rally Kenya,0,,0,0.0,10,9,3.6,-0.078788,0,1,10.0
+A,previous_edition,holdout,2026,4,638,Croatia Rally,0,,0,0.0,9,8,3.777778,-0.383333,0,1,-14.285714
+A,previous_edition,holdout,2026,5,639,Rally Islas Canarias,0,,0,0.0,10,9,1.4,0.781818,1,2,55.0
+A,previous_edition,holdout,2026,6,640,Vodafone Rally de Portugal,0,,0,0.0,11,10,2.909091,0.409091,0,1,9.090909
+A,previous_edition,holdout,2026,7,641,FORUM8 Rally Japan,0,,0,0.0,10,10,1.0,0.890909,0,3,69.69697
+A,previous_edition,holdout,2026,8,642,EKO Acropolis Rally Greece,0,,0,0.0,12,11,2.0,0.734266,1,1,40.0
+A,previous_edition,holdout,2026,9,643,Rally Estonia,0,,0,0.0,11,11,2.181818,0.672727,0,2,40.0
+A,previous_edition,holdout,2026,10,644,Secto Rally Finland,0,,0,0.0,11,9,2.727273,0.245455,0,1,17.5
+A,previous_edition,holdout,2026,11,645,Ueno Rally Del Paraguay,0,,0,0.0,10,8,3.6,-0.139394,0,0,-33.333333
+A,previous_edition,holdout,2026,12,646,Rally Chile Bío Bío,0,,0,0.0,10,9,2.6,0.260606,0,2,32.5
+A,previous_edition,holdout,2026,13,647,Rally Italia Sardegna,0,,0,0.0,11,10,2.545455,0.472727,0,1,15.151515
 A,shakedown,validation,2019,1,78,87e Rallye Automobile Monte-Carlo,0,,0,0.0,12,9,3.0,0.342657,0,1,47.5
 A,shakedown,validation,2019,2,79,Rally Sweden,0,,0,0.0,14,14,3.428571,0.437363,0,2,26.153846
 A,shakedown,validation,2019,3,80,Rally Guanajuato Mexico,0,,0,0.0,10,8,3.0,0.054545,0,0,-14.285714

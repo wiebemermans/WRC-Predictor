@@ -198,7 +198,7 @@ form count as predictions (`latest.json` does not).
 | Field | Type | Meaning |
 |---|---|---|
 | `predicted_position` | int | 1..n, unique within the file. |
-| `entry_id`, `driver_id` | int | The car (specific to the event) and the driver (links events). |
+| `entry_id`, `driver_id` | int | The car (specific to the event) and the driver (per season since 2026, so it does not link events across that boundary). |
 | `car_number` | string | Car number. |
 | `driver` | string or `null` | `"<first> <last>"` as delivered, for example `"Sébastien OGIER"`. |
 | `driver_code` | string or `null` | The short code of the driver. |

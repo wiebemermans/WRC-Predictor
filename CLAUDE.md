@@ -127,6 +127,8 @@ always in context; a phase that adds a module updates it there, not here:
 - **Times and text:** use itinerary UTC times, never the event timezone (future events have
   placeholders). Names come as correct UTF-8; a repair for double-encoded text runs in the
   parsed tables as a safety net, never in the raw cache.
+- **Driver identity:** `driver_id` is per season since 2026 (the API renumbered all people); link
+  drivers across events with `driver_key` from the frames (normalised name), never with `driver_id`.
 - **Regulation eras:** 2018–2021 WRC cars, 2022–2026 Rally1 (hybrid until 2024), 2027 WRC27.
   Car and team features may not transfer across eras.
 - `position_score` (`100 × (1 − MAE / ((k² − 1) / 3k))`) counts only classified RC1 cars,

@@ -240,7 +240,7 @@ the workflow runs green on `main`.
 **Goal:** the first real rally, with baseline predictions, and finding out what the live API
 does differently.
 
-- [ ] Before the rally: check the final 2027 sporting regulations (road order, a possible qualifying stage) and the 2027 entry list (does RC1 detection still work with WRC27 cars?)
+- [ ] Before the rally: check the final 2027 sporting regulations (road order, a possible qualifying stage) and the 2027 entry list (does RC1 detection still work with WRC27 cars?), and that the 2027 drivers still match 2026 by `driver_key` (the API renumbers people per season; the championship baseline of round 1 depends on it)
 - [ ] Follow the first runs; start manually if scheduled runs are dropped
 - [ ] Measure from the logs: when start lists are published, how fast a stage appears after the last car, whether times are provisional first
 - [ ] Fix what differs; if updates turn out to arrive only per day, mode B updates per leg instead of per stage

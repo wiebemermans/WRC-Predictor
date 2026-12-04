@@ -9,6 +9,8 @@ concatenation of the frames of earlier events. The columns are documented in
 The rows are sorted by `entry_id`, never by a label, so the row order cannot give the result away.
 """
 
+import re
+import unicodedata
 from collections.abc import Mapping
 
 import pandas as pd
@@ -25,6 +27,7 @@ ID_COLUMNS = (
     "rally_key",
     "entry_id",
     "driver_id",
+    "driver_key",
     "car_number",
     "entry_list_order",
 )
@@ -38,6 +41,25 @@ LABEL_COLUMNS = TARGET_COLUMNS
 PRE_EVENT_FRAME_COLUMNS = (*ID_COLUMNS, *PRE_EVENT_COLUMNS)
 MODE_A_COLUMNS = (*PRE_EVENT_FRAME_COLUMNS, *LABEL_COLUMNS)
 CUTOFF_FRAME_COLUMNS = (*MODE_A_COLUMNS, *CUTOFF_COLUMNS, *STATE_COLUMNS)
+
+
+def driver_key(first_name: str, last_name: str) -> str:
+    """The name-based identity of a driver across events: "first last" without accents or case.
+
+    `driver_id` is not stable: the API renumbered every person for 2026 (and probably does so
+    again for 2027), so cars of different events are linked by this key. Accents are dropped,
+    the text is casefolded and runs of whitespace become one space. A key without any text
+    raises a `ValueError`.
+    """
+    parts = []
+    for name in (first_name, last_name):
+        text = "" if pd.isna(name) else unicodedata.normalize("NFKD", str(name))
+        text = "".join(char for char in text if not unicodedata.combining(char))
+        parts.append(re.sub(r"\s+", " ", text.casefold()).strip())
+    key = " ".join(part for part in parts if part)
+    if not key:
+        raise ValueError(f"Driver name {first_name!r} {last_name!r} gives an empty driver_key")
+    return key
 
 
 def pre_event_frame(
@@ -68,6 +90,12 @@ def pre_event_frame(
             "rally_key": rally_key(event_id, event["country_iso3"]),
             "entry_id": car_set.to_numpy(),
             "driver_id": entries["driver_id"].to_numpy(),
+            "driver_key": [
+                driver_key(first, last)
+                for first, last in zip(
+                    entries["driver_first_name"], entries["driver_last_name"], strict=True
+                )
+            ],
             "car_number": entries["car_number"].to_numpy(),
             "entry_list_order": entry_list_order.mask(entry_list_order == 0).to_numpy(),
             "best_shakedown_ms": shakedown.reindex(car_set).to_numpy(),
@@ -127,6 +155,7 @@ _DTYPES = {
     "rally_key": "str",
     "entry_id": "int64",
     "driver_id": "int64",
+    "driver_key": "str",
     "car_number": "str",
     "entry_list_order": "Int64",
     "best_shakedown_ms": "Int64",

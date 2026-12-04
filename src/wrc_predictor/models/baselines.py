@@ -12,6 +12,10 @@ order of the cars of one event:
   label columns are never read. It returns an int64 ``Series`` named ``predicted_rank`` with
   exactly ``event.index`` whose values are a permutation of 1..n (1 = predicted winner).
 
+Drivers are linked across events by ``driver_key`` (the normalised name), never by
+``driver_id``: the API renumbered every person for 2026, so ``driver_id`` does not link seasons.
+``driver_id`` only identifies a car within one event.
+
 Neither method modifies its input. Predictors are cheap to construct: the backtest builds a fresh
 one per event. Only train rows with a ``start_date`` strictly before the event's are used, so
 leakage is impossible even if a caller passes the event itself or a later event.
@@ -22,7 +26,7 @@ order is always complete and deterministic:
 1. ``season_points``, descending: points of the driver at earlier events of this season;
 2. ``previous_season_points``, descending: the sum over last season (round 1 has no points yet);
 3. ``entry_list_order``, ascending: the organiser's seeding, published before the event;
-4. ``driver_id``, ascending, so equal cars never depend on row order.
+4. ``driver_id``, ascending, so equal cars never depend on row order (within one event only).
 
 Missing values (no points history, no entry list position, ...) rank last for every key; drivers
 without train rows have 0 points.
@@ -36,9 +40,9 @@ import pandas as pd
 
 PREDICTED_RANK = "predicted_rank"
 
-_IDENTITY_COLUMNS = ("event_id", "season", "start_date", "driver_id")
+_IDENTITY_COLUMNS = ("event_id", "season", "start_date", "driver_id", "driver_key")
 _CHAIN_EVENT_COLUMNS = (*_IDENTITY_COLUMNS, "entry_list_order")
-_CHAIN_TRAIN_COLUMNS = ("season", "start_date", "driver_id", "points")
+_CHAIN_TRAIN_COLUMNS = ("season", "start_date", "driver_key", "points")
 
 # A sort key: the values per row (positional with the event frame) and whether to sort ascending.
 _Key = tuple[pd.Series, bool]
@@ -62,13 +66,15 @@ def _validate_event(event: pd.DataFrame, columns: tuple[str, ...]) -> None:
     if event.empty:
         raise ValueError("event frame is empty")
     _require_columns(event, columns, "event")
-    for column in ("event_id", "season", "start_date", "driver_id"):
+    for column in ("event_id", "season", "start_date", "driver_id", "driver_key"):
         if event[column].isna().any():
             raise ValueError(f"event frame has missing values in {column!r}")
-        if column != "driver_id" and event[column].nunique() != 1:
+        if column not in ("driver_id", "driver_key") and event[column].nunique() != 1:
             raise ValueError(f"event frame must hold exactly one event, got several {column!r}")
     if event["driver_id"].duplicated().any():
         raise ValueError("event frame has duplicate driver_id values")
+    if event["driver_key"].duplicated().any():
+        raise ValueError("event frame has duplicate driver_key values")
 
 
 def _rank(frame: pd.DataFrame, keys: list[_Key], index: pd.Index) -> pd.Series:
@@ -86,19 +92,19 @@ def _rank(frame: pd.DataFrame, keys: list[_Key], index: pd.Index) -> pd.Series:
     return pd.Series(ranks, index=index, name=PREDICTED_RANK)
 
 
-def _season_points(history: pd.DataFrame, drivers: pd.Series, season: int) -> pd.Series:
-    totals = history.loc[history["season"] == season].groupby("driver_id")["points"].sum()
-    return drivers.map(totals).fillna(0)
+def _season_points(history: pd.DataFrame, driver_keys: pd.Series, season: int) -> pd.Series:
+    totals = history.loc[history["season"] == season].groupby("driver_key")["points"].sum()
+    return driver_keys.map(totals).fillna(0)
 
 
 def _chain_keys(event: pd.DataFrame, history: pd.DataFrame) -> list[_Key]:
     season = event["season"].iloc[0]
-    drivers = event["driver_id"]
+    driver_keys = event["driver_key"]
     return [
-        (_season_points(history, drivers, season), False),
-        (_season_points(history, drivers, season - 1), False),
+        (_season_points(history, driver_keys, season), False),
+        (_season_points(history, driver_keys, season - 1), False),
         (event["entry_list_order"], True),
-        (drivers, True),
+        (event["driver_id"], True),
     ]
 
 
@@ -152,8 +158,8 @@ class PreviousEditionBaseline(_ChainBaseline):
             if not editions.empty:
                 latest = editions.sort_values(["start_date", "event_id"]).iloc[-1]["event_id"]
                 last = editions.loc[editions["event_id"] == latest]
-                final_ranks = last.set_index("driver_id")["final_rank"]
-        return [(event["driver_id"].map(final_ranks), True)]
+                final_ranks = last.set_index("driver_key")["final_rank"]
+        return [(event["driver_key"].map(final_ranks), True)]
 
 
 class ShakedownBaseline(_ChainBaseline):

@@ -9,6 +9,7 @@ from wrc_predictor.evaluation.frames import (
     MODE_A_COLUMNS,
     PRE_EVENT_FRAME_COLUMNS,
     cutoff_frame,
+    driver_key,
     event_frame,
     pre_event_frame,
 )
@@ -107,6 +108,52 @@ def test_event_frame_event_columns(mode_a):
     assert (mode_a["rally_key"] == "FIN").all()
     assert mode_a["driver_id"].tolist() == [101, 102, 103]
     assert mode_a["car_number"].tolist() == ["1", "2", "3"]
+
+
+def test_event_frame_driver_key_comes_from_the_driver_name():
+    tables = (
+        EventBuilder()
+        .entry(1, name=("Ott", "TÄNAK"))
+        .entry(2, name=(" sébastien ", "Ogier"))
+        .stage(1)
+        .times(1, {1: 60000})
+        .times(2, {1: 61000})
+        .classify(1, 2)
+    ).tables()
+    frame = event_frame(event_row(), tables)
+    assert frame["driver_key"].tolist() == ["ott tanak", "sebastien ogier"]
+    check_dtypes(frame)
+
+
+def test_driver_key_is_not_a_label():
+    assert "driver_key" not in LABEL_COLUMNS
+    assert "driver_key" in PRE_EVENT_FRAME_COLUMNS
+
+
+@pytest.mark.parametrize(
+    ("first", "last", "expected"),
+    [
+        ("Ott", "TÄNAK", "ott tanak"),
+        (" ott ", "Tanak", "ott tanak"),
+        ("Sébastien", "OGIER", "sebastien ogier"),
+        ("Jari-Matti", "  Latvala ", "jari-matti latvala"),
+        ("Esapekka", "Lappi  Jr", "esapekka lappi jr"),
+        ("Takamoto", "KATSUTA", "takamoto katsuta"),
+        ("Thierry", "Neuville", "thierry neuville"),
+    ],
+)
+def test_driver_key_ignores_accents_case_and_whitespace(first, last, expected):
+    assert driver_key(first, last) == expected
+
+
+def test_driver_key_has_the_same_value_for_decomposed_and_composed_accents():
+    assert driver_key("Sébastien", "Ogier") == driver_key("Sébastien", "Ogier")
+
+
+@pytest.mark.parametrize(("first", "last"), [("", ""), (" ", "	"), (None, None), (pd.NA, "")])
+def test_driver_key_without_a_name_raises(first, last):
+    with pytest.raises(ValueError, match="empty driver_key"):
+        driver_key(first, last)
 
 
 def test_rally_key_from_an_override_wins_over_the_country():

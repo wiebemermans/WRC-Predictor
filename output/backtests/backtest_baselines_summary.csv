@@ -1,13 +1,13 @@
 mode,model,period,group,events,predictions,mae,spearman,winner_hit,podium_overlap,position_score
 A,championship,validation,all,58,58,2.616759,0.389399,0.293103,1.5,27.027398
-A,championship,holdout,all,40,40,2.462045,0.3999,0.1,1.325,27.05276
-A,championship,all,all,98,98,2.553611,0.393685,0.214286,1.428571,27.03775
+A,championship,holdout,all,40,40,2.479848,0.3943,0.1,1.3,26.776245
+A,championship,all,all,98,98,2.560877,0.391399,0.214286,1.418367,26.924886
 A,entry_list,validation,all,58,58,2.712668,0.357062,0.241379,1.482759,24.373945
 A,entry_list,holdout,all,40,40,2.494419,0.405763,0.125,1.3,25.881223
 A,entry_list,all,all,98,98,2.623587,0.37694,0.193878,1.408163,24.98916
 A,previous_edition,validation,all,58,58,2.789607,0.316923,0.275862,1.275862,22.449705
-A,previous_edition,holdout,all,40,40,2.484318,0.389295,0.125,1.375,26.311959
-A,previous_edition,all,all,98,98,2.664999,0.346463,0.214286,1.316327,24.026135
+A,previous_edition,holdout,all,40,40,2.500404,0.366335,0.175,1.45,25.938582
+A,previous_edition,all,all,98,98,2.671565,0.337091,0.234694,1.346939,23.873737
 A,shakedown,validation,all,58,58,2.70351,0.332354,0.310345,1.362069,24.668794
 A,shakedown,holdout,all,40,40,2.682626,0.292267,0.2,1.25,22.027056
 A,shakedown,all,all,98,98,2.694986,0.315992,0.265306,1.316327,23.590534
