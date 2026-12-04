@@ -80,9 +80,11 @@ DEMEAN_TOLERANCE = 1e-9
 DEMEAN_MAX_ITERATIONS = 100
 UNKNOWN = "unknown"
 
+LEG_KINDS = ("special", "super_special_only")
 ROAD_RULES_COLUMNS = (
     "season",
     "leg_order",
+    "leg_kind",
     "legs",
     "mean_spearman_championship",
     "mean_spearman_previous",
@@ -168,8 +170,10 @@ def leg_road_rules(
     `championship` has `event_id`, `entry_id` and `predicted_rank` (the championship baseline),
     `informative` is a bool per `event_id` (`pre_event.championship_informative`), `cutoffs` the
     cut-off frames. Columns: `season`, `event_id`, `leg_order`, `stage_number` and `stage_type` (the
-    stage whose road order is used), `cars`, `spearman_championship`, `spearman_previous` (missing
-    on the first leg), `championship_informative` and `day_type`.
+    stage whose road order is used), `leg_kind` (`special` if the leg has a normal special stage
+    with positions, else `super_special_only`: only super specials, head-to-heads or a Power
+    Stage), `cars`, `spearman_championship`, `spearman_previous` (missing on the first leg),
+    `championship_informative` and `day_type`.
     """
     info = stages[["event_id", "stage_id", "number", "leg_order", "stage_type"]]
     positioned = road.merge(info, on=["event_id", "stage_id"])
@@ -204,6 +208,7 @@ def leg_road_rules(
         how="left",
     )
 
+    normal_legs = set(normal.groupby(leg).size().index)
     rows = []
     for (event_id, leg_order), part in first.groupby(["event_id", "leg_order"], sort=True):
         rows.append(
@@ -212,6 +217,7 @@ def leg_road_rules(
                 "leg_order": leg_order,
                 "stage_number": part["number"].iloc[0],
                 "stage_type": part["stage_type"].iloc[0],
+                "leg_kind": LEG_KINDS[0] if (event_id, leg_order) in normal_legs else LEG_KINDS[1],
                 "cars": len(part),
                 "spearman_championship": _spearman(part, "predicted_rank"),
                 "spearman_previous": _spearman(part, "current_position"),
@@ -224,6 +230,7 @@ def leg_road_rules(
             "leg_order",
             "stage_number",
             "stage_type",
+            "leg_kind",
             "cars",
             "spearman_championship",
             "spearman_previous",
@@ -263,17 +270,22 @@ def day_type(previous: float, championship: float, informative: bool) -> str:
 
 
 def road_rules(legs: pd.DataFrame) -> pd.DataFrame:
-    """The day types per season and leg (and `all`): `ROAD_RULES_COLUMNS`.
+    """The day types per season, leg and leg kind (and `all` of each): `ROAD_RULES_COLUMNS`.
 
-    `legs` is `leg_road_rules`. `season` and `leg_order` are text, with `all` for the totals.
-    Means skip missing correlations; shares are of the legs in the row.
+    `legs` is `leg_road_rules`. `season`, `leg_order` and `leg_kind` are text, with `all` for the
+    totals; `leg_kind` is `special` (the leg has a normal special stage, which sets its road order)
+    or `super_special_only` (a leg of super specials, head-to-heads or a Power Stage only, whose
+    start order is often not the day's seeding). Means skip missing correlations; shares are of the
+    legs in the row.
     """
-    both = add_all_group(add_all_group(legs.astype({"season": "object"}), "season"), "leg_order")
+    keys = ["season", "leg_order", "leg_kind"]
+    both = legs.astype({"season": "object", "leg_order": "object"})
+    for key in keys:
+        both = add_all_group(both, key)
     rows = []
-    for (season, leg), part in both.groupby(["season", "leg_order"], sort=False):
+    for group, part in both.groupby(keys, sort=False):
         row = {
-            "season": str(season),
-            "leg_order": str(leg),
+            **{key: str(value) for key, value in zip(keys, group, strict=True)},
             "legs": len(part),
             "mean_spearman_championship": part["spearman_championship"].mean(),
             "mean_spearman_previous": part["spearman_previous"].mean(),
@@ -282,9 +294,8 @@ def road_rules(legs: pd.DataFrame) -> pd.DataFrame:
             row[f"share_{kind}"] = float((part["day_type"] == kind).mean())
         rows.append(row)
     out = pd.DataFrame(rows, columns=list(ROAD_RULES_COLUMNS))
-    out["_s"] = out["season"].map(lambda s: (s == "all", s))
-    out["_l"] = out["leg_order"].map(lambda s: (s == "all", s))
-    return out.sort_values(["_s", "_l"]).drop(columns=["_s", "_l"]).reset_index(drop=True)
+    order = out[keys].apply(lambda column: column.map(lambda text: (text == "all", text)))
+    return out.iloc[order.apply(tuple, axis=1).argsort(kind="stable")].reset_index(drop=True)
 
 
 def road_sample(

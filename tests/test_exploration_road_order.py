@@ -150,22 +150,37 @@ def test_the_road_order_of_a_leg_comes_from_its_first_normal_special_stage():
     assert legs["leg_order"].tolist() == [1, 2, 3]
     assert legs["stage_number"].tolist() == [2, 4, 6]  # the super special on leg 1 is skipped
     assert legs["stage_type"].tolist() == ["SpecialStage", "SpecialStage", "SuperSpecialStage"]
+    assert legs["leg_kind"].tolist() == ["special", "special", "super_special_only"]
     assert legs["day_type"].tolist()[:2] == ["seeded", "reversed"]
     assert legs["spearman_championship"].iloc[0] == pytest.approx(1.0)  # not -1 from stage 1
 
+    rules = road_rules(legs).set_index(["season", "leg_order", "leg_kind"])
+    assert rules.loc[("all", "all", "special"), "legs"] == 2
+    assert rules.loc[("all", "all", "super_special_only"), "legs"] == 1
+    assert rules.loc[("all", "all", "all"), "legs"] == 3
+    assert rules.loc[("all", "3", "super_special_only"), "share_seeded"] == 1.0
 
-def test_road_rules_summarises_the_day_types_per_season_and_leg():
+
+def test_road_rules_summarises_the_day_types_per_season_leg_and_kind():
     data = exploration_data([planted_event()])
     _, legs, _, _ = pipeline(data, championship_by_entry(data))
+    assert legs["leg_kind"].tolist() == ["special", "special"]
     rules = road_rules(legs)
     assert list(rules.columns) == list(ROAD_RULES_COLUMNS)
-    assert list(zip(rules["season"], rules["leg_order"], strict=True)) == [
-        ("2022", "1"),
-        ("2022", "2"),
-        ("2022", "all"),
-        ("all", "1"),
-        ("all", "2"),
-        ("all", "all"),
+    keys = list(zip(rules["season"], rules["leg_order"], rules["leg_kind"], strict=True))
+    assert keys == [
+        ("2022", "1", "special"),
+        ("2022", "1", "all"),
+        ("2022", "2", "special"),
+        ("2022", "2", "all"),
+        ("2022", "all", "special"),
+        ("2022", "all", "all"),
+        ("all", "1", "special"),
+        ("all", "1", "all"),
+        ("all", "2", "special"),
+        ("all", "2", "all"),
+        ("all", "all", "special"),
+        ("all", "all", "all"),
     ]
     total = rules.iloc[-1]
     assert total["legs"] == 2
