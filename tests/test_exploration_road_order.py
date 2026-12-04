@@ -45,7 +45,7 @@ def championship_by_entry(data) -> pd.DataFrame:
 # --- a planted effect --------------------------------------------------------------------------
 
 
-def planted_event() -> EventBuilder:
+def planted_event(event_id: int = 1, base_ms: int = BASE_MS) -> EventBuilder:
     """8 cars, 4 stages of 10 km, leg 1 (stages 1-2) in championship order, leg 2 reversed.
 
     Pace behind a fixed time: driver strength 0.2 * car (car 1 is the strongest) plus 0.4 for the
@@ -53,7 +53,7 @@ def planted_event() -> EventBuilder:
     last-group on the other, or in the middle on both, so the demeaned residual is the planted
     effect itself.
     """
-    builder = EventBuilder()
+    builder = EventBuilder(event_id=event_id)
     cars = range(1, 9)
     for car in cars:
         builder.entry(car, entry_list_order=car)
@@ -62,7 +62,7 @@ def planted_event() -> EventBuilder:
     for number in (1, 2, 3, 4):
         order = list(cars) if number <= 2 else list(reversed(cars))
         builder.road_order(number, *order)
-        base = BASE_MS + 1000 * number
+        base = base_ms + 1000 * number
         for position, car in enumerate(order, start=1):
             effect = 0.4 if position <= 3 else -0.4 if position >= 6 else 0.0
             builder.time(car, number, ms(base, 0.2 * car + effect))
@@ -100,6 +100,58 @@ def test_a_planted_road_effect_is_recovered_by_the_demeaning():
     raw = raw.set_index("day_type")["mean"]
     assert raw["seeded"] > 0.5 and raw["reversed"] < -0.5
     assert (effect["road_group"][effect["measure"] == "raw_spearman"] == "").all()
+
+
+def test_events_that_share_stage_ids_are_analysed_separately():
+    # Both events use the stage ids 1001-1004, but event 2 is 50% slower and so has other
+    # fastest times: pace, residuals and the per-stage Spearman must be computed per event.
+    slow = planted_event(event_id=2, base_ms=round(BASE_MS * 1.5))
+    data = exploration_data([planted_event(), slow], starts=["2022-03-01", "2022-04-01"])
+    assert set(data.stages["stage_id"]) == {1001, 1002, 1003, 1004}
+    _, legs, sample, used = pipeline(data, championship_by_entry(data))
+
+    assert len(legs) == 4 and (sample["reason"] == "used").all()  # no mixed-up "incidents"
+    assert len(used) == 64
+    fastest = used.groupby(["event_id", "stage_id"])["pace_pct"].min()
+    assert fastest.to_numpy() == pytest.approx(0.0)  # each stage winner is the reference
+    assert len(fastest) == 8  # 4 stages in each of the 2 events
+    by_group = used.groupby(["event_id", "road_group"])["residual"].mean()
+    for event_id in (1, 2):
+        assert by_group[(event_id, "first 3")] == pytest.approx(0.4, abs=0.05)
+        assert by_group[(event_id, "last 3")] == pytest.approx(-0.4, abs=0.05)
+
+    effect = road_effect(used, **FEW)
+    raw = effect[(effect["measure"] == "raw_spearman") & (effect["surface"] == "all")]
+    total = raw[raw["day_type"] == "all"].iloc[0]
+    assert (total["observations"], total["events"]) == (8, 2)  # 4 stages in each event
+
+
+def test_the_road_order_of_a_leg_comes_from_its_first_normal_special_stage():
+    builder = EventBuilder()
+    cars = list(range(1, 9))
+    for car in cars:
+        builder.entry(car, entry_list_order=car)
+    stages = [  # (number, leg, type, road order)
+        (1, 1, "SuperSpecialStage", list(reversed(cars))),  # Thursday super special, other order
+        (2, 1, "SpecialStage", cars),
+        (3, 1, "SpecialStage", cars),
+        (4, 2, "SpecialStage", list(reversed(cars))),
+        (5, 2, "SpecialStage", list(reversed(cars))),
+        (6, 3, "SuperSpecialStage", cars),  # a leg without a normal special stage
+    ]
+    for number, leg, stage_type, order in stages:
+        builder.stage(number, leg=leg, stage_type=stage_type)
+        builder.road_order(number, *order)
+        for car in cars:
+            builder.time(car, number, ms(BASE_MS + 1000 * number, 0.2 * car))
+    data = exploration_data([builder.classify(*cars)])
+    _, legs, _, _ = pipeline(data, championship_by_entry(data))
+
+    assert legs["leg_order"].tolist() == [1, 2, 3]
+    assert legs["stage_number"].tolist() == [2, 4, 6]  # the super special on leg 1 is skipped
+    assert legs["stage_type"].tolist() == ["SpecialStage", "SpecialStage", "SuperSpecialStage"]
+    assert legs["day_type"].tolist()[:2] == ["seeded", "reversed"]
+    assert legs["spearman_championship"].iloc[0] == pytest.approx(1.0)  # not -1 from stage 1
 
 
 def test_road_rules_summarises_the_day_types_per_season_and_leg():

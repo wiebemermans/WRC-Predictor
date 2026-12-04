@@ -23,13 +23,15 @@ missed a stage before: `stages_missed > 0` at that cut-off), `no_road_position`,
 (`pace_pct` above `INCIDENT_PCT`), `single_day` (the car keeps fewer than `MIN_LEGS` legs with
 analysed stages in the event, so driver and day cannot be told apart).
 
-**Day types** (`road_rules`): per event and leg, the road order of the first stage of the leg with
-positions is correlated (Spearman, over the RC1 cars present) with the championship rank before the
-event and with the overall position after the previous leg. A leg is `reversed` if the second
-correlation is at most `REVERSED_MAX`, else `seeded` if the first is at least `SEEDED_MIN`, else
-`other`. An event whose championship rank is only a fallback (no earlier event in the same or the
-previous season and no entry list order, see `pre_event.championship_informative`) has no
-championship correlation; its legs are `unknown` unless they are `reversed`.
+**Day types** (`road_rules`): per event and leg, the road order of the first normal special stage
+of the leg (`stage_type` `SpecialStage`, in driving order; a leg without one uses its first stage
+with positions, and `leg_road_rules` says which type it used) is correlated (Spearman, over the RC1
+cars present) with the championship rank before the event and with the overall position after the
+previous leg. A leg is `reversed` if the second correlation is at most `REVERSED_MAX`, else
+`seeded` if the first is at least `SEEDED_MIN`, else `other`. An event whose championship rank is
+only a fallback (no earlier event in the same or the previous season and no entry list order, see
+`pre_event.championship_informative`) has no championship correlation; its legs are `unknown`
+unless they are `reversed`.
 
 **Effect** (`road_effect`): the pace of each analysed car-stage minus the driver-in-event mean and
 the stage mean (alternating demeaning). Residuals are in percentage points: positive is slower
@@ -69,6 +71,7 @@ REASONS = (
     "incident",
     "single_day",
 )
+NORMAL_STAGE_TYPE = "SpecialStage"
 USED = "used"
 ROAD_GROUPS = ("first 3", "middle", "last 3")
 LENGTH_EDGES_KM = (10.0, 20.0)
@@ -164,20 +167,26 @@ def leg_road_rules(
 
     `championship` has `event_id`, `entry_id` and `predicted_rank` (the championship baseline),
     `informative` is a bool per `event_id` (`pre_event.championship_informative`), `cutoffs` the
-    cut-off frames. Columns: `season`, `event_id`, `leg_order`, `stage_number` (first stage with
-    positions), `cars`, `spearman_championship`, `spearman_previous` (missing on the first leg),
-    `championship_informative` and `day_type`.
+    cut-off frames. Columns: `season`, `event_id`, `leg_order`, `stage_number` and `stage_type` (the
+    stage whose road order is used), `cars`, `spearman_championship`, `spearman_previous` (missing
+    on the first leg), `championship_informative` and `day_type`.
     """
-    info = stages[["event_id", "stage_id", "number", "leg_order"]]
+    info = stages[["event_id", "stage_id", "number", "leg_order", "stage_type"]]
     positioned = road.merge(info, on=["event_id", "stage_id"])
-    first_number = positioned.groupby(["event_id", "leg_order"])["number"].transform("min")
-    first = positioned[positioned["number"] == first_number]
+    leg = ["event_id", "leg_order"]
+    normal = positioned[positioned["stage_type"] == NORMAL_STAGE_TYPE]
+    any_first = positioned.groupby(leg)["number"].min()
+    chosen = normal.groupby(leg)["number"].min().reindex(any_first.index).fillna(any_first)
+    wanted = positioned.set_index(leg).index.map(chosen)
+    first = positioned[positioned["number"].to_numpy() == np.asarray(wanted)]
     first = first.merge(championship[["event_id", "entry_id", "predicted_rank"]], how="left")
 
     # The overall position after the last cut-off before each leg.
     legs = first[["event_id", "leg_order"]].drop_duplicates()
     done = cutoffs.merge(
-        info.rename(columns={"number": "stage_number", "leg_order": "stage_leg"}),
+        info.drop(columns="stage_type").rename(
+            columns={"number": "stage_number", "leg_order": "stage_leg"}
+        ),
         on=["event_id", "stage_number"],
     )
     before = legs.merge(
@@ -202,6 +211,7 @@ def leg_road_rules(
                 "event_id": event_id,
                 "leg_order": leg_order,
                 "stage_number": part["number"].iloc[0],
+                "stage_type": part["stage_type"].iloc[0],
                 "cars": len(part),
                 "spearman_championship": _spearman(part, "predicted_rank"),
                 "spearman_previous": _spearman(part, "current_position"),
@@ -213,6 +223,7 @@ def leg_road_rules(
             "event_id",
             "leg_order",
             "stage_number",
+            "stage_type",
             "cars",
             "spearman_championship",
             "spearman_previous",
@@ -310,9 +321,12 @@ def road_sample(
         raise ValueError("Some timed RC1 car-stages have no cut-off frame")
 
     default = rows["source"] == "Default"
-    fastest = rows[default].groupby("stage_id")["elapsed_ms"].min()
+    stage = ["event_id", "stage_id"]
+    fastest = rows[default].groupby(stage)["elapsed_ms"].min().rename("fastest_ms")
+    rows = rows.merge(fastest, on=stage, how="left")
+    default = rows["source"] == "Default"
     elapsed = rows["elapsed_ms"].astype("float64")
-    best = rows["stage_id"].map(fastest).astype("float64")
+    best = rows["fastest_ms"].astype("float64")
     rows["pace_pct"] = (100 * (elapsed / best - 1)).where(default)
     rows["surface"] = rows["event_id"].map(events.set_index("event_id")["surface"])
     rows["surface"] = rows["surface"].astype("object").where(rows["surface"].notna(), UNKNOWN)
@@ -373,7 +387,7 @@ def analysed(sample: pd.DataFrame) -> pd.DataFrame:
     used["residual"] = demean(
         used["pace_pct"],
         used["event_id"].astype(str) + "/" + used["entry_id"].astype(str),
-        used["stage_id"],
+        used["event_id"].astype(str) + "/" + used["stage_id"].astype(str),
     )
     position, size = used["road_position"], used["road_n"]
     used["road_group"] = np.select(
@@ -413,8 +427,7 @@ def road_effect(
     residuals = grouped_rates(
         with_totals(used), [*keys, "road_group"], "residual", **options
     ).assign(measure="residual_pct")
-    stage_rho = used.groupby("stage_id").agg(
-        event_id=("event_id", "first"),
+    stage_rho = used.groupby(["event_id", "stage_id"]).agg(
         surface=("surface", "first"),
         day_type=("day_type", "first"),
         cars=("entry_id", "size"),
@@ -430,21 +443,24 @@ def road_effect(
 
 
 def _stage_correlations(used: pd.DataFrame) -> pd.Series:
-    """Per stage the Spearman of road position and pace over the analysed cars (by `stage_id`)."""
+    """Per stage the Spearman of road position and pace over the analysed cars.
+
+    The result is indexed by `event_id` and `stage_id` (stage ids are only unique per event).
+    """
+    stage = ["event_id", "stage_id"]
     if used.empty:
-        return pd.Series(dtype="float64", index=pd.Index([], name="stage_id"))
+        return pd.Series(dtype="float64", index=pd.MultiIndex.from_arrays([[], []], names=stage))
     ranks = pd.DataFrame(
         {
+            "event_id": used["event_id"],
             "stage_id": used["stage_id"],
             "position": used["road_position"],
             "pace": used["pace_pct"],
         }
     )
-    ranks["position"] = ranks.groupby("stage_id")["position"].rank()
-    ranks["pace"] = ranks.groupby("stage_id")["pace"].rank()
-    return ranks.groupby("stage_id").apply(
-        lambda g: g["position"].corr(g["pace"]), include_groups=False
-    )
+    ranks["position"] = ranks.groupby(stage)["position"].rank()
+    ranks["pace"] = ranks.groupby(stage)["pace"].rank()
+    return ranks.groupby(stage).apply(lambda g: g["position"].corr(g["pace"]), include_groups=False)
 
 
 def stage_noise(sample: pd.DataFrame, used: pd.DataFrame) -> pd.DataFrame:
@@ -472,7 +488,7 @@ def stage_noise(sample: pd.DataFrame, used: pd.DataFrame) -> pd.DataFrame:
                 "group": group,
                 "subgroup": subgroup,
                 "car_stages": len(part),
-                "stages": part["stage_id"].nunique(),
+                "stages": len(part[["event_id", "stage_id"]].drop_duplicates()),
                 "events": part["event_id"].nunique(),
                 "residual_sd": part["residual"].std(ddof=1),
             }
