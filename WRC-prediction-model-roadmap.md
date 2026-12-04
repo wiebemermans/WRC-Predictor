@@ -255,13 +255,15 @@ does differently.
 
 **Goal:** understand the data before building features.
 
-- [ ] Data quality per season: missing start lists, shakedown, surfaces, interrupted stages
-- [ ] How often the leader after stage k wins, by k, share of distance driven and gap
-- [ ] Road-order effect per surface (gravel sweeping vs. tarmac)
-- [ ] Shakedown rank vs. result; championship standing vs. result
-- [ ] Retirement rates per driver, team, event and era
-- [ ] Is event history useful, or too sparse (one edition per year)?
-- [ ] **Documentation updated:** method and findings in `docs/exploration.md`.
+- [x] Data quality per season: missing start lists, shakedown, surfaces, interrupted stages
+- [x] How often the leader after stage k wins, by k, share of distance driven and gap
+- [x] Road-order effect per surface (gravel sweeping vs. tarmac)
+- [x] Shakedown rank vs. result; championship standing vs. result
+- [x] Retirement rates per driver, team, event and era
+- [x] Is event history useful, or too sparse (one edition per year)?
+- [x] Decided (4 December 2026): the analyses use the validation seasons only: 2018-2023 for the leader, road order, retirements and event history, 2019-2023 for the mode A signals (the championship needs a previous season) and all stored seasons for the data quality, which describes the data and uses no labels. The 2024+ holdout stays unseen, so these conclusions do not change when 2027 rallies are stored. The code is the package `src/wrc_predictor/exploration/` (`wrc explore`, 14 aggregated CSVs in `output/exploration/`); the findings are written by hand in `docs/exploration.md`, with a dated snapshot of the CSVs.
+- [x] Headline findings (snapshot 4 December 2026): the leader after stage k wins about 20% in the first tenth of the distance and about 90% in the last two tenths; the four mode A baselines are within each other's noise (championship Spearman 0.39); retirements differ between rallies at binomial level, and on gravel the first three on the road lose about 0.3 percentage points of pace against the last three. See [`docs/exploration.md`](docs/exploration.md).
+- [x] **Documentation updated:** method and findings in `docs/exploration.md`.
 
 **Done when:** you can explain where the signal is and where the noise is, for both modes.
 

@@ -76,9 +76,27 @@ configuration, missing data, API failure, invalid file); invalid or missing opti
 | `wrc version` | Shows the installed version. | | |
 | `wrc fetch [--start Y] [--end Y] [--force] [--event ID]` | Fetches seasons or one event from the API. See [data_pipeline.md](data_pipeline.md#commands). | the API, `data/raw/` | `data/raw/`, `data/tables/` |
 | `wrc backtest [--suite baselines]` | Walk-forward backtest of the baselines. See [evaluation.md](evaluation.md#walk-forward-backtest). | `data/tables/` | `output/backtests/` |
+| `wrc explore` | Explores the stored data (phase 6). See [below](#wrc-explore). | `data/tables/` | `output/exploration/` |
 | `wrc predict --next` | Predicts the next rally as far as the live data allows. | `data/tables/`, the API (only in the prediction window), `output/predictions/` | `data/raw/`, `output/predictions/` |
 | `wrc evaluate` | Scores the saved predictions of stored events. | `output/predictions/`, `data/tables/` | `output/prediction_history.json` |
 | `wrc readme` | Updates the two automatic blocks in `README.md`. | `output/predictions/`, `output/prediction_history.json` | `README.md` |
+
+### `wrc explore`
+
+```powershell
+uv run wrc explore
+```
+
+Runs the data exploration of phase 6 on the stored tables and writes 14 aggregated CSVs to
+`output/exploration/` (the list is in [exploration.md](exploration.md#the-csv-files)). It takes
+about 20 seconds, has no options and reads `paths.tables_dir`, `paths.output_dir` and
+`backtest.first_season` from the configuration (the first evaluated season of the mode A signals;
+the other analyses have a fixed window). Items 2-6 use the validation seasons 2018-2023 only; the
+data quality (`quality_seasons.csv`) covers all stored seasons. The output is deterministic: a
+rerun on the same tables gives identical bytes, and the 2027 rallies change only
+`quality_seasons.csv`. It prints one line per CSV (`name.csv: N rows`) and the output folder. Exit
+code 1 if `data/tables/` has no stored events (`run wrc fetch first`) or none up to 2023. Method,
+definitions and findings: [exploration.md](exploration.md).
 
 ### `wrc predict --next`
 
@@ -135,6 +153,7 @@ when there is nothing to write), or if a prediction or history file is unreadabl
 | `output/predictions/latest.json` | `wrc predict --next` | Byte copy of the chronologically latest prediction file. |
 | `output/prediction_history.json` | `wrc evaluate` | The saved predictions against the results. |
 | `output/backtests/*.csv` | `wrc backtest` | The baseline backtest, see [evaluation.md](evaluation.md). |
+| `output/exploration/*.csv` | `wrc explore` | The 14 CSVs of the data exploration, see [exploration.md](exploration.md#the-csv-files). |
 
 All JSON files are UTF-8 with two-space indentation and LF line endings, in a fixed key order,
 written atomically. A file is only rewritten when its content changes: the key `generated_at` is

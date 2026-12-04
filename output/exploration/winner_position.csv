@@ -1,0 +1,6 @@
+group,observations,events,small,winner_leads_rate,winner_leads_ci_low,winner_leads_ci_high,winner_top3_rate,winner_top3_ci_low,winner_top3_ci_high,winner_out_rate,winner_out_ci_low,winner_out_ci_high,mean_winner_position
+0-25%,307,71,False,0.2932,0.215,0.3833,0.7101,0.6283,0.787,0.0,0.0,0.0,2.9902
+25-50%,304,71,False,0.5493,0.4426,0.6547,0.8914,0.8283,0.9452,0.0,0.0,0.0,1.8816
+50-75%,289,71,False,0.7266,0.6288,0.8147,0.9516,0.9054,0.9864,0.0,0.0,0.0,1.4291
+75-100%,324,70,False,0.9043,0.8481,0.9508,1.0,1.0,1.0,0.0,0.0,0.0,1.1142
+all,1224,71,False,0.6209,0.5575,0.6813,0.8889,0.8513,0.9223,0.0,0.0,0.0,1.8497

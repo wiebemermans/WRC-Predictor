@@ -46,23 +46,32 @@ This is the only complete layout of the project, per folder and module. Every ph
   `events/{season}.parquet`) and is deliberately versioned, see
   [Why the tables are committed](data_pipeline.md#why-the-tables-are-committed). The automation
   also commits there (events that became final).
-- `output/`: predictions, backtest results and the prediction history, deliberately kept in Git.
-  `output/backtests/` (the baseline backtest, written by `wrc backtest`, see
-  [evaluation.md](evaluation.md)) exists since phase 3; `output/predictions/` (one JSON file per
+- `output/`: predictions, backtest results, the data exploration and the prediction history,
+  deliberately kept in Git. `output/backtests/` (the baseline backtest, written by
+  `wrc backtest`, see [evaluation.md](evaluation.md)) exists since phase 3;
+  `output/exploration/` (14 aggregated CSVs, written by `wrc explore`, see
+  [exploration.md](exploration.md)) since phase 6; `output/predictions/` (one JSON file per
   prediction plus `latest.json`) and `output/prediction_history.json` are written by the
   automation, see [automation.md](automation.md) and [usage.md](usage.md). `output/models/`
   (trained models) is not in Git.
 - `docs/`: the documentation per topic; the overview is in the [README](../README.md).
 - `tests/`: offline tests, one file per module area. Tests never call the WRC API, never read
-  `data/` and never write to `output/` or `README.md`. `tests/conftest.py` holds the network
-  guard, `FakeClock` and `FixtureTransport`; `tests/fixtures/` is the trimmed recording of 2022
-  Rally Japan that the tests replay. `tests/event_builder.py` builds small synthetic events
-  (entries, stages, stage times, stage results, shakedown) for the evaluation tests. The
-  evaluation tests are `test_metrics.py`, `test_replay.py`, `test_target.py`, `test_frames.py`,
-  `test_baselines.py` and `test_backtest.py`. The automation tests are `test_predict.py` (building
-  and writing predictions), `test_history.py` (`wrc evaluate`), `test_readme.py` (`wrc readme`),
-  `test_live.py` (the decision logic of `wrc predict --next` and the dry run over the recorded
-  2022 Rally Japan) and `test_workflows.py` (the workflows against the CLI).
+  `data/` and never write to `output/` or `README.md`. `tests/conftest.py` holds the network guard,
+  `FakeClock` and `FixtureTransport`; `tests/fixtures/` is the trimmed recording of 2022 Rally Japan
+  that the tests replay. `tests/event_builder.py` builds small synthetic events (entries, stages,
+  stage times, stage results, shakedown, start lists, split start times, a surface per calendar
+  event, and `exploration_data` with the frames and tables the exploration takes) for the evaluation
+  and exploration tests. The evaluation tests are `test_metrics.py`, `test_replay.py`,
+  `test_target.py`, `test_frames.py`, `test_baselines.py` and `test_backtest.py`. The automation
+  tests are `test_predict.py` (building and writing predictions), `test_history.py`
+  (`wrc evaluate`), `test_readme.py` (`wrc readme`), `test_live.py` (the decision logic of
+  `wrc predict --next` and the dry run over the recorded 2022 Rally Japan) and `test_workflows.py`
+  (the workflows against the CLI). The exploration tests are one file per module:
+  `test_exploration_stats.py`, `test_exploration_quality.py`, `test_exploration_leader.py`,
+  `test_exploration_retirements.py`, `test_exploration_road_order.py`,
+  `test_exploration_pre_event.py` and `test_exploration_run.py` (all CSVs, the byte-identical
+  rerun and the check that no season after 2023 enters items 2-6); `wrc explore` is tested in
+  `test_cli.py`.
 - `.github/workflows/`: the CI workflow [`ci.yml`](../.github/workflows/ci.yml), see [CI](#ci), and
   the scheduled [`predict.yml`](../.github/workflows/predict.yml), see
   [automation.md](automation.md).
@@ -71,8 +80,8 @@ This is the only complete layout of the project, per folder and module. Every ph
 
 ### `src/wrc_predictor/`
 
-- `cli.py`: the Typer app behind `wrc`: `wrc version`, `wrc fetch` (`--start`, `--end`,
-  `--force`, `--event ID`), `wrc backtest` (`--suite baselines`), `wrc predict --next`,
+- `cli.py`: the Typer app behind `wrc`: `wrc version`, `wrc fetch` (`--start`, `--end`, `--force`,
+  `--event ID`), `wrc backtest` (`--suite baselines`), `wrc explore`, `wrc predict --next`,
   `wrc evaluate` and `wrc readme`, see [usage.md](usage.md#commands). Only the CLI reads the
   configuration and the clock; library functions receive explicit arguments.
 - `config.py`: loading and validating `config/config.yaml`, including `paths.output_dir`,
@@ -112,6 +121,22 @@ This is the only complete layout of the project, per folder and module. Every ph
   - `backtest.py`: the walk-forward backtest and its CSV output.
   - `history.py`: scoring the saved predictions against the stored results (`wrc evaluate`), see
     [evaluation.md](evaluation.md#live-predictions-and-their-scores).
+- `exploration/`: the data exploration of phase 6 (`wrc explore`), see
+  [exploration.md](exploration.md). It imports from `data/`, `evaluation/` and `models/`, never
+  the reverse; every analysis takes DataFrames and returns DataFrames, and only `run.py` has I/O:
+  - `stats.py`: the shared statistics: the event bootstrap (ratio of sums, mean, correlation,
+    pooled least squares and correlation), grouped rates with the `small` flag and the dispersion
+    check (permutation).
+  - `quality.py`: item 1, the data quality per season (all seasons).
+  - `leader.py`: item 2, how often the leader after stage k wins, and where the eventual winner is.
+  - `road_order.py`: item 3, road position, pace, the day types of the legs, the road effect
+    (alternating demeaning) and stage noise.
+  - `pre_event.py`: item 4 (the mode A signals, scored per event, and the noise floor between
+    baselines) and item 6 (the event history).
+  - `retirements.py`: item 5, rates per car and event, dispersion, persistence, the hazard per
+    100 km and what happens after a car goes out (rejoin).
+  - `run.py`: `run_exploration`, the only function with I/O: it loads the frames and tables once
+    and writes the 14 CSVs to `output/exploration/`.
 
 ## Quality checks
 

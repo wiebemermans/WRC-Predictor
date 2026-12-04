@@ -1,0 +1,4 @@
+outcome,drivers,r,ci_low,ci_high
+not_classified,18,0.3055,-0.2662,0.7121
+out_at_end,18,0.2802,-0.3036,0.6906
+ever_out,18,0.424,-0.1653,0.8201

@@ -1,0 +1,8 @@
+dimension,group,events,exits,car_stages_at_risk,km_at_risk,exits_per_100km,ci_low,ci_high,exits_per_car_stage,small
+all,all,71,259,12814,213793.95,0.1211,0.1059,0.1364,0.0202,False
+surface,gravel,40,168,7503,119603.4,0.1405,0.1215,0.1581,0.0224,False
+surface,mixed,3,5,564,10723.62,0.0466,0.0234,0.0624,0.0089,True
+surface,snow,6,19,1029,18029.87,0.1054,0.0771,0.1479,0.0185,True
+surface,tarmac,22,67,3718,65437.06,0.1024,0.0747,0.135,0.018,False
+era,2018-2021,45,168,8352,142462.4,0.1179,0.0978,0.1411,0.0201,False
+era,2022-2023,26,91,4462,71331.55,0.1276,0.1048,0.1507,0.0204,False

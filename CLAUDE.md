@@ -6,13 +6,14 @@ the first stage; **mode B** after every completed stage, using the stages alread
 comes from the undocumented JSON API behind wrc.com. Personal hobby project, built phase by phase
 and modelled on [F1-Predictor](https://github.com/wiebemermans/F1-Predictor).
 
-**Status:** phases 0-4 done (project skeleton; quality tooling: Ruff, coverage, pre-commit, CI;
-API client, raw cache and the compact tables for 2018-2026; metrics, stage cut-off replay,
-baselines and the walk-forward backtest; the automation with baseline predictions). All `wrc`
-commands below exist: `version`, `fetch`, `backtest`, `predict --next`, `evaluate` and `readme`.
-The scheduled workflow `predict.yml` runs `fetch`, `predict --next`, `evaluate` and `readme` every
-hour on `main`; live behaviour during a rally is measured in phase 5. Update this file when a
-phase changes them.
+**Status:** phases 0-4 and 6 done (project skeleton; quality tooling: Ruff, coverage, pre-commit,
+CI; API client, raw cache and the compact tables for 2018-2026; metrics, stage cut-off replay,
+baselines and the walk-forward backtest; the automation with baseline predictions; the data
+exploration). Phase 5 is the Monte-Carlo go-live in January, where live behaviour during a rally
+is measured. All `wrc` commands below exist: `version`, `fetch`, `backtest`, `explore`,
+`predict --next`, `evaluate` and `readme`. The scheduled workflow `predict.yml` runs `fetch`,
+`predict --next`, `evaluate` and `readme` every hour on `main`. Update this file when a phase
+changes them.
 
 This file is the single source of working rules for LLMs (binding for every tool, not only
 Claude Code).
@@ -27,12 +28,15 @@ Claude Code).
   leading when they differ.
 - Prediction moments, target, metrics, the stage cut-off replay, baselines, the backtest protocol
   and the baseline scores: `docs/evaluation.md`.
+- The findings phases 7 and 8 build on (where the signal and the noise are, the noise floor
+  between baselines, retirement rates, the road-order effect) and how they were measured:
+  `docs/exploration.md`.
 - Environment, project layout and quality checks: `docs/development.md` (imported under Layout).
 - The scheduled workflow, the decision logic of `wrc predict --next`, the generated files, manual
   runs and troubleshooting: `docs/automation.md`. Configuration, commands and the JSON contract
   of the prediction files and the prediction history: `docs/usage.md`.
 - The other docs per topic in `docs/` are created by the phases (the roadmap says which phase
-  creates which doc): `exploration.md`, `features.md`, `model.md`, `testing.md`.
+  creates which doc): `features.md`, `model.md`, `testing.md`.
 
 ## Way of working
 
@@ -61,6 +65,7 @@ uv run wrc version               # installed version
 uv run wrc fetch                 # API -> data/raw/ (JSON cache) -> compact parquet in data/tables/
 uv run wrc fetch --event ID      # one event, always fresh (also a running one)
 uv run wrc backtest              # walk-forward backtest of the baselines -> output/backtests/
+uv run wrc explore               # data exploration -> output/exploration/
 uv run wrc predict --next        # the decision logic of the automation -> output/predictions/
 uv run wrc evaluate              # score saved predictions -> output/prediction_history.json
 uv run wrc readme                # the two automatic blocks in README.md
