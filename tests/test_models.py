@@ -4,6 +4,7 @@ import pytest
 
 from wrc_predictor.evaluation.frames import LABEL_COLUMNS, MODE_A_COLUMNS
 from wrc_predictor.models.baselines import ChampionshipBaseline
+from wrc_predictor.models.boosting import XGBRankerPredictor, XGBRegressorPredictor
 from wrc_predictor.models.common import (
     LABELS,
     FeaturePredictor,
@@ -94,6 +95,9 @@ class Probe(FeaturePredictor):
     def _fit_model(self, X, y, weights, train):
         self.fits.append((X, y, weights, train))
 
+    def _fitted_model(self):
+        return self.fits[-1]
+
     def _score(self, X):
         return X["f_strength"].to_numpy()
 
@@ -129,6 +133,11 @@ PREDICTORS = {
     "ridge_all_cars": lambda: RidgeFeaturePredictor(FEATURES, label="all_cars"),
     "ridge_half_life": lambda: RidgeFeaturePredictor(FEATURES, alpha=0.1, half_life=0.5),
     "probe_descending": lambda: DescendingProbe(FEATURES),
+    "xgb_regressor": lambda: XGBRegressorPredictor(FEATURES, max_depth=2, n_estimators=5),
+    "xgb_ranker": lambda: XGBRankerPredictor(FEATURES, max_depth=2, n_estimators=5),
+    "xgb_ranker_all_cars": lambda: XGBRankerPredictor(
+        FEATURES, max_depth=2, n_estimators=5, label="all_cars", half_life=1.0
+    ),
 }
 
 
@@ -458,8 +467,53 @@ def test_higher_is_better_reverses_the_order(train, event):
     assert order(DescendingProbe(FEATURES).fit(train).predict(by_driver(tied))) == [4, 6, 9]
 
 
+def test_fitted_model_for_trains_on_the_rows_before_the_date_and_reuses_the_memo(train, event):
+    probe = Probe(FEATURES).fit(train)
+    model = probe.fitted_model_for("2022-05-20")
+    assert model is probe.fits[0]
+    assert len(model[0]) == 19  # the four events before the date
+    # `predict` for an event starting that day and a repeated call train nothing again.
+    probe.predict(event)
+    assert probe.fitted_model_for(pd.Timestamp("2022-05-20")) is model
+    assert len(probe.fits) == 1
+    # A date inside the history uses only the earlier events.
+    assert len(probe.fitted_model_for(pd.Timestamp("2022-02-20"))[0]) == 5
+
+
+def test_fitted_model_for_season_only_changes_the_recency_weights():
+    old = make_event(1, "2020-05-20", [1, 2, 3], season=2020)
+    probe = Probe(FEATURES, half_life=2.0).fit(old)
+    # The default season is the year of the date: the 2020 rows are 2 seasons old in 2022.
+    probe.fitted_model_for("2022-05-20")
+    probe.fitted_model_for("2022-05-20", season=2024)
+    np.testing.assert_allclose(probe.fits[0][2], 0.5)
+    np.testing.assert_allclose(probe.fits[1][2], 0.25)
+
+
+def test_fitted_model_for_returns_the_pipeline_of_ridge(train):
+    predictor = RidgeFeaturePredictor(FEATURES).fit(train)
+    assert predictor.fitted_model_for("2022-05-20") is predictor._pipeline
+
+
+@pytest.mark.parametrize("rows", ["no_columns", "no_rows", "none_before", "no_label"])
+def test_fitted_model_for_raises_without_usable_rows(rows, train):
+    frames = {
+        "no_columns": pd.DataFrame(),
+        "no_rows": train.iloc[0:0],
+        "none_before": train,
+        "no_label": train.assign(classified=False),
+    }
+    date = "2022-01-20" if rows == "none_before" else "2022-05-20"
+    with pytest.raises(ValueError, match="No usable training rows before"):
+        RidgeFeaturePredictor(FEATURES).fit(frames[rows]).fitted_model_for(date)
+    with pytest.raises(ValueError, match="No usable training rows"):
+        RidgeFeaturePredictor(FEATURES).fitted_model_for(date)
+
+
 def test_unimplemented_hooks_raise():
     base = FeaturePredictor(FEATURES)
+    with pytest.raises(NotImplementedError):
+        base._fitted_model()
     with pytest.raises(NotImplementedError):
         base._fit_model(pd.DataFrame(), np.empty(0), np.empty(0), pd.DataFrame())
     with pytest.raises(NotImplementedError):

@@ -1,9 +1,11 @@
+import json
 import logging
 import re
 from datetime import UTC, datetime
 from importlib.metadata import version
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 import yaml
@@ -19,9 +21,15 @@ from wrc_predictor.data.client import WrcApiError, WrcClient, WrcNotFoundError
 from wrc_predictor.data.fetch import DataQualityError, EventData
 from wrc_predictor.data.models import ApiShapeError
 from wrc_predictor.data.schema import EVENT_TABLES, empty
+from wrc_predictor.evaluation import model_selection
 from wrc_predictor.evaluation.backtest import SUMMARY_COLUMNS
-from wrc_predictor.evaluation.model_selection import FEATURE_LOG_COLUMNS
+from wrc_predictor.evaluation.model_selection import (
+    FEATURE_LOG_COLUMNS,
+    SUMMARY_PAIRED_COLUMNS,
+    TUNING_COLUMNS,
+)
 from wrc_predictor.live import Decision, PredictionError
+from wrc_predictor.models.specs import ModelSpec
 from wrc_predictor.paths import ROOT
 from wrc_predictor.readme import ReadmeError
 
@@ -506,6 +514,259 @@ def test_backtest_without_tables_exits_1(backtest_config, caplog):
         result = invoke(backtest_config, "backtest")
     assert result.exit_code == 1
     assert "wrc fetch" in caplog.text
+
+
+# --- wrc tune and wrc backtest --suite models ---------------------------------------------------
+
+RIDGE_SPEC = ModelSpec("ridge", "kept", params={"alpha": 10.0}, half_life=2.0)
+REGRESSOR_SPEC = ModelSpec("xgb_regressor", "base", params={"max_depth": 2, "n_estimators": 100})
+RANKER_SPEC = ModelSpec("xgb_ranker", "all", params={"max_depth": 3, "n_estimators": 50})
+
+
+def tuning_table() -> pd.DataFrame:
+    """A tuning table with a baseline and one model per family; the ranker is the best."""
+    rows = [
+        {"model": "championship", "family": "baseline", "params": "", "position_score": 40.0},
+    ]
+    scored = ((RIDGE_SPEC, 45.0), (REGRESSOR_SPEC, 44.0), (RANKER_SPEC, 47.0))
+    for spec, score in scored:
+        behind = score < 47.0  # the ranker is the best winner, the others are out of one SE
+        rows.append(
+            {
+                "model": spec.name,
+                "family": spec.family,
+                "feature_set": spec.feature_set,
+                "label": spec.label,
+                "params": json.dumps(dict(spec.params), sort_keys=True),
+                "half_life": spec.half_life,
+                "features": len(spec.feature_columns()),
+                "mae": 10.0,
+                "position_score": score,
+                "delta_score_vs_championship": score - 40.0,
+                "delta_score_vs_championship_se": 1.25,
+                "delta_score_vs_family_best": 0.0,
+                "delta_score_vs_family_best_se": np.nan,
+                "delta_score_vs_best_winner": score - 47.0,
+                "delta_score_vs_best_winner_se": 1.25 if behind else np.nan,
+            }
+        )
+    return pd.DataFrame(rows).reindex(columns=list(TUNING_COLUMNS))
+
+
+def with_simpler_ridge_winner(table: pd.DataFrame, delta: float, se: float) -> pd.DataFrame:
+    """The table plus a better ridge on all features; the kept-feature ridge is `delta` below it
+    with the standard error `se`, so it wins when it is within one SE."""
+    best = table[table["model"] == RIDGE_SPEC.name].iloc[0].copy()
+    best["model"] = "ridge_a10_all_h2"
+    best["feature_set"] = "all"
+    best["features"] = best["features"] + 5
+    best["position_score"] = 45.5
+    best[["delta_score_vs_best_winner", "delta_score_vs_best_winner_se"]] = np.nan
+    table = pd.concat([table, best.to_frame().T], ignore_index=True).infer_objects()
+    table.loc[table["model"] == RIDGE_SPEC.name, "delta_score_vs_family_best"] = delta
+    table.loc[table["model"] == RIDGE_SPEC.name, "delta_score_vs_family_best_se"] = se
+    return table
+
+
+def test_help_lists_tune_and_the_models_suite():
+    assert "tune" in runner.invoke(app, ["--help"]).output
+    assert "models" in plain(runner.invoke(app, ["backtest", "--help"]))
+
+
+def test_tune_passes_the_config_and_prints_the_winners_the_final_model_and_the_block(
+    backtest_config, monkeypatch, tmp_path
+):
+    calls = []
+
+    def record(tables_dir, output_dir, first_season):
+        calls.append((tables_dir, output_dir, first_season))
+        return tuning_table()
+
+    monkeypatch.setattr(cli, "run_model_tuning", record)
+    result = invoke(backtest_config, "tune")
+
+    assert result.exit_code == 0
+    assert calls == [(tmp_path / "tables", tmp_path / "out", 2023)]
+    shown = plain(result)
+    for text in ("ridge", "xgb_regressor", "xgb_ranker", "45.000", "47.000", "7.000", "1.250"):
+        assert text in shown
+    assert f"Final model: xgb_ranker ({RANKER_SPEC.name})" in shown
+    # Every winner here is its family's best.
+    assert f"ridge: family best {RIDGE_SPEC.name} (45.000); the winner is the best" in shown
+    assert shown.count("the winner is the best") == 3
+
+
+def test_tune_says_when_the_winner_is_a_simpler_model_within_one_se(backtest_config, monkeypatch):
+    table = with_simpler_ridge_winner(tuning_table(), delta=-0.5, se=1.0)
+    monkeypatch.setattr(cli, "run_model_tuning", lambda *args, **kwargs: table)
+    shown = plain(invoke(backtest_config, "tune"))
+
+    assert f"ridge: family best ridge_a10_all_h2 (45.500); the winner {RIDGE_SPEC.name} is" in shown
+    assert "a simpler configuration within one standard error" in shown
+    assert "(difference -0.500, SE 1.000)" in shown
+    assert shown.count("the winner is the best") == 2
+    block = shown.split("\n\n", 1)[1]
+    assert parse_config(yaml.safe_load(block)).model.specs()["ridge"] == RIDGE_SPEC
+
+
+def test_tune_shows_a_missing_se_of_a_tie_as_not_available(backtest_config, monkeypatch):
+    table = with_simpler_ridge_winner(tuning_table(), delta=0.0, se=np.nan)
+    monkeypatch.setattr(cli, "run_model_tuning", lambda *args, **kwargs: table)
+    shown = plain(invoke(backtest_config, "tune"))
+    assert "(difference 0.000, SE n/a)" in shown
+
+
+def test_the_printed_block_is_yaml_that_gives_back_the_selection(backtest_config, monkeypatch):
+    monkeypatch.setattr(cli, "run_model_tuning", lambda *args, **kwargs: tuning_table())
+    shown = plain(invoke(backtest_config, "tune"))
+    block = shown.split("\n\n", 1)[1]
+
+    assert block.startswith("# From `wrc tune` on the validation events")
+    assert "half_life: null" in block and "half_life: 2.0" in block and "alpha: 10.0" in block
+    model = parse_config(yaml.safe_load(block)).model
+    assert model.final == "xgb_ranker"
+    assert model.specs() == {
+        "ridge": RIDGE_SPEC,
+        "xgb_regressor": REGRESSOR_SPEC,
+        "xgb_ranker": RANKER_SPEC,
+    }
+    assert model.final_spec() == RANKER_SPEC
+
+
+def test_tune_errors_exit_1(backtest_config, monkeypatch, caplog):
+    monkeypatch.setattr(cli, "run_model_tuning", raise_error(FileNotFoundError("no tables")))
+    with caplog.at_level(logging.ERROR):
+        assert invoke(backtest_config, "tune").exit_code == 1
+    assert "no tables" in caplog.text
+
+    monkeypatch.setattr(cli, "run_model_tuning", raise_error(ValueError("too few events")))
+    with caplog.at_level(logging.ERROR):
+        assert invoke(backtest_config, "tune").exit_code == 1
+    assert "Tuning failed: too few events" in caplog.text
+
+
+def test_tune_without_a_scored_model_exits_1(backtest_config, monkeypatch, caplog):
+    baselines_only = tuning_table().iloc[:1]
+    monkeypatch.setattr(cli, "run_model_tuning", lambda *args, **kwargs: baselines_only)
+    with caplog.at_level(logging.ERROR):
+        assert invoke(backtest_config, "tune").exit_code == 1
+    assert "Tuning failed: Give at least one tuned model" in caplog.text
+
+
+@pytest.fixture
+def models_config(tmp_path: Path) -> str:
+    path = tmp_path / "models_config.yaml"
+    path.write_text(
+        yaml.safe_dump(
+            {
+                "paths": {
+                    "tables_dir": str(tmp_path / "tables"),
+                    "output_dir": str(tmp_path / "out"),
+                },
+                "backtest": {"first_season": 2023},
+                "model": {
+                    "final": "ridge",
+                    "tuned": {
+                        "ridge": {
+                            "feature_set": "kept",
+                            "params": {"alpha": 10.0},
+                            "half_life": 2.0,
+                        },
+                        "xgb_ranker": {
+                            "feature_set": "base",
+                            "params": {"max_depth": 1, "n_estimators": 3},
+                        },
+                    },
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    return str(path)
+
+
+def models_summary() -> pd.DataFrame:
+    columns = [*SUMMARY_COLUMNS, *SUMMARY_PAIRED_COLUMNS]
+    rows = [
+        {"model": "championship", "period": "holdout", "events": 2, "position_score": 41.111},
+        {
+            "model": RIDGE_SPEC.name,
+            "period": "holdout",
+            "events": 2,
+            "position_score": 43.222,
+            "delta_score_vs_championship": 2.111,
+            "delta_score_vs_championship_se": 0.666,
+            "mae": 7.777,
+            "winner_hit": 0.5,
+            "podium_overlap": 9.999,
+        },
+    ]
+    return pd.DataFrame(rows).reindex(columns=columns)
+
+
+def test_backtest_models_suite_passes_the_configured_models_and_prints_the_periods(
+    models_config, monkeypatch, tmp_path
+):
+    calls = []
+
+    def record(tables_dir, output_dir, first_season, models):
+        calls.append((tables_dir, output_dir, first_season, models))
+        return pd.DataFrame(), models_summary()
+
+    monkeypatch.setattr(cli, "run_model_backtest", record)
+    result = invoke(models_config, "backtest", "--suite", "models")
+
+    assert result.exit_code == 0
+    [(tables_dir, output_dir, first_season, models)] = calls
+    assert (tables_dir, output_dir, first_season) == (tmp_path / "tables", tmp_path / "out", 2023)
+    assert list(models) == ["ridge", "xgb_ranker"]
+    assert models["ridge"].name == "ridge_a10_kept_h2"
+    shown = plain(result)
+    for text in ("model", "period", "events", "holdout", "championship", "43.222", "2.111"):
+        assert text in shown
+    for value in ("0.666", "7.777", "0.500"):
+        assert value in shown
+    assert "9.999" not in shown  # podium_overlap is not shown
+
+
+def test_backtest_models_suite_needs_a_model_section(backtest_config, monkeypatch, caplog):
+    monkeypatch.setattr(cli, "run_model_backtest", raise_error(AssertionError("not called")))
+    with caplog.at_level(logging.ERROR):
+        result = invoke(backtest_config, "backtest", "--suite", "models")
+    assert result.exit_code == 1
+    assert "config/config.yaml has no `model:` section; run `wrc tune` first" in caplog.text
+
+
+def test_backtest_models_suite_errors_exit_1(models_config, monkeypatch, caplog):
+    monkeypatch.setattr(cli, "run_model_backtest", raise_error(FileNotFoundError("no tables")))
+    with caplog.at_level(logging.ERROR):
+        assert invoke(models_config, "backtest", "--suite", "models").exit_code == 1
+    assert "no tables" in caplog.text
+
+
+def test_tune_and_the_models_suite_run_on_synthetic_tables(
+    models_config, backtest_config, monkeypatch, tmp_path
+):
+    write_synthetic_tables(tmp_path / "tables")
+    small = [
+        RIDGE_SPEC,
+        ModelSpec("xgb_ranker", "base", params={"max_depth": 1, "n_estimators": 3}),
+    ]
+    monkeypatch.setattr(model_selection, "tuning_candidates", lambda: small)
+
+    tuned = invoke(backtest_config, "tune")
+    assert tuned.exit_code == 0, tuned.output
+    block = plain(tuned).split("\n\n", 1)[1]
+    assert parse_config(yaml.safe_load(block)).model.final in {"ridge", "xgb_ranker"}
+    assert (tmp_path / "out" / "backtests" / "model_tuning.csv").exists()
+
+    compared = invoke(models_config, "backtest", "--suite", "models")
+    assert compared.exit_code == 0, compared.output
+    shown = plain(compared)
+    assert "ridge_a10_kept_h2" in shown and "championship" in shown and "validation" in shown
+    folder = tmp_path / "out" / "backtests"
+    for name in ("backtest_models.csv", "backtest_models_summary.csv", "model_interpretation.csv"):
+        assert (folder / name).exists()
 
 
 # --- wrc explore -------------------------------------------------------------------------------

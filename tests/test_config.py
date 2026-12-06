@@ -9,15 +9,18 @@ from wrc_predictor.config import (
     ApiConfig,
     BacktestConfig,
     ConfigError,
+    ModelConfig,
     PathsConfig,
     PredictConfig,
     ProjectConfig,
     SeasonsConfig,
+    TunedModel,
     load_config,
     parse_config,
 )
 from wrc_predictor.data.client import DEFAULT_BASE_URL, MIN_INTERVAL_SECONDS
 from wrc_predictor.models.baselines import MODE_A_BASELINES, MODE_B_BASELINES
+from wrc_predictor.models.specs import ModelSpec
 from wrc_predictor.paths import CONFIG_PATH
 
 
@@ -29,7 +32,11 @@ def _write(path: Path, text: str) -> Path:
 def test_committed_config_loads_with_defaults():
     config = load_config(CONFIG_PATH)
 
-    assert config == ProjectConfig()
+    # Every section has its default except the tuned models (which tests/test_model_choice.py
+    # checks against the committed tuning file).
+    assert config.model_copy(update={"model": ModelConfig()}) == ProjectConfig()
+    assert set(config.model.specs()) == {"ridge", "xgb_regressor", "xgb_ranker"}
+    assert config.model.final_spec() is not None
     assert config.seasons == SeasonsConfig(first=2018, last=None)
     assert config.api.base_url == DEFAULT_BASE_URL
     assert config.api.min_interval_seconds == MIN_INTERVAL_SECONDS
@@ -72,7 +79,7 @@ def test_paths_resolve_against_root_and_absolute_paths_stay(tmp_path):
     [
         (None, "The configuration is empty"),
         ([1, 2], "must be a mapping of sections"),
-        ({"model": {}}, "Unknown key 'model' in the configuration"),
+        ({"models": {}}, "Unknown key 'models' in the configuration"),
         ({"seasons": {"start": 2018}}, "Unknown key 'start' in seasons"),
         ({"api": {"url": "https://example.com/"}}, "Unknown key 'url' in api"),
         ({"paths": {"cache": "x"}}, "Unknown key 'cache' in paths"),
@@ -237,3 +244,138 @@ def test_predict_models_are_read_from_a_file(tmp_path):
 
     assert config.predict.mode_a_model == "shakedown"
     assert config.predict.mode_b_model == "current_order"
+
+
+# --- model section -----------------------------------------------------------------------------
+
+MODEL_EXAMPLE = {
+    "final": "xgb_ranker",
+    "tuned": {
+        "ridge": {
+            "feature_set": "kept",
+            "label": "classified",
+            "params": {"alpha": 10.0},
+            "half_life": 2.0,
+        },
+        "xgb_regressor": {"feature_set": "all", "params": {"max_depth": 2, "n_estimators": 100}},
+        "xgb_ranker": {
+            "feature_set": "kept",
+            "params": {"max_depth": 3, "n_estimators": 50, "learning_rate": 0.1},
+        },
+    },
+}
+
+
+def test_model_section_defaults_to_no_models():
+    config = ProjectConfig()
+
+    assert config.model == ModelConfig(tuned={}, final=None)
+    assert config.model.specs() == {}
+    assert config.model.final_spec() is None
+    assert parse_config({"model": {}}).model == ModelConfig()
+
+
+def test_valid_model_section_builds_the_specs():
+    config = parse_config({"model": MODEL_EXAMPLE}).model
+
+    assert config.final == "xgb_ranker"
+    assert list(config.specs()) == ["ridge", "xgb_regressor", "xgb_ranker"]
+    assert config.specs() == {
+        "ridge": ModelSpec("ridge", "kept", params={"alpha": 10.0}, half_life=2.0),
+        "xgb_regressor": ModelSpec(
+            "xgb_regressor", "all", params={"max_depth": 2, "n_estimators": 100}
+        ),
+        "xgb_ranker": ModelSpec(
+            "xgb_ranker",
+            "kept",
+            params={"max_depth": 3, "n_estimators": 50, "learning_rate": 0.1},
+        ),
+    }
+    assert config.final_spec() == config.specs()["xgb_ranker"]
+    assert config.final_spec().name == "xgb_ranker_d3_n50_learning_rate0.1_kept"
+
+
+def test_tuned_model_defaults_and_spec():
+    tuned = TunedModel(params={"alpha": 1.0})
+
+    assert (tuned.feature_set, tuned.label, tuned.half_life) == ("all", "classified", None)
+    assert tuned.spec("ridge") == ModelSpec("ridge", params={"alpha": 1.0})
+    with pytest.raises(ValueError, match="needs the parameters"):
+        TunedModel().spec("ridge")
+
+
+def test_final_is_optional_and_may_be_any_tuned_family():
+    only_tuned = {"tuned": {"ridge": {"params": {"alpha": 1.0}}}}
+
+    assert parse_config({"model": only_tuned}).model.final_spec() is None
+    final = parse_config({"model": {**only_tuned, "final": "ridge"}}).model.final_spec()
+    assert final == ModelSpec("ridge", params={"alpha": 1.0})
+
+
+@pytest.mark.parametrize(
+    ("raw", "message"),
+    [
+        (
+            {"final": "ridge", "tuned": {}},
+            r"model: final \('ridge'\) must be one of the tuned families",
+        ),
+        (
+            {**MODEL_EXAMPLE, "final": "xgb_ndcg"},
+            r"model: final \('xgb_ndcg'\) must be one of the tuned families",
+        ),
+        (
+            {"tuned": {"xgb_ndcg": {"params": {"max_depth": 1, "n_estimators": 1}}}},
+            r"model\.tuned: Unknown model family 'xgb_ndcg', choose from \['ridge', ",
+        ),
+        (
+            {"tuned": {"ridge": {"feature_set": "some", "params": {"alpha": 1.0}}}},
+            r"model\.tuned: ridge: Unknown feature set 'some'",
+        ),
+        (
+            {"tuned": {"ridge": {"label": "points", "params": {"alpha": 1.0}}}},
+            r"model\.tuned: ridge: Unknown label 'points'",
+        ),
+        (
+            {"tuned": {"ridge": {"params": {"alpha": 1.0}, "half_life": 0}}},
+            r"model\.tuned: ridge: half_life must be None or a finite number above 0",
+        ),
+        ({"tuned": {"ridge": {}}}, r"model\.tuned: ridge: Model ridge needs the parameters"),
+        (
+            {"tuned": {"ridge": {"params": {"alpha": 1.0, "beta": 1}}}},
+            r"model\.tuned: ridge: Unknown parameter for ridge",
+        ),
+        (
+            {"tuned": {"xgb_ranker": {"params": {"max_depth": 1}}}},
+            r"model\.tuned: xgb_ranker: Model xgb_ranker needs the parameters \['n_estimators'\]",
+        ),
+        (
+            {
+                "tuned": {
+                    "xgb_ranker": {"params": {"max_depth": 1, "n_estimators": 1, "subsample": 1}}
+                }
+            },
+            r"model\.tuned: xgb_ranker: Parameter subsample is not allowed",
+        ),
+        (
+            {"tuned": {"ridge": {"params": {"alpha": 1.0}, "seed": 1}}},
+            r"Unknown key 'seed' in model\.tuned\.ridge",
+        ),
+        ({"tuned": {"ridge": {"params": {"alpha": 1.0}}}, "best": "ridge"}, "Unknown key 'best'"),
+        ({"final": 3}, r"model\.final: "),
+        ({"tuned": ["ridge"]}, r"model\.tuned: "),
+    ],
+)
+def test_invalid_model_section(raw, message):
+    with pytest.raises(ConfigError, match=message):
+        parse_config({"model": raw})
+
+
+def test_model_section_is_read_from_a_file(tmp_path):
+    path = _write(tmp_path / "config.yaml", yaml.safe_dump({"model": MODEL_EXAMPLE}))
+
+    assert load_config(path).model.final_spec().family == "xgb_ranker"
+
+
+def test_model_section_is_frozen():
+    with pytest.raises(ValueError, match="frozen"):
+        ModelConfig().final = "ridge"

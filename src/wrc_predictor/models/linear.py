@@ -49,5 +49,8 @@ class RidgeFeaturePredictor(FeaturePredictor):
             Ridge(alpha=self.alpha),
         ).fit(X, y, ridge__sample_weight=weights)
 
+    def _fitted_model(self) -> Pipeline:
+        return self._pipeline
+
     def _score(self, X: pd.DataFrame) -> np.ndarray:
         return self._pipeline.predict(X)

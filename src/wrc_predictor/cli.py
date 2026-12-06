@@ -1,15 +1,17 @@
 """Command line interface of the WRC predictor.
 
 `wrc fetch` fetches the data, `wrc backtest` runs a backtest suite on history (`baselines` by
-default, or `features`, the feature experiment log on the validation events), `wrc explore` writes
-the data exploration, `wrc predict --next` predicts the next rally as far as the live data allows,
-`wrc evaluate` scores the saved predictions against the stored results and `wrc readme` updates the
-two automatic blocks in README.md. The last three are what the scheduled workflow runs. Every
-command reads `config/config.yaml` (or the file behind `--config`) and passes the settings as
-explicit arguments to the library functions.
+default, `features`, the feature experiment log on the validation events, or `models`, the
+comparison of the tuned models on all events), `wrc tune` tunes the mode A models on the validation
+events, `wrc explore` writes the data exploration, `wrc predict --next` predicts the next rally as
+far as the live data allows, `wrc evaluate` scores the saved predictions against the stored
+results and `wrc readme` updates the two automatic blocks in README.md. The last three are what
+the scheduled workflow runs. Every command reads `config/config.yaml` (or the file behind
+`--config`) and passes the settings as explicit arguments to the library functions.
 """
 
 import logging
+import math
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime
@@ -19,6 +21,7 @@ from pathlib import Path
 from typing import Annotated, NoReturn
 
 import typer
+import yaml
 
 from wrc_predictor.config import ConfigError, ProjectConfig, load_config
 from wrc_predictor.data.cache import RawCache
@@ -32,7 +35,15 @@ from wrc_predictor.data.fetch import (
 from wrc_predictor.data.models import ApiShapeError
 from wrc_predictor.evaluation.backtest import run_baseline_backtest
 from wrc_predictor.evaluation.history import evaluate_predictions, format_history, write_history
-from wrc_predictor.evaluation.model_selection import run_feature_backtest
+from wrc_predictor.evaluation.model_selection import (
+    family_bests,
+    run_feature_backtest,
+    run_model_backtest,
+    run_model_tuning,
+    select_final_model,
+    select_tuned_models,
+    tuned_spec,
+)
 from wrc_predictor.exploration.run import EXPLORATION_FOLDER, run_exploration
 from wrc_predictor.live import PredictionError, predict_next
 from wrc_predictor.paths import CONFIG_PATH, README_PATH
@@ -138,13 +149,14 @@ def fetch(
 
 
 class Suite(StrEnum):
-    """What `wrc backtest` scores: the baselines, or the mode A feature experiment log.
+    """What `wrc backtest` scores: the baselines, the mode A feature experiment log or the models.
 
-    The other model suites follow in phases 7-8.
+    The mode B model suites follow in phase 8.
     """
 
     baselines = "baselines"
     features = "features"
+    models = "models"
 
 
 SUMMARY_COLUMNS_SHOWN = [
@@ -194,8 +206,37 @@ def _backtest_features(config: ProjectConfig):
     return experiments[FEATURE_LOG_COLUMNS_SHOWN]
 
 
+MODEL_SUMMARY_COLUMNS_SHOWN = [
+    "model",
+    "period",
+    "events",
+    "position_score",
+    "delta_score_vs_championship",
+    "delta_score_vs_championship_se",
+    "mae",
+    "winner_hit",
+]
+
+
+def _backtest_models(config: ProjectConfig):
+    """Score the configured models and the baselines on all events (the holdout included)."""
+    if not config.model.tuned:
+        _fail("config/config.yaml has no `model:` section; run `wrc tune` first")
+    _, summary = run_model_backtest(
+        config.paths.tables_path(),
+        config.paths.output_path(),
+        first_season=config.backtest.first_season,
+        models=config.model.specs(),
+    )
+    return summary[MODEL_SUMMARY_COLUMNS_SHOWN]
+
+
 # The functions are looked up when the command runs, so a test can replace the backtests.
-_SUITES = {Suite.baselines: _backtest_baselines, Suite.features: _backtest_features}
+_SUITES = {
+    Suite.baselines: _backtest_baselines,
+    Suite.features: _backtest_features,
+    Suite.models: _backtest_models,
+}
 
 
 @app.command()
@@ -203,7 +244,8 @@ def backtest(
     ctx: typer.Context,
     suite: Annotated[Suite, typer.Option(help="What to backtest")] = Suite.baselines,
 ) -> None:
-    """Walk-forward backtest -> output/backtests/ (the features suite scores validation only)."""
+    """Walk-forward backtest -> output/backtests/ (the features suite scores validation only; the
+    models suite scores the holdout, so run it only after `wrc tune` and the committed config)."""
     config = _project(ctx)
     try:
         shown = _SUITES[suite](config)
@@ -212,6 +254,83 @@ def backtest(
     except ValueError as error:
         _fail(f"Backtest failed: {error}")
     typer.echo(shown.to_string(index=False, float_format=lambda value: f"{value:.3f}"))
+
+
+def _model_block(tuning, tuned: dict[str, str], final: str) -> str:
+    """The `model:` section of `config.yaml` for the selected models, as YAML text."""
+    entries = {}
+    for family, name in tuned.items():
+        spec = tuned_spec(tuning, name)
+        entries[family] = {
+            "feature_set": spec.feature_set,
+            "label": spec.label,
+            "params": dict(spec.params),
+            "half_life": spec.half_life,
+        }
+    body = yaml.safe_dump(
+        {"model": {"final": final, "tuned": entries}},
+        sort_keys=False,
+        default_flow_style=None,
+        width=1000,
+    )
+    return (
+        "# From `wrc tune` on the validation events (output/backtests/model_tuning.csv).\n" + body
+    )
+
+
+def _family_best_lines(tuning, tuned: dict[str, str]) -> list[str]:
+    """One line per family: its best model and whether the winner is a simpler one within one SE."""
+    rows = tuning.set_index("model")
+    lines = []
+    for family, best in family_bests(tuning).items():
+        winner = tuned[family]
+        shown = f"{family}: family best {best} ({rows.loc[best, 'position_score']:.3f})"
+        if winner == best:
+            lines.append(f"{shown}; the winner is the best")
+            continue
+        delta, se = rows.loc[
+            winner, ["delta_score_vs_family_best", "delta_score_vs_family_best_se"]
+        ]
+        spread = "n/a" if math.isnan(se) else f"{se:.3f}"
+        lines.append(
+            f"{shown}; the winner {winner} is a simpler configuration within one standard error"
+            f" (difference {delta:.3f}, SE {spread})"
+        )
+    return lines
+
+
+@app.command()
+def tune(ctx: typer.Context) -> None:
+    """Tune the mode A models on the validation events -> output/backtests/model_tuning.csv.
+
+    Prints the winner of each family (the simplest model within one standard error of the family
+    best), the final family and the `model:` block for config.yaml.
+    """
+    config = _project(ctx)
+    log.info("Tuning the mode A models; this takes a while")
+    try:
+        tuning = run_model_tuning(
+            config.paths.tables_path(),
+            config.paths.output_path(),
+            first_season=config.backtest.first_season,
+        )
+        tuned = select_tuned_models(tuning)
+        final = select_final_model(tuning, tuned)
+    except FileNotFoundError as error:
+        _fail(str(error))
+    except ValueError as error:
+        _fail(f"Tuning failed: {error}")
+    winners = tuning.set_index("model").loc[
+        list(tuned.values()),
+        ["position_score", "delta_score_vs_championship", "delta_score_vs_championship_se"],
+    ]
+    winners.insert(0, "family", list(tuned))
+    typer.echo(winners.reset_index().to_string(index=False, float_format=lambda v: f"{v:.3f}"))
+    for line in _family_best_lines(tuning, tuned):
+        typer.echo(line)
+    typer.echo(f"Final model: {final} ({tuned[final]})")
+    typer.echo("")
+    typer.echo(_model_block(tuning, tuned, final))
 
 
 @app.command()

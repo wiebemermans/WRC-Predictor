@@ -50,8 +50,10 @@ This is the only complete layout of the project, per folder and module. Every ph
   deliberately kept in Git. `output/backtests/` (the baseline backtest, written by
   `wrc backtest`, see [evaluation.md](evaluation.md); since phase 7 also the feature experiment
   log `backtest_features.csv` and `backtest_features_events.csv`, written by
-  `wrc backtest --suite features`, see [features.md](features.md#experiment-protocol)) exists since
-  phase 3;
+  `wrc backtest --suite features`, see [features.md](features.md#experiment-protocol), the tuning
+  `model_tuning.csv`, written by `wrc tune`, and the models comparison `backtest_models.csv`,
+  `backtest_models_summary.csv` and `model_interpretation.csv`, written by
+  `wrc backtest --suite models`, see [model.md](model.md)) exists since phase 3;
   `output/exploration/` (14 aggregated CSVs, written by `wrc explore`, see
   [exploration.md](exploration.md)) since phase 6; `output/predictions/` (one JSON file per
   prediction plus `latest.json`) and `output/prediction_history.json` are written by the
@@ -79,7 +81,16 @@ This is the only complete layout of the project, per folder and module. Every ph
   leakage harness with its deliberately leaky builders, see [features.md](features.md#leakage-tests)),
   `test_models.py` (the predictor contract, the labels, recency weights and Ridge),
   `test_compare.py` (the paired comparison) and `test_model_selection.py` (the experiment log:
-  label and keep rules, validation-only scoring, byte-identical rerun).
+  label and keep rules, validation-only scoring, byte-identical rerun; and the tuning and the
+  models comparison: the grid, both selection rules with every tie-break, the tuning and
+  comparison files). The part 2 tests are `test_boosting.py` (the XGBoost regressor and ranker:
+  determinism, the weights per row and per group, the parameter checks, the feature importance),
+  `test_specs.py` (`ModelSpec`, the names, the feature sets, that configuration and specs never
+  import XGBoost, the static XGBoost parameter list, and the constants that must follow the
+  committed feature log) and `test_model_choice.py` (the `model:` section of `config.yaml` is what
+  the selection rules pick from the committed `output/backtests/model_tuning.csv`; skipped only
+  while that file does not exist). `wrc tune` and `wrc backtest --suite models` are tested in
+  `test_cli.py`.
 - `.github/workflows/`: the CI workflow [`ci.yml`](../.github/workflows/ci.yml), see [CI](#ci), and
   the scheduled [`predict.yml`](../.github/workflows/predict.yml), see
   [automation.md](automation.md).
@@ -89,11 +100,13 @@ This is the only complete layout of the project, per folder and module. Every ph
 ### `src/wrc_predictor/`
 
 - `cli.py`: the Typer app behind `wrc`: `wrc version`, `wrc fetch` (`--start`, `--end`, `--force`,
-  `--event ID`), `wrc backtest` (`--suite baselines|features`), `wrc explore`, `wrc predict --next`,
-  `wrc evaluate` and `wrc readme`, see [usage.md](usage.md#commands). Only the CLI reads the
-  configuration and the clock; library functions receive explicit arguments.
+  `--event ID`), `wrc backtest` (`--suite baselines|features|models`), `wrc tune`, `wrc explore`,
+  `wrc predict --next`, `wrc evaluate` and `wrc readme`, see [usage.md](usage.md#commands). Only the
+  CLI reads the configuration and the clock; library functions receive explicit arguments.
 - `config.py`: loading and validating `config/config.yaml`, including `paths.output_dir`,
-  `backtest.first_season` and the `predict` section.
+  `backtest.first_season`, the `predict` section and the `model` section (`ModelConfig`: the tuned
+  `ModelSpec` per family and the final family, validated by building the specs, see
+  [usage.md](usage.md#the-model-section)).
 - `paths.py`: path constants.
 - `output.py`: atomic writing of files and the JSON helpers of `output/` (`write_json`,
   `read_json`, `write_json_if_changed`, which ignores `generated_at`).
@@ -126,11 +139,20 @@ This is the only complete layout of the project, per folder and module. Every ph
   - `common.py`: `FeaturePredictor`, the base class of the models that learn from feature columns
     (labels, recency weights, the championship fallback), see
     [features.md](features.md#measuring-instrument).
-  - `linear.py`: `RidgeFeaturePredictor`, the measuring instrument of the feature log.
+  - `linear.py`: `RidgeFeaturePredictor`, the measuring instrument of the feature log and the
+    Ridge model, see [model.md](model.md#model-variants).
+  - `boosting.py`: `XGBRegressorPredictor` and `XGBRankerPredictor` (`rank:pairwise`) and
+    `DEFAULT_XGB_PARAMS` (no `subsample`, one thread), see [model.md](model.md#hyperparameters).
+  - `interpret.py`: `feature_importance`: gain share and mean absolute SHAP value (XGBoost) or the
+    standardised coefficient (Ridge) of a fitted model.
+  - `specs.py`: `ModelSpec` (family, feature set, label, parameters, half-life; name, predictor
+    and factory), `FEATURE_SETS` and the tuning constants. It imports XGBoost only when a boosting
+    predictor is built, so the configuration never pays for it, see
+    [model.md](model.md#the-model-specs-and-names).
   - `predict.py`: one event's prediction (mode A and mode B payloads) and the files in
     `output/predictions/`, see
     [usage.md](usage.md#prediction-files-outputpredictionsseason-round-stagesjson).
-  - Further models and training *(planned, phases 7–8)*.
+  - Mode B models *(planned, phase 8)*.
 - `evaluation/`: how a prediction is judged, see [evaluation.md](evaluation.md):
   - `metrics.py`: the metrics and the position score.
   - `replay.py`: the stage cut-off replay (state of the RC1 field after stage k).
@@ -141,7 +163,10 @@ This is the only complete layout of the project, per folder and module. Every ph
   - `compare.py`: the paired per-event comparison of backtested models (`paired_differences`).
   - `model_selection.py`: the mode A feature experiment log (`wrc backtest --suite features`):
     the experiments, the label and keep rules, validation events only; see
-    [features.md](features.md#experiment-protocol).
+    [features.md](features.md#experiment-protocol). Also the model tuning (`wrc tune`:
+    `tuning_candidates`, `run_model_tuning` and the two selection rules, validation events only)
+    and the models comparison (`wrc backtest --suite models`: `run_model_backtest`, all events and
+    the feature importances), see [model.md](model.md#tuning-and-evaluation-protocol).
   - `history.py`: scoring the saved predictions against the stored results (`wrc evaluate`), see
     [evaluation.md](evaluation.md#live-predictions-and-their-scores).
 - `exploration/`: the data exploration of phase 6 (`wrc explore`), see
