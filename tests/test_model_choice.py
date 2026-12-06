@@ -56,6 +56,19 @@ def test_the_marked_rows_of_the_file_are_the_selection(tuning):
     assert tuning.loc[tuning["final"], "model"].tolist() == [tuned[final]]
 
 
+def test_the_one_se_columns_are_filled_where_the_rules_read_them(tuning):
+    family = ["delta_score_vs_family_best", "delta_score_vs_family_best_se"]
+    winner = ["delta_score_vs_best_winner", "delta_score_vs_best_winner_se"]
+    candidates = tuning["family"] != "baseline"
+    assert tuning.loc[candidates, family[0]].notna().all()
+    assert tuning.loc[~candidates, [*family, *winner]].isna().all().all()
+    assert tuning.loc[tuning["selected"], winner[0]].notna().all()
+    assert tuning.loc[~tuning["selected"], winner].isna().all().all()
+    # Every family has its best: a row that is not behind at all.
+    for _, part in tuning[candidates].groupby("family"):
+        assert (part[family[0]] == 0).any()
+
+
 def test_the_file_holds_the_grid_and_the_baselines(tuning):
     assert tuple(tuning.columns) == TUNING_COLUMNS
     expected = [*sorted(MODE_A_BASELINES), *(spec.name for spec in tuning_candidates())]

@@ -34,6 +34,7 @@ from wrc_predictor.evaluation.model_selection import (
     TUNING_COLUMNS,
     TUNING_FILE,
     choose_label,
+    family_bests,
     feature_event_frames,
     kept_groups,
     run_feature_backtest,
@@ -556,66 +557,103 @@ def test_the_candidates_are_the_132_specs_of_the_grid():
 
 
 # --- the selection rules on handmade tuning frames --------------------------------------------
+#
+# The rules read the per-event results only through the paired columns of the file: a row's
+# `delta` is its position score minus the family best's (so a candidate within one SE has
+# `-delta <= se`), see `model_selection.FAMILY_DELTA`.
 
-
-def tuning_frame(*rows):
-    """Tuning rows from (model, score, features, params, half_life, mae) tuples of one family;
-    the family is the model name up to the first digit-bearing part (given by `family_of`)."""
-    records = [
-        {
-            "model": model,
-            "family": family_of(model),
-            "feature_set": "x",
-            "params": json.dumps(params, sort_keys=True),
-            "half_life": half_life,
-            "features": features,
-            "position_score": score,
-            "mae": mae,
-        }
-        for model, score, features, params, half_life, mae in rows
-    ]
-    return pd.DataFrame(records)
+NAN = np.nan
+XGB_SMALL = {"max_depth": 1, "n_estimators": 50}
 
 
 def family_of(model):
     return next(family for family in MODEL_FAMILIES if model.startswith(family))
 
 
-def row(model, score=50.0, features=10, params=None, half_life=None, mae=1.0):
-    return (model, score, features, params or {}, half_life, mae)
+def row(
+    model,
+    score=50.0,
+    features=10,
+    params=None,
+    half_life=None,
+    delta=0.0,
+    se=NAN,
+    winner_delta=NAN,
+    winner_se=NAN,
+):
+    return {
+        "model": model,
+        "family": family_of(model),
+        "feature_set": "x",
+        "params": json.dumps(params or {}, sort_keys=True),
+        "half_life": NAN if half_life is None else half_life,
+        "features": features,
+        "position_score": score,
+        "delta_score_vs_family_best": delta,
+        "delta_score_vs_family_best_se": se,
+        "delta_score_vs_best_winner": winner_delta,
+        "delta_score_vs_best_winner_se": winner_se,
+    }
 
 
-def test_the_best_position_score_wins_per_family():
+def tuning_frame(*rows):
+    return pd.DataFrame(list(rows))
+
+
+def test_the_best_wins_when_no_other_model_is_within_one_se():
     tuning = tuning_frame(
-        row("ridge_a", 50.0, params={"alpha": 1.0}),
-        row("ridge_b", 52.5, params={"alpha": 1.0}),
-        row("xgb_ranker_a", 40.0, params={"max_depth": 1, "n_estimators": 50}),
-        row("xgb_ranker_b", 39.0, params={"max_depth": 1, "n_estimators": 50}),
-        row("xgb_regressor_a", 45.0, params={"max_depth": 1, "n_estimators": 50}),
+        row("ridge_best", 52.0, features=20, params={"alpha": 1.0}),
+        row("ridge_simple", 50.0, features=3, params={"alpha": 1.0}, delta=-2.0, se=1.5),
+        row("xgb_ranker_best", 40.0, params=XGB_SMALL),
+        row("xgb_regressor_best", 45.0, params=XGB_SMALL),
     )
     assert select_tuned_models(tuning) == {
-        "ridge": "ridge_b",
-        "xgb_regressor": "xgb_regressor_a",
-        "xgb_ranker": "xgb_ranker_a",
+        "ridge": "ridge_best",
+        "xgb_regressor": "xgb_regressor_best",
+        "xgb_ranker": "xgb_ranker_best",
     }
     assert list(select_tuned_models(tuning)) == list(MODEL_FAMILIES)
 
 
-def test_a_difference_below_the_rounding_is_a_tie():
+def test_a_simpler_model_within_one_se_wins_over_the_best():
     tuning = tuning_frame(
-        row("ridge_a", 50.0000004, features=20, params={"alpha": 1.0}),
-        row("ridge_b", 50.0, features=10, params={"alpha": 1.0}),
+        row("ridge_best", 52.0, features=20, params={"alpha": 1.0}),
+        row("ridge_simple", 51.0, features=3, params={"alpha": 1.0}, delta=-1.0, se=1.5),
     )
-    assert select_tuned_models(tuning) == {"ridge": "ridge_b"}  # the tie goes to fewer features
+    assert select_tuned_models(tuning) == {"ridge": "ridge_simple"}
+    assert select_tuned_models(tuning.iloc[::-1]) == {"ridge": "ridge_simple"}
 
 
-XGB_SMALL = {"max_depth": 1, "n_estimators": 50}
+@pytest.mark.parametrize(
+    ("delta", "chosen"),
+    [
+        (-1.5, "ridge_simple"),  # exactly one SE below the best: still a candidate
+        (-1.500001, "ridge_best"),  # just outside
+        (-1.5000004, "ridge_simple"),  # rounds to exactly one SE
+        (-0.0, "ridge_simple"),  # a tie at the top
+        (NAN, "ridge_best"),  # no paired events: never a candidate
+    ],
+)
+def test_the_one_se_boundary_is_decided_on_the_rounded_values(delta, chosen):
+    tuning = tuning_frame(
+        row("ridge_best", 52.0, features=20, params={"alpha": 1.0}),
+        row("ridge_simple", 50.0, features=3, params={"alpha": 1.0}, delta=delta, se=1.5),
+    )
+    assert select_tuned_models(tuning) == {"ridge": chosen}
+
+
+def test_a_missing_se_counts_as_zero_so_only_the_exact_best_is_a_candidate():
+    best = row("ridge_best", 52.0, features=20, params={"alpha": 1.0})
+    behind = row("ridge_simple", 51.9, features=3, params={"alpha": 1.0}, delta=-0.1, se=NAN)
+    assert select_tuned_models(tuning_frame(best, behind)) == {"ridge": "ridge_best"}
+    equal = row("ridge_simple", 52.0, features=3, params={"alpha": 1.0}, delta=0.0, se=NAN)
+    assert select_tuned_models(tuning_frame(best, equal)) == {"ridge": "ridge_simple"}
 
 
 @pytest.mark.parametrize(
     ("simpler", "other"),
     [
-        # Each pair has the same score; the simpler row is listed second so that order is no help.
+        # Both rows are candidates; the simpler row is listed second so that order is no help.
         (
             row("xgb_ranker_z", features=3, params=XGB_SMALL),
             row("xgb_ranker_a", features=13, params=XGB_SMALL),
@@ -642,13 +680,34 @@ XGB_SMALL = {"max_depth": 1, "n_estimators": 50}
         ),
     ],
 )
-def test_ties_go_to_the_simpler_model(simpler, other):
-    family = family_of(simpler[0])
-    for rows in ([simpler, other], [other, simpler]):
-        assert select_tuned_models(tuning_frame(*rows)) == {family: simpler[0]}
+def test_the_simplest_candidate_wins_by_the_simplicity_order(simpler, other):
+    family = family_of(simpler["model"])
+    best = row(
+        f"{family}_best",
+        60.0,
+        features=99,
+        params={"max_depth": 9, "n_estimators": 999, "alpha": 0.001},
+        half_life=2.0,
+    )
+    candidates = [
+        {**r, "delta_score_vs_family_best": -0.5, "delta_score_vs_family_best_se": 1.0}
+        for r in (simpler, other)
+    ]
+    for rows in (candidates, candidates[::-1]):
+        assert select_tuned_models(tuning_frame(best, *rows)) == {family: simpler["model"]}
 
 
-def test_a_tie_break_earlier_in_the_list_beats_a_later_one():
+def test_a_tie_at_the_top_goes_to_the_simplest_by_the_simplicity_order():
+    tied = [
+        row("xgb_regressor_deep", features=3, params={"max_depth": 3, "n_estimators": 300}),
+        row("xgb_regressor_wide", features=13, params={"max_depth": 1, "n_estimators": 50}),
+    ]
+    assert select_tuned_models(tuning_frame(*tied)) == {"xgb_regressor": "xgb_regressor_deep"}
+    assert select_tuned_models(tuning_frame(*tied[::-1])) == {"xgb_regressor": "xgb_regressor_deep"}
+
+
+def test_an_earlier_simplicity_criterion_beats_a_later_one():
+    # Fewer features come before a smaller depth, and a larger alpha before the half-life.
     tuning = tuning_frame(
         row("xgb_regressor_deep", features=3, params={"max_depth": 3, "n_estimators": 300}),
         row("xgb_regressor_wide", features=13, params={"max_depth": 1, "n_estimators": 50}),
@@ -661,47 +720,116 @@ def test_a_tie_break_earlier_in_the_list_beats_a_later_one():
     assert select_tuned_models(tuning) == {"ridge": "ridge_h2"}  # a larger alpha comes first
 
 
+def test_a_family_without_a_candidate_is_an_error():
+    tuning = tuning_frame(row("ridge_a", params={"alpha": 1.0}, delta=NAN))
+    with pytest.raises(ValueError, match="'ridge' has no candidate"):
+        select_tuned_models(tuning)
+
+
 def test_baselines_and_unscored_models_are_not_selected():
     tuning = tuning_frame(
         row("ridge_a", 40.0, params={"alpha": 1.0}),
-        row("ridge_nan", np.nan, params={"alpha": 1.0}),
+        row("ridge_nan", NAN, params={"alpha": 1.0}),
     )
     baseline = pd.DataFrame(
         [{"model": "championship", "family": "baseline", "params": "", "position_score": 99.0}]
     )
     both = pd.concat([tuning, baseline], ignore_index=True)
     assert select_tuned_models(both) == {"ridge": "ridge_a"}
+    assert family_bests(both) == {"ridge": "ridge_a"}
     assert select_tuned_models(both.iloc[:0]) == {}
+    assert family_bests(both.iloc[:0]) == {}
+
+
+def test_the_family_best_has_the_highest_rounded_position_score():
+    tuning = tuning_frame(
+        row("ridge_a", 50.0, params={"alpha": 1.0}),
+        row("ridge_b", 52.5, params={"alpha": 1.0}),
+        row("xgb_ranker_a", 40.0, params=XGB_SMALL),
+        row("xgb_ranker_b", 39.0, params=XGB_SMALL),
+        row("xgb_regressor_a", 45.0, params=XGB_SMALL),
+    )
+    assert family_bests(tuning) == {
+        "ridge": "ridge_b",
+        "xgb_regressor": "xgb_regressor_a",
+        "xgb_ranker": "xgb_ranker_a",
+    }
+    assert list(family_bests(tuning)) == list(MODEL_FAMILIES)
+
+
+def test_a_difference_below_the_rounding_is_a_tie_at_the_top():
+    tuning = tuning_frame(
+        row("ridge_a", 50.0000004, features=20, params={"alpha": 1.0}),
+        row("ridge_b", 50.0, features=10, params={"alpha": 1.0}),
+    )
+    assert family_bests(tuning) == {"ridge": "ridge_b"}  # the tie goes to fewer features
 
 
 TUNED = {"ridge": "ridge_x", "xgb_regressor": "regressor_x", "xgb_ranker": "ranker_x"}
 
 
-def final_frame(scores, maes):
-    return pd.DataFrame({"model": list(TUNED.values()), "position_score": scores, "mae": maes})
-
-
-def test_the_final_family_has_the_highest_position_score():
-    assert select_final_model(final_frame([50.0, 52.0, 51.0], [3.0, 3.5, 2.0]), TUNED) == (
-        "xgb_regressor"
+def final_frame(deltas, ses=(NAN, NAN, NAN), scores=(50.0, 50.0, 50.0)):
+    """The three winner rows with their paired columns against the best winner."""
+    return pd.DataFrame(
+        {
+            "model": list(TUNED.values()),
+            "position_score": scores,
+            "delta_score_vs_best_winner": deltas,
+            "delta_score_vs_best_winner_se": ses,
+        }
     )
 
 
-def test_the_final_family_on_a_tie_has_the_lower_mae_then_the_family_order():
-    tie = [50.0, 50.0000004, 50.0]  # equal after rounding
-    assert select_final_model(final_frame(tie, [3.0, 2.5, 2.0]), TUNED) == "xgb_ranker"
-    assert select_final_model(final_frame(tie, [3.0, 2.0, 2.0]), TUNED) == "xgb_regressor"
-    assert select_final_model(final_frame(tie, [2.0, 2.0, 2.0]), TUNED) == "ridge"
-    assert select_final_model(final_frame(tie, [2.0, 2.0, 2.0]), {"xgb_ranker": "ranker_x"}) == (
-        "xgb_ranker"
+def test_the_final_family_is_the_simplest_family_within_one_se_of_the_best_winner():
+    # The ranker is the best winner (delta 0, no SE); the order is ridge < regressor < ranker.
+    ses = (1.0, 1.0, NAN)
+    assert select_final_model(final_frame([-0.5, -0.5, 0.0], ses), TUNED) == "ridge"
+    assert select_final_model(final_frame([-1.5, -0.5, 0.0], ses), TUNED) == "xgb_regressor"
+    assert select_final_model(final_frame([-1.5, -1.5, 0.0], ses), TUNED) == "xgb_ranker"
+    assert select_final_model(final_frame([-1.0, -2.0, 0.0], ses), TUNED) == "ridge"  # boundary
+    # A missing SE counts as 0, a missing delta is never within.
+    assert select_final_model(final_frame([-0.1, -0.5, 0.0]), TUNED) == "xgb_ranker"
+    assert select_final_model(final_frame([NAN, -0.5, 0.0], ses), TUNED) == "xgb_regressor"
+
+
+def test_the_final_family_is_the_best_winner_when_it_is_the_simplest():
+    ses = (NAN, 1.0, 1.0)
+    assert select_final_model(final_frame([0.0, -0.5, -0.5], ses), TUNED) == "ridge"
+    assert select_final_model(final_frame([0.0, -2.5, -2.5], ses), TUNED) == "ridge"
+    only = {"xgb_ranker": "ranker_x"}
+    assert select_final_model(final_frame([0.0, 0.0, 0.0]), only) == "xgb_ranker"
+
+
+def test_the_final_family_ignores_the_rows_that_are_not_winners():
+    frame = pd.concat(
+        [
+            final_frame([-0.5, 0.0, -3.0], (1.0, NAN, 1.0)),
+            pd.DataFrame([{"model": "championship", "position_score": 99.0}]),
+            pd.DataFrame([{"model": "ridge_loser", "position_score": 1.0}]),
+        ],
+        ignore_index=True,
     )
+    assert select_final_model(frame, TUNED) == "ridge"
+    assert select_final_model(
+        frame, {"xgb_regressor": "regressor_x", "xgb_ranker": "ranker_x"}
+    ) == ("xgb_regressor")
+
+
+def test_the_best_winner_has_the_highest_rounded_score_then_the_family_order():
+    frame = final_frame([0.0] * 3, scores=(50.0, 52.0, 51.0))
+    assert model_selection._best_winner(frame, TUNED) == "xgb_regressor"
+    tie = final_frame([0.0] * 3, scores=(50.0, 50.0000004, 50.0))
+    assert model_selection._best_winner(tie, TUNED) == "ridge"
+    assert model_selection._best_winner(tie, {"xgb_ranker": "ranker_x"}) == "xgb_ranker"
 
 
 def test_the_final_family_needs_tuned_models_that_are_in_the_tuning():
     with pytest.raises(ValueError, match="at least one"):
-        select_final_model(final_frame([1.0, 2.0, 3.0], [1.0, 1.0, 1.0]), {})
+        select_final_model(final_frame([0.0] * 3), {})
     with pytest.raises(ValueError, match="lacks the models .*nope"):
-        select_final_model(final_frame([1.0, 2.0, 3.0], [1.0, 1.0, 1.0]), {"ridge": "nope"})
+        select_final_model(final_frame([0.0] * 3), {"ridge": "nope"})
+    with pytest.raises(ValueError, match="No family winner is within one standard error"):
+        select_final_model(final_frame([NAN, NAN, NAN]), TUNED)
 
 
 def test_tuned_spec_rebuilds_the_spec_of_a_row():
@@ -838,6 +966,68 @@ def test_tuning_marks_the_family_winners_and_the_final_model(tuning):
     assert table.loc[table["final"], "model"].tolist() == [tuned[final]]
     assert table["selected"].dtype == table["final"].dtype == bool
     assert table.loc[table["final"], "selected"].all()
+
+
+ONE_SE_COLUMNS = [
+    "delta_score_vs_family_best",
+    "delta_score_vs_family_best_se",
+    "delta_score_vs_best_winner",
+    "delta_score_vs_best_winner_se",
+]
+
+
+def test_the_one_se_columns_are_the_paired_differences_to_the_best(inputs, tuning):
+    table, _ = tuning
+    rows = table.set_index("model")
+    results = validation_results(inputs, SMALL)
+    means = results.groupby("model")["position_score"].mean()
+    names = {family: [s.name for s in SMALL if s.family == family] for family in MODEL_FAMILIES}
+    assert len(names["ridge"]) == 2  # a family with a real comparison
+
+    winners = {}
+    for family, models in names.items():
+        best = max(models, key=lambda name: round(means[name], DECIMALS))
+        assert family_bests(table)[family] == best
+        paired = paired_differences(results[results["model"].isin(models)], best).set_index("model")
+        for name in models:
+            if name == best:
+                assert rows.loc[name, "delta_score_vs_family_best"] == 0.0
+                assert pd.isna(rows.loc[name, "delta_score_vs_family_best_se"])
+                continue
+            assert rows.loc[name, "delta_score_vs_family_best"] == round(
+                paired.loc[name, "delta_score"], DECIMALS
+            )
+            assert rows.loc[name, "delta_score_vs_family_best_se"] == round(
+                paired.loc[name, "delta_score_se"], DECIMALS
+            )
+        winners[family] = rows.index[rows["selected"] & (rows["family"] == family)].item()
+
+    best_winner = max(winners.values(), key=lambda name: round(means[name], DECIMALS))
+    paired = paired_differences(
+        results[results["model"].isin(winners.values())], best_winner
+    ).set_index("model")
+    for name in rows.index:
+        delta = rows.loc[name, "delta_score_vs_best_winner"]
+        se = rows.loc[name, "delta_score_vs_best_winner_se"]
+        if name not in winners.values():  # baselines and the candidates that did not win
+            assert pd.isna(delta) and pd.isna(se)
+        elif name == best_winner:
+            assert delta == 0.0 and pd.isna(se)
+        else:
+            assert delta == round(paired.loc[name, "delta_score"], DECIMALS)
+            assert se == round(paired.loc[name, "delta_score_se"], DECIMALS)
+    for name in BASELINE_NAMES:
+        assert rows.loc[name, ONE_SE_COLUMNS].isna().all()
+
+
+def test_the_rules_applied_to_the_written_file_give_the_flagged_winners(tuning):
+    _, folder = tuning
+    written = pd.read_csv(folder / TUNING_FILE, keep_default_na=False, na_values=[""])
+    tuned = select_tuned_models(written)
+    final = select_final_model(written, tuned)
+    assert set(tuned.values()) == set(written.loc[written["selected"], "model"])
+    assert written.loc[written["final"], "model"].tolist() == [tuned[final]]
+    assert set(tuned) == set(MODEL_FAMILIES)
 
 
 def test_the_tuning_file_holds_the_table(tuning):

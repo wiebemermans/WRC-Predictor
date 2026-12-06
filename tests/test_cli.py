@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from importlib.metadata import version
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 import yaml
@@ -529,6 +530,7 @@ def tuning_table() -> pd.DataFrame:
     ]
     scored = ((RIDGE_SPEC, 45.0), (REGRESSOR_SPEC, 44.0), (RANKER_SPEC, 47.0))
     for spec, score in scored:
+        behind = score < 47.0  # the ranker is the best winner, the others are out of one SE
         rows.append(
             {
                 "model": spec.name,
@@ -542,9 +544,28 @@ def tuning_table() -> pd.DataFrame:
                 "position_score": score,
                 "delta_score_vs_championship": score - 40.0,
                 "delta_score_vs_championship_se": 1.25,
+                "delta_score_vs_family_best": 0.0,
+                "delta_score_vs_family_best_se": np.nan,
+                "delta_score_vs_best_winner": score - 47.0,
+                "delta_score_vs_best_winner_se": 1.25 if behind else np.nan,
             }
         )
     return pd.DataFrame(rows).reindex(columns=list(TUNING_COLUMNS))
+
+
+def with_simpler_ridge_winner(table: pd.DataFrame, delta: float, se: float) -> pd.DataFrame:
+    """The table plus a better ridge on all features; the kept-feature ridge is `delta` below it
+    with the standard error `se`, so it wins when it is within one SE."""
+    best = table[table["model"] == RIDGE_SPEC.name].iloc[0].copy()
+    best["model"] = "ridge_a10_all_h2"
+    best["feature_set"] = "all"
+    best["features"] = best["features"] + 5
+    best["position_score"] = 45.5
+    best[["delta_score_vs_best_winner", "delta_score_vs_best_winner_se"]] = np.nan
+    table = pd.concat([table, best.to_frame().T], ignore_index=True).infer_objects()
+    table.loc[table["model"] == RIDGE_SPEC.name, "delta_score_vs_family_best"] = delta
+    table.loc[table["model"] == RIDGE_SPEC.name, "delta_score_vs_family_best_se"] = se
+    return table
 
 
 def test_help_lists_tune_and_the_models_suite():
@@ -570,6 +591,29 @@ def test_tune_passes_the_config_and_prints_the_winners_the_final_model_and_the_b
     for text in ("ridge", "xgb_regressor", "xgb_ranker", "45.000", "47.000", "7.000", "1.250"):
         assert text in shown
     assert f"Final model: xgb_ranker ({RANKER_SPEC.name})" in shown
+    # Every winner here is its family's best.
+    assert f"ridge: family best {RIDGE_SPEC.name} (45.000); the winner is the best" in shown
+    assert shown.count("the winner is the best") == 3
+
+
+def test_tune_says_when_the_winner_is_a_simpler_model_within_one_se(backtest_config, monkeypatch):
+    table = with_simpler_ridge_winner(tuning_table(), delta=-0.5, se=1.0)
+    monkeypatch.setattr(cli, "run_model_tuning", lambda *args, **kwargs: table)
+    shown = plain(invoke(backtest_config, "tune"))
+
+    assert f"ridge: family best ridge_a10_all_h2 (45.500); the winner {RIDGE_SPEC.name} is" in shown
+    assert "a simpler configuration within one standard error" in shown
+    assert "(difference -0.500, SE 1.000)" in shown
+    assert shown.count("the winner is the best") == 2
+    block = shown.split("\n\n", 1)[1]
+    assert parse_config(yaml.safe_load(block)).model.specs()["ridge"] == RIDGE_SPEC
+
+
+def test_tune_shows_a_missing_se_of_a_tie_as_not_available(backtest_config, monkeypatch):
+    table = with_simpler_ridge_winner(tuning_table(), delta=0.0, se=np.nan)
+    monkeypatch.setattr(cli, "run_model_tuning", lambda *args, **kwargs: table)
+    shown = plain(invoke(backtest_config, "tune"))
+    assert "(difference 0.000, SE n/a)" in shown
 
 
 def test_the_printed_block_is_yaml_that_gives_back_the_selection(backtest_config, monkeypatch):

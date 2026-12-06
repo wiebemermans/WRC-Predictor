@@ -11,6 +11,7 @@ the scheduled workflow runs. Every command reads `config/config.yaml` (or the fi
 """
 
 import logging
+import math
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime
@@ -35,6 +36,7 @@ from wrc_predictor.data.models import ApiShapeError
 from wrc_predictor.evaluation.backtest import run_baseline_backtest
 from wrc_predictor.evaluation.history import evaluate_predictions, format_history, write_history
 from wrc_predictor.evaluation.model_selection import (
+    family_bests,
     run_feature_backtest,
     run_model_backtest,
     run_model_tuning,
@@ -276,11 +278,33 @@ def _model_block(tuning, tuned: dict[str, str], final: str) -> str:
     )
 
 
+def _family_best_lines(tuning, tuned: dict[str, str]) -> list[str]:
+    """One line per family: its best model and whether the winner is a simpler one within one SE."""
+    rows = tuning.set_index("model")
+    lines = []
+    for family, best in family_bests(tuning).items():
+        winner = tuned[family]
+        shown = f"{family}: family best {best} ({rows.loc[best, 'position_score']:.3f})"
+        if winner == best:
+            lines.append(f"{shown}; the winner is the best")
+            continue
+        delta, se = rows.loc[
+            winner, ["delta_score_vs_family_best", "delta_score_vs_family_best_se"]
+        ]
+        spread = "n/a" if math.isnan(se) else f"{se:.3f}"
+        lines.append(
+            f"{shown}; the winner {winner} is a simpler configuration within one standard error"
+            f" (difference {delta:.3f}, SE {spread})"
+        )
+    return lines
+
+
 @app.command()
 def tune(ctx: typer.Context) -> None:
     """Tune the mode A models on the validation events -> output/backtests/model_tuning.csv.
 
-    Prints the best model per family, the final family and the `model:` block for config.yaml.
+    Prints the winner of each family (the simplest model within one standard error of the family
+    best), the final family and the `model:` block for config.yaml.
     """
     config = _project(ctx)
     log.info("Tuning the mode A models; this takes a while")
@@ -302,6 +326,8 @@ def tune(ctx: typer.Context) -> None:
     ]
     winners.insert(0, "family", list(tuned))
     typer.echo(winners.reset_index().to_string(index=False, float_format=lambda v: f"{v:.3f}"))
+    for line in _family_best_lines(tuning, tuned):
+        typer.echo(line)
     typer.echo(f"Final model: {final} ({tuned[final]})")
     typer.echo("")
     typer.echo(_model_block(tuning, tuned, final))

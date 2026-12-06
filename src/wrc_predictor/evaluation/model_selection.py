@@ -26,8 +26,11 @@ same protocol and live here too:
 
 - **Tuning** scores a fixed grid of model specs (`tuning_candidates`) on the validation events
   only, together with the baselines. The selection rules are fixed in code before the run:
-  `select_tuned_models` picks the best spec per family and `select_final_model` the best family.
-  The metric is the mean validation position score; ties are broken towards the simpler model.
+  `select_tuned_models` picks a spec per family and `select_final_model` the final family. The
+  metric is the mean validation position score, and the rule is the one-standard-error rule:
+  picking the maximum out of 132 configurations on 58 noisy events partly picks noise, so among
+  the configurations that are statistically indistinguishable from the best (their paired
+  difference to the best is within one standard error) the simplest is chosen.
 - **Pre-registration.** The tuning run and the `model:` section it selects in `config.yaml` are
   committed first. Only then the comparison runs on all events, including the holdout, with the
   configured models (`run_model_backtest`). A test checks that the configuration is what the
@@ -143,11 +146,22 @@ TUNING_COLUMNS = (
     "delta_score_vs_championship_se",
     "delta_mae_vs_championship",
     "delta_mae_vs_championship_se",
+    "delta_score_vs_family_best",
+    "delta_score_vs_family_best_se",
+    "delta_score_vs_best_winner",
+    "delta_score_vs_best_winner_se",
     "better",
     "worse",
     "selected",
     "final",
 )
+# The paired columns of the one-SE rule: the position score of a model minus that of the best of its
+# family (rule 1, every candidate row) and of a family winner minus that of the best winner (rule 2,
+# the winner rows only). A candidate is within one SE when `-delta <= se`.
+FAMILY_DELTA = "delta_score_vs_family_best"
+FAMILY_DELTA_SE = "delta_score_vs_family_best_se"
+WINNER_DELTA = "delta_score_vs_best_winner"
+WINNER_DELTA_SE = "delta_score_vs_best_winner_se"
 _PAIRED_COLUMNS = {
     "delta_score": "delta_score_vs_championship",
     "delta_score_se": "delta_score_vs_championship_se",
@@ -475,11 +489,15 @@ def _half_life(value: object) -> float | None:
     return None if pd.isna(value) else float(value)
 
 
-def _preference(row: pd.Series) -> tuple[float, ...]:
-    """Sort key of the family selection: smaller is better (see `select_tuned_models`)."""
+def _simplicity(row: pd.Series) -> tuple[float | int | bool | str, ...]:
+    """Simplicity of a model within its family: smaller is simpler.
+
+    Fewer feature columns, then a smaller `max_depth`, fewer `n_estimators`, a larger `alpha`
+    (stronger regularisation), no half-life before a half-life, and finally the name, so the
+    result never depends on the row order.
+    """
     params = json.loads(row["params"])
     return (
-        -round(float(row["position_score"]), DECIMALS),
         int(row["features"]),
         params.get("max_depth", 0),
         params.get("n_estimators", 0),
@@ -489,46 +507,98 @@ def _preference(row: pd.Series) -> tuple[float, ...]:
     )
 
 
-def select_tuned_models(tuning: pd.DataFrame) -> dict[str, str]:
-    """The best model per family: the highest position score, compared after rounding.
+def _scored_candidates(tuning: pd.DataFrame) -> pd.DataFrame:
+    """The rows of the three families that have a position score (no baselines)."""
+    return tuning[tuning["family"].isin(MODEL_FAMILIES) & tuning["position_score"].notna()]
 
-    `tuning` has the columns of `model_tuning.csv`; baselines and rows without a score are
-    ignored. A tie goes to the simpler model: fewer features, then a smaller `max_depth`, fewer
-    `n_estimators`, a larger `alpha`, no half-life, and finally the name. The result maps the
-    family to the model name, in the order of `MODEL_FAMILIES`.
+
+def family_bests(tuning: pd.DataFrame) -> dict[str, str]:
+    """The model with the highest mean position score per family, in the order of `MODEL_FAMILIES`.
+
+    The scores are compared after rounding to `DECIMALS`, as they are written to the file; a tie
+    at the top goes to the simplest model (`_simplicity`). This is the reference of rule 1.
     """
-    rows = tuning[tuning["family"].isin(MODEL_FAMILIES) & tuning["position_score"].notna()]
-    best: dict[str, tuple[tuple[float, ...], str]] = {}
-    for _, row in rows.iterrows():
-        key = _preference(row)
+    best: dict[str, tuple[tuple[float | int | bool | str, ...], str]] = {}
+    for _, row in _scored_candidates(tuning).iterrows():
+        key = (-round(float(row["position_score"]), DECIMALS), *_simplicity(row))
         family = row["family"]
         if family not in best or key < best[family][0]:
             best[family] = (key, row["model"])
     return {family: best[family][1] for family in MODEL_FAMILIES if family in best}
 
 
-def select_final_model(tuning: pd.DataFrame, tuned: Mapping[str, str]) -> str:
-    """The family of the final model among the family winners (`tuned`: family to model name).
+def _within_one_se(delta: object, se: object) -> bool:
+    """Whether a model is no more than one standard error below its reference.
 
-    The highest position score (compared after rounding); on a tie the lower MAE, then the order
-    of `MODEL_FAMILIES` (ridge, xgb_regressor, xgb_ranker).
+    `delta` is the paired mean difference to the reference (model minus reference), `se` its
+    standard error; a missing SE (fewer than two paired events) counts as 0. A missing delta is
+    never within. Both are rounded to `DECIMALS` first, as they are written to the file, so the
+    answer from the file equals the answer during the run.
+    """
+    if pd.isna(delta):
+        return False
+    spread = 0.0 if pd.isna(se) else round(float(se), DECIMALS)
+    return -round(float(delta), DECIMALS) <= spread
+
+
+def select_tuned_models(tuning: pd.DataFrame) -> dict[str, str]:
+    """Rule 1, the one-standard-error rule per family: the simplest model within one SE of the best.
+
+    `tuning` has the columns of `model_tuning.csv`; baselines and rows without a score are
+    ignored. A model is a candidate when its paired difference to the family best
+    (`delta_score_vs_family_best`) is within one standard error (`..._se`); the best itself
+    (delta 0) always is. The winner is the simplest candidate (`_simplicity`). The result maps the
+    family to the model name, in the order of `MODEL_FAMILIES`.
+    """
+    rows = _scored_candidates(tuning)
+    tuned: dict[str, str] = {}
+    for family in MODEL_FAMILIES:
+        part = rows[rows["family"] == family]
+        if part.empty:
+            continue
+        candidates = [
+            row
+            for _, row in part.iterrows()
+            if _within_one_se(row[FAMILY_DELTA], row[FAMILY_DELTA_SE])
+        ]
+        if not candidates:
+            raise ValueError(f"The family {family!r} has no candidate within one standard error")
+        tuned[family] = min(candidates, key=_simplicity)["model"]
+    return tuned
+
+
+def _best_winner(tuning: pd.DataFrame, tuned: Mapping[str, str]) -> str:
+    """The family whose winner has the highest mean position score (rounded); a tie goes to the
+    family order ridge, xgb_regressor, xgb_ranker. This is the reference of rule 2."""
+    scores = tuning.set_index("model")["position_score"]
+    return min(
+        tuned,
+        key=lambda family: (
+            -round(float(scores[tuned[family]]), DECIMALS),
+            MODEL_FAMILIES.index(family),
+        ),
+    )
+
+
+def select_final_model(tuning: pd.DataFrame, tuned: Mapping[str, str]) -> str:
+    """Rule 2, the one-standard-error rule over the family winners (`tuned`: family to model name).
+
+    A winner is a candidate when its paired difference to the best winner
+    (`delta_score_vs_best_winner`, on the winner rows) is within one standard error; the best
+    winner itself always is. The final family is the simplest candidate in the order of
+    `MODEL_FAMILIES` (ridge, xgb_regressor, xgb_ranker).
     """
     if not tuned:
         raise ValueError("Give at least one tuned model")
-    scores = tuning.set_index("model")
-    missing = sorted(set(tuned.values()).difference(scores.index))
+    rows = tuning.set_index("model")
+    missing = sorted(set(tuned.values()).difference(rows.index))
     if missing:
         raise ValueError(f"The tuning lacks the models {missing}")
-
-    def key(family: str) -> tuple[float, float, int]:
-        row = scores.loc[tuned[family]]
-        score, mae = (
-            round(float(row["position_score"]), DECIMALS),
-            round(float(row["mae"]), DECIMALS),
-        )
-        return (-score, mae, MODEL_FAMILIES.index(family))
-
-    return min(tuned, key=key)
+    for family in sorted(tuned, key=MODEL_FAMILIES.index):
+        row = rows.loc[tuned[family]]
+        if _within_one_se(row[WINNER_DELTA], row[WINNER_DELTA_SE]):
+            return family
+    raise ValueError("No family winner is within one standard error of the best winner")
 
 
 def tuned_spec(tuning: pd.DataFrame, model: str) -> ModelSpec:
@@ -582,6 +652,49 @@ def _tuning_table(
     return table
 
 
+def _paired_to_best(results: pd.DataFrame, best: str, models: Sequence[str]) -> pd.DataFrame:
+    """The paired position score difference of `models` to `best` (model minus best) and its SE.
+
+    The per-event differences come from `paired_differences` with `best` as the reference, so the
+    standard error is the one of the comparison tables. The best itself has delta 0 and a missing
+    SE. The frame is indexed by model.
+    """
+    part = results[results["model"].isin(models)]
+    paired = paired_differences(part, best).set_index("model")[["delta_score", "delta_score_se"]]
+    paired = paired.reindex(models)
+    paired.loc[best] = [0.0, np.nan]
+    return paired
+
+
+def _with_one_se_columns(table: pd.DataFrame, results: pd.DataFrame) -> pd.DataFrame:
+    """Add the paired columns of rule 1 to every candidate row (see `FAMILY_DELTA`)."""
+    table = table.copy()
+    table[[FAMILY_DELTA, FAMILY_DELTA_SE, WINNER_DELTA, WINNER_DELTA_SE]] = np.nan
+    bests = family_bests(table)
+    if bests:
+        frames = [
+            _paired_to_best(results, best, table.loc[table["family"] == family, "model"].tolist())
+            for family, best in bests.items()
+        ]
+        paired = pd.concat(frames)
+        table[FAMILY_DELTA] = table["model"].map(paired["delta_score"])
+        table[FAMILY_DELTA_SE] = table["model"].map(paired["delta_score_se"])
+    return table.round(DECIMALS)
+
+
+def _with_winner_columns(
+    table: pd.DataFrame, results: pd.DataFrame, tuned: Mapping[str, str]
+) -> pd.DataFrame:
+    """Add the paired columns of rule 2 to the rows of the family winners."""
+    table = table.copy()
+    if tuned:
+        best = tuned[_best_winner(table, tuned)]
+        paired = _paired_to_best(results, best, list(tuned.values()))
+        table[WINNER_DELTA] = table["model"].map(paired["delta_score"])
+        table[WINNER_DELTA_SE] = table["model"].map(paired["delta_score_se"])
+    return table.round(DECIMALS)
+
+
 def run_model_tuning(
     tables_dir: Path,
     output_dir: Path,
@@ -596,6 +709,11 @@ def run_model_tuning(
     (`TUNING_COLUMNS`): baselines first, then by family order and name, with the winner of every
     family in `selected` and the final family's winner in `final`. Written to
     `output_dir/backtests/model_tuning.csv`.
+
+    The one-standard-error rules need the scores per event, which only this function has, so it
+    writes the paired differences to the family best and to the best winner into the table; the
+    selection functions then work from the table alone. They run on the rounded table, so the
+    choice from the written file is the same.
     """
     specs = _check_names(tuning_candidates() if candidates is None else candidates)
     events = _model_frames(tables_dir, config, last_season=VALIDATION_LAST_SEASON)
@@ -610,12 +728,14 @@ def run_model_tuning(
     results = run_backtest(events, factories, {}, first_season)
 
     ordered = sorted(specs.values(), key=lambda s: (MODEL_FAMILIES.index(s.family), s.name))
-    table = _tuning_table(results, {spec.name: spec for spec in ordered}, config)
+    table = _tuning_table(results, {spec.name: spec for spec in ordered}, config).round(DECIMALS)
+    table = _with_one_se_columns(table, results)
     tuned = select_tuned_models(table)
+    table = _with_winner_columns(table, results, tuned)
     final = select_final_model(table, tuned) if tuned else None
     table["selected"] = table["model"].isin(tuned.values())
     table["final"] = False if final is None else table["model"] == tuned[final]
-    table = table[list(TUNING_COLUMNS)].round(DECIMALS)
+    table = table[list(TUNING_COLUMNS)]
     path = output_dir / "backtests" / TUNING_FILE
     write_csv(table, path)
     log.info("Wrote %s", path)
