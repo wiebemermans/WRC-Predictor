@@ -216,7 +216,7 @@ replaced by a later event. The driver is matched across events by `driver_key`, 
 
 | Column | Meaning | Source | Missing |
 |---|---|---|---|
-| `team_result_mean` | per (manufacturer, event) the mean `result_pct`; then the mean over the manufacturer's last `team_window` earlier events within the same era | `result_pct`, `manufacturer`, `era` | without manufacturer or history |
+| `team_result_mean` | per (manufacturer, era, start date) the mean `result_pct`; then the mean over the manufacturer's last `team_window` earlier team-events (dates) within the same era | `result_pct`, `manufacturer`, `era` | without manufacturer or history |
 | `team_points_mean` | the same for the mean `points` per car | `points` | same |
 | `team_pace_mean` | the same for the mean `pace_pct` | `pace_pct` | same |
 
@@ -252,7 +252,8 @@ found that the previous edition adds little beyond the championship.
 | `road_position_gravel` | `road_position_pct` on gravel events, 0.0 on every other surface (also a missing surface), even when the pct is missing | `road_order`, `surface` | only on gravel events without a road position |
 
 The gravel column lets a linear model learn that the first starters sweep the road clean on gravel
-and not on tarmac. The exploration found that the first full day often runs in championship order, so
+and not on tarmac. Only the surface `gravel` counts: a `mixed` rally (3 events in 2018-2026) is
+treated like the other surfaces, because its first leg can be either. The exploration found that the first full day often runs in championship order, so
 this group may add little beyond the championship; the log measures it.
 
 ### `shakedown`
