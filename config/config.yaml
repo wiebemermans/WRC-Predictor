@@ -1,6 +1,6 @@
 # Project configuration, read by the CLI (`uv run wrc ...`); `--config PATH` selects another file.
 # Unknown keys are rejected. The fields are described in docs/data_pipeline.md (seasons, api,
-# paths), docs/evaluation.md (backtest) and docs/usage.md (predict).
+# paths), docs/evaluation.md (backtest, model) and docs/usage.md (predict).
 
 seasons:
   first: 2018 # first season fetched by `wrc fetch`
@@ -21,3 +21,17 @@ backtest:
 predict:
   mode_a_model: championship # baseline for the prediction before the first stage (mode A)
   mode_b_model: current_order # baseline for the prediction after each completed stage (mode B)
+
+# The models of phase 7 (mode A), filled in from the tuning run: `wrc tune` prints this block for
+# `output/backtests/model_tuning.csv` (the best configuration per family on the validation events
+# and the family of the final model). Empty (no models) until then; a family key is one of ridge,
+# xgb_regressor, xgb_ranker and `final` must be one of the keys of `tuned`. Example:
+#
+# model:
+#   final: xgb_ranker
+#   tuned:
+#     ridge: {feature_set: kept, label: classified, params: {alpha: 10.0}, half_life: 2.0}
+#     xgb_regressor:
+#       {feature_set: kept, label: classified, params: {max_depth: 2, n_estimators: 100}}
+#     xgb_ranker:
+#       {feature_set: all, label: classified, params: {max_depth: 2, n_estimators: 100}}

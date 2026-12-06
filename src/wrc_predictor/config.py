@@ -1,8 +1,9 @@
-"""Project configuration from `config/config.yaml`: seasons, API client, paths, backtest, predict.
+"""Project configuration from `config/config.yaml`: seasons, API client, paths, backtest, predict,
+model.
 
 The CLI reads this file and passes the settings as explicit arguments to the library
 functions. Fields and defaults are described in `docs/data_pipeline.md` (data),
-`docs/evaluation.md` (backtest) and `docs/usage.md` (predict).
+`docs/evaluation.md` (backtest and models) and `docs/usage.md` (predict).
 """
 
 from __future__ import annotations
@@ -21,10 +22,12 @@ from pydantic import (
     ValidationError,
     ValidationInfo,
     field_validator,
+    model_validator,
 )
 
 from wrc_predictor.data.client import DEFAULT_BASE_URL, MIN_INTERVAL_SECONDS
 from wrc_predictor.models.baselines import MODE_A_BASELINES, MODE_B_BASELINES
+from wrc_predictor.models.specs import MODEL_FAMILIES, TUNING_LABEL, ModelSpec
 from wrc_predictor.paths import CONFIG_PATH, ROOT
 
 FIRST_SEASON = 2018
@@ -148,6 +151,62 @@ def _known_model(value: str, allowed: Mapping[str, object], name: str) -> str:
     return value
 
 
+class TunedModel(_Section):
+    """One tuned model of a family: what `wrc tune` selected (see `ModelSpec`)."""
+
+    feature_set: str = "all"
+    label: str = TUNING_LABEL
+    params: dict[str, Any] = Field(default_factory=dict)
+    half_life: float | None = None
+
+    def spec(self, family: str) -> ModelSpec:
+        return ModelSpec(
+            family,
+            feature_set=self.feature_set,
+            label=self.label,
+            params=self.params,
+            half_life=self.half_life,
+        )
+
+
+class ModelConfig(_Section):
+    """The chosen configuration per model family (`tuned`) and the family of the final model.
+
+    Empty until `wrc tune` has run; the section is then filled in by hand (see `config.yaml`).
+    """
+
+    tuned: dict[str, TunedModel] = Field(default_factory=dict)
+    final: str | None = None
+
+    @field_validator("tuned")
+    @classmethod
+    def _tuned_models_are_valid(cls, value: dict[str, TunedModel]) -> dict[str, TunedModel]:
+        for family, tuned in value.items():
+            if family not in MODEL_FAMILIES:
+                raise ValueError(
+                    f"Unknown model family {family!r}, choose from {list(MODEL_FAMILIES)}"
+                )
+            try:
+                tuned.spec(family)
+            except ValueError as error:
+                raise ValueError(f"{family}: {error}") from error
+        return value
+
+    @model_validator(mode="after")
+    def _final_is_tuned(self) -> ModelConfig:
+        if self.final is not None and self.final not in self.tuned:
+            raise ValueError(f"final ({self.final!r}) must be one of the tuned families")
+        return self
+
+    def specs(self) -> dict[str, ModelSpec]:
+        """The tuned models by family."""
+        return {family: tuned.spec(family) for family, tuned in self.tuned.items()}
+
+    def final_spec(self) -> ModelSpec | None:
+        """The final model, or None while no final model is chosen."""
+        return None if self.final is None else self.tuned[self.final].spec(self.final)
+
+
 class ProjectConfig(_Section):
     """The full configuration; every section has defaults."""
 
@@ -156,6 +215,7 @@ class ProjectConfig(_Section):
     paths: PathsConfig = Field(default_factory=PathsConfig)
     backtest: BacktestConfig = Field(default_factory=BacktestConfig)
     predict: PredictConfig = Field(default_factory=PredictConfig)
+    model: ModelConfig = Field(default_factory=ModelConfig)
 
 
 def _describe(error: dict[str, Any]) -> str:
