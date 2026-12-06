@@ -17,7 +17,6 @@ that are fixed per family, are rejected with the reason instead of being ignored
 """
 
 from collections.abc import Sequence
-from functools import cache
 from typing import Any
 
 import numpy as np
@@ -25,6 +24,7 @@ import pandas as pd
 import xgboost as xgb
 
 from wrc_predictor.models.common import FeaturePredictor, ranker_relevance
+from wrc_predictor.models.specs import check_positive_int, check_xgb_params
 
 DEFAULT_XGB_PARAMS: dict[str, Any] = {
     "learning_rate": 0.05,
@@ -33,36 +33,6 @@ DEFAULT_XGB_PARAMS: dict[str, Any] = {
     "random_state": 0,
     "n_jobs": 1,
 }
-
-# Not configurable, with the reason for the error message.
-FORBIDDEN_XGB_PARAMS = {
-    "objective": "the objective is fixed per model family",
-    "subsample": "row sampling depends on the number of threads and is not reproducible",
-    "sampling_method": "row sampling depends on the number of threads and is not reproducible",
-}
-
-
-@cache
-def xgb_parameter_names() -> frozenset[str]:
-    """All parameters XGBoost knows (the regressor and the ranker share the same set)."""
-    return frozenset(xgb.XGBRegressor().get_params()) | frozenset(xgb.XGBRanker().get_params())
-
-
-def check_xgb_params(params: dict[str, Any]) -> None:
-    """Reject forbidden and unknown parameters (e.g. typos) and non-scalar values."""
-    for name, value in params.items():
-        if name in FORBIDDEN_XGB_PARAMS:
-            raise ValueError(f"Parameter {name} is not allowed: {FORBIDDEN_XGB_PARAMS[name]}")
-        if name not in xgb_parameter_names():
-            raise ValueError(f"Unknown XGBoost parameter: {name}")
-        if not isinstance(value, bool | int | float | str):
-            raise ValueError(f"Parameter {name} must be a single number or word")
-
-
-def _positive_int(name: str, value: object) -> int:
-    if not isinstance(value, int) or isinstance(value, bool) or value < 1:
-        raise ValueError(f"{name} must be an integer of at least 1, got {value!r}")
-    return value
 
 
 class _XGBPredictor(FeaturePredictor):
@@ -86,8 +56,8 @@ class _XGBPredictor(FeaturePredictor):
         self.params: dict[str, Any] = {
             **DEFAULT_XGB_PARAMS,
             **params,
-            "max_depth": _positive_int("max_depth", max_depth),
-            "n_estimators": _positive_int("n_estimators", n_estimators),
+            "max_depth": check_positive_int("max_depth", max_depth),
+            "n_estimators": check_positive_int("n_estimators", n_estimators),
         }
         self._model: xgb.XGBModel | None = None
 

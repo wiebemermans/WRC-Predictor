@@ -11,9 +11,11 @@ from wrc_predictor.models.linear import RidgeFeaturePredictor
 from wrc_predictor.models.specs import (
     FAMILY_PARAMS,
     FEATURE_SETS,
+    FORBIDDEN_XGB_PARAMS,
     MODEL_FAMILIES,
     TUNING_HALF_LIVES,
     TUNING_LABEL,
+    XGB_PARAMETER_NAMES,
     ModelSpec,
 )
 from wrc_predictor.paths import ROOT
@@ -267,15 +269,59 @@ def test_config_and_ridge_specs_never_import_xgboost():
     assert _run(code) == "False"
 
 
-def test_a_boosting_spec_imports_xgboost_when_it_is_validated():
+def test_importing_the_cli_never_imports_xgboost():
+    code = "import sys\nimport wrc_predictor.cli\nprint('xgboost' in sys.modules)"
+    assert _run(code) == "False"
+
+
+def test_validating_any_spec_never_imports_xgboost():
     code = (
         "import sys\n"
         "from wrc_predictor.models.specs import ModelSpec\n"
+        "for family in ('xgb_regressor', 'xgb_ranker'):\n"
+        "    ModelSpec(family, params={'max_depth': 1, 'n_estimators': 1})\n"
         "assert 'xgboost' not in sys.modules\n"
-        "ModelSpec('xgb_ranker', params={'max_depth': 1, 'n_estimators': 1})\n"
+        "ModelSpec('xgb_ranker', params={'max_depth': 1, 'n_estimators': 1}).predictor()\n"
         "print('xgboost' in sys.modules)"
     )
     assert _run(code) == "True"
+
+
+def test_loading_a_config_with_all_three_families_never_imports_xgboost(tmp_path):
+    path = tmp_path / "config.yaml"
+    path.write_text(
+        "model:\n"
+        "  final: xgb_ranker\n"
+        "  tuned:\n"
+        "    ridge: {feature_set: kept, params: {alpha: 10.0}, half_life: 2.0}\n"
+        "    xgb_regressor: {params: {max_depth: 2, n_estimators: 100}}\n"
+        "    xgb_ranker: {feature_set: base, params: {max_depth: 1, n_estimators: 50}}\n",
+        encoding="utf-8",
+    )
+    code = (
+        "import sys\n"
+        "from pathlib import Path\n"
+        "from wrc_predictor.config import load_config\n"
+        "config = load_config(Path(sys.argv[1]))\n"
+        "assert len(config.model.specs()) == 3 and config.model.final_spec() is not None\n"
+        "print('xgboost' in sys.modules)"
+    )
+    result = subprocess.run(
+        [sys.executable, "-I", "-c", code, str(path)],
+        capture_output=True,
+        text=True,
+        check=True,
+        cwd=ROOT,
+    )
+    assert result.stdout.strip() == "False"
+
+
+def test_the_static_xgboost_parameter_names_are_the_installed_ones():
+    import xgboost as xgb
+
+    live = set(xgb.XGBRegressor().get_params()) | set(xgb.XGBRanker().get_params())
+    assert XGB_PARAMETER_NAMES == live
+    assert set(FORBIDDEN_XGB_PARAMS) <= XGB_PARAMETER_NAMES
 
 
 # --- consistency with the committed feature experiment log -------------------------------------

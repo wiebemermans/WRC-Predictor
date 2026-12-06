@@ -1,3 +1,4 @@
+import json
 import shutil
 from pathlib import Path
 
@@ -7,11 +8,16 @@ import pytest
 from event_builder import EventBuilder, frame
 
 from wrc_predictor.data import store
+from wrc_predictor.evaluation import model_selection
 from wrc_predictor.evaluation.backtest import (
     DECIMALS,
+    PERIODS,
+    RESULT_COLUMNS,
+    SUMMARY_COLUMNS,
     VALIDATION_LAST_SEASON,
     EventFrames,
     run_backtest,
+    run_baseline_backtest,
 )
 from wrc_predictor.evaluation.compare import paired_differences
 from wrc_predictor.evaluation.frames import LABEL_COLUMNS, MODE_A_COLUMNS
@@ -21,11 +27,23 @@ from wrc_predictor.evaluation.model_selection import (
     FEATURES_LOG_FILE,
     HALF_LIVES,
     INSTRUMENT_ALPHA,
+    INTERPRETATION_FILE,
+    MODELS_RESULT_FILE,
+    MODELS_SUMMARY_FILE,
+    SUMMARY_PAIRED_COLUMNS,
+    TUNING_COLUMNS,
+    TUNING_FILE,
     choose_label,
     feature_event_frames,
     kept_groups,
     run_feature_backtest,
     run_feature_experiments,
+    run_model_backtest,
+    run_model_tuning,
+    select_final_model,
+    select_tuned_models,
+    tuned_spec,
+    tuning_candidates,
 )
 from wrc_predictor.features.build import (
     BASE_GROUP,
@@ -37,7 +55,15 @@ from wrc_predictor.features.build import (
 )
 from wrc_predictor.features.inputs import FeatureInputs, load_feature_inputs
 from wrc_predictor.models.baselines import MODE_A_BASELINES, ChampionshipBaseline
+from wrc_predictor.models.interpret import IMPORTANCE_COLUMNS, feature_importance
 from wrc_predictor.models.linear import RidgeFeaturePredictor
+from wrc_predictor.models.specs import (
+    FEATURE_SETS,
+    MODEL_FAMILIES,
+    TUNING_HALF_LIVES,
+    TUNING_LABEL,
+    ModelSpec,
+)
 
 SEASONS = range(2018, 2025)
 FIRST_SEASON = 2019
@@ -495,3 +521,551 @@ def test_ridge_on_the_championship_rank_scores_like_the_baseline_in_the_backtest
     ranks = results.pivot(index="event_id", columns="model", values="position_score")
     assert ranks["ridge"].equals(ranks["championship"])
     assert isinstance(frames[0], EventFrames)
+
+
+# --- the tuning candidates --------------------------------------------------------------------
+
+
+def test_the_candidates_are_the_132_specs_of_the_grid():
+    candidates = tuning_candidates()
+    names = [spec.name for spec in candidates]
+
+    assert len(candidates) == 132
+    assert len(set(names)) == 132
+    families = [spec.family for spec in candidates]
+    assert [families.count(family) for family in MODEL_FAMILIES] == [24, 54, 54]
+    assert families == sorted(families, key=MODEL_FAMILIES.index)  # grouped in family order
+    assert {spec.label for spec in candidates} == {TUNING_LABEL}
+    assert {spec.half_life for spec in candidates} == set(TUNING_HALF_LIVES)
+    assert {spec.feature_set for spec in candidates} == set(FEATURE_SETS)
+    assert {spec.params["alpha"] for spec in candidates if spec.family == "ridge"} == {
+        0.1,
+        1,
+        10,
+        100,
+    }
+    for family in ("xgb_regressor", "xgb_ranker"):
+        grid = {
+            (spec.params["max_depth"], spec.params["n_estimators"])
+            for spec in candidates
+            if spec.family == family
+        }
+        assert grid == {(d, n) for d in (1, 2, 3) for n in (50, 100, 300)}
+    assert {"ridge_a0.1_base", "ridge_a100_all_h2", "xgb_ranker_d3_n300_kept_h2"} <= set(names)
+    assert not set(names) & set(MODE_A_BASELINES)
+
+
+# --- the selection rules on handmade tuning frames --------------------------------------------
+
+
+def tuning_frame(*rows):
+    """Tuning rows from (model, score, features, params, half_life, mae) tuples of one family;
+    the family is the model name up to the first digit-bearing part (given by `family_of`)."""
+    records = [
+        {
+            "model": model,
+            "family": family_of(model),
+            "feature_set": "x",
+            "params": json.dumps(params, sort_keys=True),
+            "half_life": half_life,
+            "features": features,
+            "position_score": score,
+            "mae": mae,
+        }
+        for model, score, features, params, half_life, mae in rows
+    ]
+    return pd.DataFrame(records)
+
+
+def family_of(model):
+    return next(family for family in MODEL_FAMILIES if model.startswith(family))
+
+
+def row(model, score=50.0, features=10, params=None, half_life=None, mae=1.0):
+    return (model, score, features, params or {}, half_life, mae)
+
+
+def test_the_best_position_score_wins_per_family():
+    tuning = tuning_frame(
+        row("ridge_a", 50.0, params={"alpha": 1.0}),
+        row("ridge_b", 52.5, params={"alpha": 1.0}),
+        row("xgb_ranker_a", 40.0, params={"max_depth": 1, "n_estimators": 50}),
+        row("xgb_ranker_b", 39.0, params={"max_depth": 1, "n_estimators": 50}),
+        row("xgb_regressor_a", 45.0, params={"max_depth": 1, "n_estimators": 50}),
+    )
+    assert select_tuned_models(tuning) == {
+        "ridge": "ridge_b",
+        "xgb_regressor": "xgb_regressor_a",
+        "xgb_ranker": "xgb_ranker_a",
+    }
+    assert list(select_tuned_models(tuning)) == list(MODEL_FAMILIES)
+
+
+def test_a_difference_below_the_rounding_is_a_tie():
+    tuning = tuning_frame(
+        row("ridge_a", 50.0000004, features=20, params={"alpha": 1.0}),
+        row("ridge_b", 50.0, features=10, params={"alpha": 1.0}),
+    )
+    assert select_tuned_models(tuning) == {"ridge": "ridge_b"}  # the tie goes to fewer features
+
+
+XGB_SMALL = {"max_depth": 1, "n_estimators": 50}
+
+
+@pytest.mark.parametrize(
+    ("simpler", "other"),
+    [
+        # Each pair has the same score; the simpler row is listed second so that order is no help.
+        (
+            row("xgb_ranker_z", features=3, params=XGB_SMALL),
+            row("xgb_ranker_a", features=13, params=XGB_SMALL),
+        ),
+        (
+            row("xgb_ranker_z", params={"max_depth": 1, "n_estimators": 300}),
+            row("xgb_ranker_a", params={"max_depth": 2, "n_estimators": 50}),
+        ),
+        (
+            row("xgb_ranker_z", params={"max_depth": 2, "n_estimators": 50}),
+            row("xgb_ranker_a", params={"max_depth": 2, "n_estimators": 100}),
+        ),
+        (
+            row("ridge_z", params={"alpha": 100.0}),
+            row("ridge_a", params={"alpha": 10.0}),
+        ),
+        (
+            row("ridge_z", params={"alpha": 1.0}, half_life=None),
+            row("ridge_a", params={"alpha": 1.0}, half_life=2.0),
+        ),
+        (
+            row("ridge_a", params={"alpha": 1.0}),
+            row("ridge_b", params={"alpha": 1.0}),
+        ),
+    ],
+)
+def test_ties_go_to_the_simpler_model(simpler, other):
+    family = family_of(simpler[0])
+    for rows in ([simpler, other], [other, simpler]):
+        assert select_tuned_models(tuning_frame(*rows)) == {family: simpler[0]}
+
+
+def test_a_tie_break_earlier_in_the_list_beats_a_later_one():
+    tuning = tuning_frame(
+        row("xgb_regressor_deep", features=3, params={"max_depth": 3, "n_estimators": 300}),
+        row("xgb_regressor_wide", features=13, params={"max_depth": 1, "n_estimators": 50}),
+    )
+    assert select_tuned_models(tuning) == {"xgb_regressor": "xgb_regressor_deep"}
+    tuning = tuning_frame(
+        row("ridge_h2", params={"alpha": 10.0}, half_life=2.0),
+        row("ridge_flat", params={"alpha": 1.0}, half_life=None),
+    )
+    assert select_tuned_models(tuning) == {"ridge": "ridge_h2"}  # a larger alpha comes first
+
+
+def test_baselines_and_unscored_models_are_not_selected():
+    tuning = tuning_frame(
+        row("ridge_a", 40.0, params={"alpha": 1.0}),
+        row("ridge_nan", np.nan, params={"alpha": 1.0}),
+    )
+    baseline = pd.DataFrame(
+        [{"model": "championship", "family": "baseline", "params": "", "position_score": 99.0}]
+    )
+    both = pd.concat([tuning, baseline], ignore_index=True)
+    assert select_tuned_models(both) == {"ridge": "ridge_a"}
+    assert select_tuned_models(both.iloc[:0]) == {}
+
+
+TUNED = {"ridge": "ridge_x", "xgb_regressor": "regressor_x", "xgb_ranker": "ranker_x"}
+
+
+def final_frame(scores, maes):
+    return pd.DataFrame({"model": list(TUNED.values()), "position_score": scores, "mae": maes})
+
+
+def test_the_final_family_has_the_highest_position_score():
+    assert select_final_model(final_frame([50.0, 52.0, 51.0], [3.0, 3.5, 2.0]), TUNED) == (
+        "xgb_regressor"
+    )
+
+
+def test_the_final_family_on_a_tie_has_the_lower_mae_then_the_family_order():
+    tie = [50.0, 50.0000004, 50.0]  # equal after rounding
+    assert select_final_model(final_frame(tie, [3.0, 2.5, 2.0]), TUNED) == "xgb_ranker"
+    assert select_final_model(final_frame(tie, [3.0, 2.0, 2.0]), TUNED) == "xgb_regressor"
+    assert select_final_model(final_frame(tie, [2.0, 2.0, 2.0]), TUNED) == "ridge"
+    assert select_final_model(final_frame(tie, [2.0, 2.0, 2.0]), {"xgb_ranker": "ranker_x"}) == (
+        "xgb_ranker"
+    )
+
+
+def test_the_final_family_needs_tuned_models_that_are_in_the_tuning():
+    with pytest.raises(ValueError, match="at least one"):
+        select_final_model(final_frame([1.0, 2.0, 3.0], [1.0, 1.0, 1.0]), {})
+    with pytest.raises(ValueError, match="lacks the models .*nope"):
+        select_final_model(final_frame([1.0, 2.0, 3.0], [1.0, 1.0, 1.0]), {"ridge": "nope"})
+
+
+def test_tuned_spec_rebuilds_the_spec_of_a_row():
+    spec = ModelSpec(
+        "xgb_ranker", "kept", params={"max_depth": 2, "n_estimators": 50}, half_life=2.0
+    )
+    plain = ModelSpec("ridge", "base", params={"alpha": 0.1})
+    tuning = pd.DataFrame(
+        [
+            {
+                "model": s.name,
+                "family": s.family,
+                "feature_set": s.feature_set,
+                "label": s.label,
+                "params": json.dumps(dict(s.params), sort_keys=True),
+                "half_life": np.nan if s.half_life is None else s.half_life,
+            }
+            for s in (spec, plain)
+        ]
+    )
+    assert tuned_spec(tuning, spec.name) == spec
+    assert tuned_spec(tuning, plain.name) == plain
+
+
+# --- the tuning run ---------------------------------------------------------------------------
+
+SMALL = [
+    ModelSpec("ridge", "base", params={"alpha": 1.0}),
+    ModelSpec("ridge", "kept", params={"alpha": 10.0}, half_life=2.0),
+    ModelSpec("xgb_regressor", "base", params={"max_depth": 1, "n_estimators": 5}),
+    ModelSpec("xgb_ranker", "kept", params={"max_depth": 2, "n_estimators": 5}, half_life=2.0),
+]
+VALIDATION_EVENTS = len(VALIDATION_SEASONS) * len(EVENT_PLAN)
+# The rows of the tuning: by family order, then by name (a string sort: a10 comes before a1_).
+SMALL_ORDER = sorted(SMALL, key=lambda spec: (MODEL_FAMILIES.index(spec.family), spec.name))
+
+
+@pytest.fixture(scope="module")
+def tuning(tables_dir, tmp_path_factory) -> tuple[pd.DataFrame, Path]:
+    output = tmp_path_factory.mktemp("tuning")
+    table = run_model_tuning(tables_dir, output, FIRST_SEASON, SMALL)
+    return table, output / "backtests"
+
+
+def validation_results(inputs, specs):
+    """The results of the baselines and `specs` on the validation events, run directly."""
+    frames = feature_event_frames(inputs, last_season=VALIDATION_LAST_SEASON)
+    factories = {**MODE_A_BASELINES, **{spec.name: spec.factory() for spec in specs}}
+    return run_backtest(frames, factories, {}, FIRST_SEASON)
+
+
+def test_tuning_has_the_columns_and_the_rows_in_order(tuning):
+    table, _ = tuning
+    assert tuple(table.columns) == TUNING_COLUMNS
+    assert [spec.name for spec in SMALL_ORDER][:2] == ["ridge_a10_kept_h2", "ridge_a1_base"]
+    assert table["model"].tolist() == [*BASELINE_NAMES, *(spec.name for spec in SMALL_ORDER)]
+    assert table["family"].tolist() == [*["baseline"] * 4, *(spec.family for spec in SMALL_ORDER)]
+
+
+def test_tuning_rows_are_sorted_by_family_then_name_whatever_the_candidate_order(
+    tables_dir, tuning, tmp_path
+):
+    table, _ = tuning
+    shuffled = run_model_tuning(tables_dir, tmp_path, FIRST_SEASON, SMALL[::-1])
+    assert shuffled["model"].tolist()[4:] == [spec.name for spec in SMALL_ORDER]
+    pd.testing.assert_frame_equal(shuffled, table)
+
+
+def test_tuning_describes_each_model(tuning):
+    table, _ = tuning
+    rows = table.set_index("model")
+    for name in BASELINE_NAMES:
+        assert rows.loc[
+            name, ["family", "feature_set", "label", "params", "features"]
+        ].tolist() == [
+            "baseline",
+            "",
+            "",
+            "",
+            0,
+        ]
+        assert not rows.loc[name, ["selected", "final"]].any()
+    for spec in SMALL:
+        described = rows.loc[spec.name]
+        assert described["feature_set"] == spec.feature_set
+        assert described["label"] == TUNING_LABEL
+        assert json.loads(described["params"]) == dict(spec.params)
+        assert described["features"] == len(spec.feature_columns())
+        if spec.half_life is None:
+            assert pd.isna(described["half_life"])
+        else:
+            assert described["half_life"] == spec.half_life
+    assert rows.loc["ridge_a10_kept_h2", "params"] == '{"alpha": 10.0}'
+    assert rows.loc[SMALL[2].name, "params"] == '{"max_depth": 1, "n_estimators": 5}'
+
+
+def test_tuning_scores_the_validation_events_only(tuning):
+    table, _ = tuning
+    assert (table["events"] == VALIDATION_EVENTS).all()
+    assert VALIDATION_EVENTS < len(SEASONS) * len(EVENT_PLAN)
+    assert not any("holdout" in column for column in table.columns)
+
+
+def test_tuning_means_and_paired_columns_come_from_one_backtest(inputs, tuning):
+    table, _ = tuning
+    rows = table.set_index("model")
+    results = validation_results(inputs, SMALL)
+    paired = paired_differences(results, "championship").set_index("model")
+    for name in [*BASELINE_NAMES, *(spec.name for spec in SMALL)]:
+        part = results[results["model"] == name]
+        for column in ("mae", "spearman", "winner_hit", "podium_overlap", "position_score"):
+            assert rows.loc[name, column] == round(part[column].mean(), DECIMALS)
+        if name == "championship":
+            assert rows.loc[name, ["better", "worse"]].isna().all()
+            assert pd.isna(rows.loc[name, "delta_score_vs_championship"])
+            continue
+        assert rows.loc[name, "delta_score_vs_championship"] == round(
+            paired.loc[name, "delta_score"], DECIMALS
+        )
+        assert rows.loc[name, "delta_mae_vs_championship_se"] == round(
+            paired.loc[name, "delta_mae_se"], DECIMALS
+        )
+        assert rows.loc[name, "better"] == paired.loc[name, "better"]
+        assert rows.loc[name, "worse"] == paired.loc[name, "worse"]
+
+
+def test_tuning_marks_the_family_winners_and_the_final_model(tuning):
+    table, _ = tuning
+    tuned = select_tuned_models(table)
+    final = select_final_model(table, tuned)
+    assert set(tuned) == set(MODEL_FAMILIES)
+    assert set(table.loc[table["selected"], "model"]) == set(tuned.values())
+    assert table["selected"].sum() == len(MODEL_FAMILIES)
+    assert table.loc[table["final"], "model"].tolist() == [tuned[final]]
+    assert table["selected"].dtype == table["final"].dtype == bool
+    assert table.loc[table["final"], "selected"].all()
+
+
+def test_the_tuning_file_holds_the_table(tuning):
+    table, folder = tuning
+    path = folder / TUNING_FILE
+    written = pd.read_csv(path, keep_default_na=False)
+    assert tuple(written.columns) == TUNING_COLUMNS
+    assert written["model"].tolist() == table["model"].tolist()
+    assert written["selected"].tolist() == table["selected"].tolist()
+    assert b"\r" not in path.read_bytes()
+    reread = pd.read_csv(path)
+    # The selection rules give the same answer from the file as from the table in memory.
+    assert select_tuned_models(reread) == select_tuned_models(table)
+
+
+def test_a_tuning_rerun_writes_an_identical_file(tables_dir, tuning, tmp_path):
+    _, folder = tuning
+    run_model_tuning(tables_dir, tmp_path, FIRST_SEASON, SMALL)
+    assert (tmp_path / "backtests" / TUNING_FILE).read_bytes() == (
+        folder / TUNING_FILE
+    ).read_bytes()
+
+
+def test_the_holdout_tables_do_not_change_the_tuning(tables_dir, tuning, tmp_path):
+    _, folder = tuning
+    pruned = tmp_path / "pruned"
+    shutil.copytree(tables_dir, pruned)
+    for path in [*pruned.rglob("2024"), *pruned.rglob("2024.parquet")]:
+        shutil.rmtree(path) if path.is_dir() else path.unlink()
+    assert not list(pruned.rglob("*2024*"))
+
+    run_model_tuning(pruned, tmp_path / "out", FIRST_SEASON, SMALL)
+    written = tmp_path / "out" / "backtests" / TUNING_FILE
+    assert written.read_bytes() == (folder / TUNING_FILE).read_bytes()
+
+
+def test_the_tuning_uses_the_candidates_of_the_grid_by_default(tables_dir, tmp_path, monkeypatch):
+    monkeypatch.setattr(model_selection, "tuning_candidates", lambda: SMALL[:1])
+    table = run_model_tuning(tables_dir, tmp_path, FIRST_SEASON)
+    assert table["model"].tolist() == [*BASELINE_NAMES, SMALL[0].name]
+
+
+def test_the_tuning_without_candidates_selects_nothing(tables_dir, tmp_path):
+    table = run_model_tuning(tables_dir, tmp_path, FIRST_SEASON, [])
+    assert table["model"].tolist() == BASELINE_NAMES
+    assert not table[["selected", "final"]].any().any()
+
+
+def test_candidate_names_must_be_unique(tables_dir, tmp_path):
+    with pytest.raises(ValueError, match="not unique"):
+        run_model_tuning(tables_dir, tmp_path, FIRST_SEASON, [SMALL[0], SMALL[0]])
+    assert not (tmp_path / "backtests").exists()
+
+
+def test_tuning_needs_a_validation_event_to_score(tables_dir, tmp_path):
+    with pytest.raises(ValueError, match="No event"):
+        run_model_tuning(tables_dir, tmp_path, 2024, SMALL)
+
+
+# --- the model comparison ---------------------------------------------------------------------
+
+MODELS = {
+    "ridge": SMALL[1],
+    "xgb_regressor": SMALL[2],
+    "xgb_ranker": SMALL[3],
+}
+
+
+@pytest.fixture(scope="module")
+def comparison(tables_dir, tmp_path_factory) -> tuple[pd.DataFrame, pd.DataFrame, Path]:
+    output = tmp_path_factory.mktemp("comparison")
+    results, summary = run_model_backtest(tables_dir, output, FIRST_SEASON, MODELS)
+    return results, summary, output / "backtests"
+
+
+def test_the_comparison_scores_the_holdout_too(comparison):
+    results, _, _ = comparison
+    assert set(results["mode"]) == {"A"}
+    assert set(results["period"]) == {"validation", "holdout"}
+    assert sorted(results["season"].unique()) == list(range(FIRST_SEASON, 2025))
+    assert set(results["model"]) == {*BASELINE_NAMES, *(spec.name for spec in MODELS.values())}
+    assert (results.groupby("model")["event_id"].nunique() == (2025 - FIRST_SEASON) * 2).all()
+    assert list(results.columns) == list(RESULT_COLUMNS)
+
+
+def test_the_baseline_rows_are_those_of_the_baseline_backtest(tables_dir, comparison, tmp_path):
+    results, _, _ = comparison
+    baseline_results, _ = run_baseline_backtest(tables_dir, tmp_path, FIRST_SEASON)
+    expected = baseline_results[baseline_results["mode"] == "A"].reset_index(drop=True)
+    found = results[results["model"].isin(BASELINE_NAMES)].reset_index(drop=True)
+    pd.testing.assert_frame_equal(found, expected)
+
+
+def test_the_validation_rows_of_a_model_are_its_tuning_row(tuning, comparison):
+    table, _ = tuning
+    _, summary, _ = comparison
+    rows = table.set_index("model")
+    validation = summary[summary["period"] == "validation"].set_index("model")
+    for name in [*BASELINE_NAMES, *(spec.name for spec in MODELS.values())]:
+        assert validation.loc[name, "events"] == rows.loc[name, "events"]
+        for column in ("mae", "spearman", "winner_hit", "podium_overlap", "position_score"):
+            assert validation.loc[name, column] == rows.loc[name, column]
+        for column in ("delta_score_vs_championship", "delta_mae_vs_championship_se"):
+            assert validation.loc[name, column] == pytest.approx(
+                rows.loc[name, column], nan_ok=True
+            )
+
+
+def test_the_summary_has_a_row_per_model_and_period_with_the_paired_columns(comparison):
+    results, summary, _ = comparison
+    assert list(summary.columns) == [*SUMMARY_COLUMNS, *SUMMARY_PAIRED_COLUMNS]
+    assert set(summary["mode"]) == {"A"} and set(summary["group"]) == {"all"}
+    assert len(summary) == len(set(results["model"])) * 3
+    assert set(summary["period"]) == set(PERIODS)
+
+    for period in PERIODS:
+        part = results if period == "all" else results[results["period"] == period]
+        paired = paired_differences(part, "championship").set_index("model")
+        rows = summary[summary["period"] == period].set_index("model")
+        assert rows["events"].nunique() == 1
+        assert rows.loc["championship", list(SUMMARY_PAIRED_COLUMNS)].isna().all()
+        for name in paired.index:
+            assert rows.loc[name, "delta_score_vs_championship"] == round(
+                paired.loc[name, "delta_score"], DECIMALS
+            )
+            assert rows.loc[name, "delta_score_vs_championship_se"] == round(
+                paired.loc[name, "delta_score_se"], DECIMALS
+            )
+            assert rows.loc[name, "delta_mae_vs_championship"] == round(
+                paired.loc[name, "delta_mae"], DECIMALS
+            )
+            assert rows.loc[name, "better"] == paired.loc[name, "better"]
+            assert rows.loc[name, "worse"] == paired.loc[name, "worse"]
+    holdout = summary[(summary["period"] == "holdout") & (summary["model"] == "championship")]
+    assert holdout["events"].item() == 2  # the two events of 2024
+
+
+def test_the_comparison_files_hold_the_results_the_summary_and_the_interpretation(comparison):
+    results, summary, folder = comparison
+    written_results = pd.read_csv(folder / MODELS_RESULT_FILE)
+    written_summary = pd.read_csv(folder / MODELS_SUMMARY_FILE)
+    assert len(written_results) == len(results)
+    assert list(written_summary.columns) == list(summary.columns)
+    assert len(written_summary) == len(summary)
+    assert list(pd.read_csv(folder / INTERPRETATION_FILE).columns) == [
+        "model",
+        *IMPORTANCE_COLUMNS,
+    ]
+    for name in (MODELS_RESULT_FILE, MODELS_SUMMARY_FILE, INTERPRETATION_FILE):
+        assert b"\r" not in (folder / name).read_bytes()
+
+
+def test_a_comparison_rerun_writes_identical_files(tables_dir, comparison, tmp_path):
+    _, _, folder = comparison
+    run_model_backtest(tables_dir, tmp_path, FIRST_SEASON, MODELS)
+    for name in (MODELS_RESULT_FILE, MODELS_SUMMARY_FILE, INTERPRETATION_FILE):
+        assert (tmp_path / "backtests" / name).read_bytes() == (folder / name).read_bytes()
+
+
+def test_the_order_of_the_given_models_does_not_matter(tables_dir, comparison, tmp_path):
+    _, _, folder = comparison
+    reversed_models = dict(reversed(list(MODELS.items())))
+    run_model_backtest(tables_dir, tmp_path, FIRST_SEASON, reversed_models)
+    for name in (MODELS_RESULT_FILE, MODELS_SUMMARY_FILE, INTERPRETATION_FILE):
+        assert (tmp_path / "backtests" / name).read_bytes() == (folder / name).read_bytes()
+
+
+def test_the_interpretation_is_the_fit_on_all_stored_events(inputs, comparison):
+    _, _, folder = comparison
+    written = pd.read_csv(folder / INTERPRETATION_FILE)
+    assert written["model"].drop_duplicates().tolist() == [s.name for s in MODELS.values()]
+    frames = feature_event_frames(inputs)
+    data = pd.concat([frame_.mode_a for frame_ in frames], ignore_index=True)
+    last = frames[-1]
+    assert last.season == 2024
+
+    for spec in MODELS.values():
+        part = written[written["model"] == spec.name]
+        assert part["feature"].tolist() == spec.feature_columns()
+        predictor = spec.predictor().fit(data)
+        expected = feature_importance(
+            predictor, data, start_date=last.start_date + pd.Timedelta(days=1), season=last.season
+        )
+        pd.testing.assert_frame_equal(
+            part.drop(columns="model").reset_index(drop=True),
+            expected.astype({c: "float64" for c in IMPORTANCE_COLUMNS[1:]}).round(DECIMALS),
+            check_exact=False,
+        )
+    # The last event is part of the fit: a fit that stops at its start date differs.
+    ridge = MODELS["ridge"]
+    before = feature_importance(
+        ridge.predictor().fit(data), data, start_date=last.start_date, season=last.season
+    )
+    ridge_part = written[written["model"] == ridge.name]
+    assert not np.allclose(ridge_part["coefficient"], before["coefficient"])
+
+
+def test_the_interpretation_columns_follow_the_family(comparison):
+    _, _, folder = comparison
+    written = pd.read_csv(folder / INTERPRETATION_FILE)
+    ridge = written[written["model"] == MODELS["ridge"].name]
+    assert ridge["coefficient"].notna().all()
+    assert ridge[["gain_share", "mean_abs_shap"]].isna().all().all()
+    for family in ("xgb_regressor", "xgb_ranker"):
+        boosted = written[written["model"] == MODELS[family].name]
+        assert boosted["coefficient"].isna().all()
+        assert boosted["mean_abs_shap"].notna().all()
+        assert boosted["gain_share"].sum() == pytest.approx(1.0, abs=1e-4)
+
+
+def test_the_comparison_without_holdout_tables_has_no_holdout_rows(tables_dir, tmp_path):
+    pruned = tmp_path / "pruned"
+    shutil.copytree(tables_dir, pruned)
+    for path in [*pruned.rglob("2024"), *pruned.rglob("2024.parquet")]:
+        shutil.rmtree(path) if path.is_dir() else path.unlink()
+
+    results, summary = run_model_backtest(
+        pruned, tmp_path / "out", FIRST_SEASON, {"ridge": MODELS["ridge"]}
+    )
+    assert set(results["period"]) == {"validation"}
+    assert set(summary["period"]) == {"validation", "all"}
+    assert len(summary) == 5 * 2
+
+
+def test_the_comparison_needs_models_with_distinct_names(tables_dir, tmp_path):
+    with pytest.raises(ValueError, match="at least one model"):
+        run_model_backtest(tables_dir, tmp_path, FIRST_SEASON, {})
+    twin = {"ridge": SMALL[1], "also_ridge": SMALL[1]}
+    with pytest.raises(ValueError, match="not unique"):
+        run_model_backtest(tables_dir, tmp_path, FIRST_SEASON, twin)
+    assert not (tmp_path / "backtests").exists()

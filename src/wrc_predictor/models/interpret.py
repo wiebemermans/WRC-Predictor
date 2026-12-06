@@ -4,12 +4,16 @@
 trained on the rows that started strictly before that event (``FeaturePredictor.fitted_model_for``).
 """
 
+from typing import TYPE_CHECKING
+
 import numpy as np
 import pandas as pd
-import xgboost as xgb
 from sklearn.pipeline import Pipeline
 
 from wrc_predictor.models.common import FeaturePredictor
+
+if TYPE_CHECKING:  # XGBoost is imported only when a boosting model is explained (it is slow)
+    import xgboost as xgb
 
 IMPORTANCE_COLUMNS = ["feature", "gain_share", "mean_abs_shap", "coefficient"]
 
@@ -66,8 +70,10 @@ def feature_importance(
 
 
 def _boosting_importance(
-    booster: xgb.Booster, features: pd.DataFrame, columns: list[str]
+    booster: "xgb.Booster", features: pd.DataFrame, columns: list[str]
 ) -> tuple[np.ndarray, np.ndarray]:
+    import xgboost as xgb
+
     gain = booster.get_score(importance_type="total_gain")
     total = sum(gain.values())
     shares = np.array([gain.get(column, 0.0) / total if total > 0 else 0.0 for column in columns])

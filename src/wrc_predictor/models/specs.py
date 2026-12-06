@@ -5,8 +5,10 @@ A ``ModelSpec`` is the unit the tuning compares, the configuration (`config/conf
 setting, used as the model name in every result file) and supplies fresh predictors per fold.
 
 The model classes are resolved lazily: ``wrc_predictor.config`` imports this module, and XGBoost
-is only imported (it takes a moment) when a spec of a boosting family is validated or built, never
-at ``wrc`` start-up with a configuration that has no such model.
+is only imported (it takes a moment) when a predictor of a boosting family is built, never when a
+spec is validated and so never at ``wrc`` start-up, whatever the configuration holds. The XGBoost
+parameters are therefore validated against a static list (``XGB_PARAMETER_NAMES``) that a test
+compares with the installed XGBoost.
 """
 
 from collections.abc import Callable, Mapping
@@ -40,6 +42,61 @@ FEATURE_SETS: dict[str, tuple[str, ...]] = {
 TUNING_LABEL = "classified"
 TUNING_HALF_LIVES: tuple[float | None, ...] = (None, 2.0)
 
+# The parameters of `xgboost.XGBRegressor` and `xgboost.XGBRanker` (the union of their
+# `get_params()`), listed here so that validating a spec does not import XGBoost; a test compares
+# the list with the installed version, so an upgrade cannot drift silently.
+XGB_PARAMETER_NAMES = frozenset(
+    {
+        "base_score",
+        "booster",
+        "callbacks",
+        "colsample_bylevel",
+        "colsample_bynode",
+        "colsample_bytree",
+        "device",
+        "early_stopping_rounds",
+        "enable_categorical",
+        "eval_metric",
+        "feature_types",
+        "feature_weights",
+        "gamma",
+        "grow_policy",
+        "importance_type",
+        "interaction_constraints",
+        "learning_rate",
+        "max_bin",
+        "max_cat_threshold",
+        "max_cat_to_onehot",
+        "max_delta_step",
+        "max_depth",
+        "max_leaves",
+        "min_child_weight",
+        "missing",
+        "monotone_constraints",
+        "multi_strategy",
+        "n_estimators",
+        "n_jobs",
+        "num_parallel_tree",
+        "objective",
+        "random_state",
+        "reg_alpha",
+        "reg_lambda",
+        "sampling_method",
+        "scale_pos_weight",
+        "subsample",
+        "tree_method",
+        "validate_parameters",
+        "verbosity",
+    }
+)
+
+# Not configurable, with the reason for the error message.
+FORBIDDEN_XGB_PARAMS = {
+    "objective": "the objective is fixed per model family",
+    "subsample": "row sampling depends on the number of threads and is not reproducible",
+    "sampling_method": "row sampling depends on the number of threads and is not reproducible",
+}
+
 _NAME_ABBREVIATIONS = {"alpha": "a", "max_depth": "d", "n_estimators": "n"}
 
 
@@ -57,6 +114,24 @@ def _resolve(family: str) -> Callable[..., FeaturePredictor]:
     }[family]
 
 
+def check_xgb_params(params: Mapping[str, Any]) -> None:
+    """Reject forbidden and unknown parameters (e.g. typos) and non-scalar values."""
+    for name, value in params.items():
+        if name in FORBIDDEN_XGB_PARAMS:
+            raise ValueError(f"Parameter {name} is not allowed: {FORBIDDEN_XGB_PARAMS[name]}")
+        if name not in XGB_PARAMETER_NAMES:
+            raise ValueError(f"Unknown XGBoost parameter: {name}")
+        if not isinstance(value, bool | int | float | str):
+            raise ValueError(f"Parameter {name} must be a single number or word")
+
+
+def check_positive_int(name: str, value: object) -> int:
+    """`value` as an int of at least 1 (a bool is not accepted)."""
+    if not isinstance(value, int) or isinstance(value, bool) or value < 1:
+        raise ValueError(f"{name} must be an integer of at least 1, got {value!r}")
+    return value
+
+
 def _check_params(family: str, params: Mapping[str, Any]) -> None:
     missing = sorted(FAMILY_PARAMS[family].difference(params))
     if missing:
@@ -68,9 +143,9 @@ def _check_params(family: str, params: Mapping[str, Any]) -> None:
         if isinstance(params["alpha"], bool) or not isinstance(params["alpha"], int | float):
             raise ValueError(f"alpha must be a number, got {params['alpha']!r}")
     else:
-        from wrc_predictor.models.boosting import check_xgb_params
-
-        check_xgb_params(dict(params))
+        check_xgb_params(params)
+        for name in sorted(FAMILY_PARAMS[family]):
+            check_positive_int(name, params[name])
 
 
 def _number(value: float) -> str:
@@ -111,8 +186,8 @@ class ModelSpec:
         params = dict(sorted(self.params.items()))
         _check_params(self.family, params)
         object.__setattr__(self, "params", MappingProxyType(params))
-        # Builds a predictor, so the values are checked by the model itself (alpha, max_depth, ...).
-        self.predictor()
+        if self.family == "ridge":  # Ridge checks alpha itself; building it imports no XGBoost
+            self.predictor()
 
     def __hash__(self) -> int:
         return hash(
@@ -138,6 +213,7 @@ class ModelSpec:
         return feature_columns(config)
 
     def predictor(self, config: FeatureConfig | None = None) -> FeaturePredictor:
+        """A fresh predictor; for a boosting family this imports XGBoost."""
         return _resolve(self.family)(
             self.feature_columns(config),
             label=self.label,

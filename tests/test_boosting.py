@@ -14,13 +14,13 @@ from test_models import (
 
 from wrc_predictor.models.boosting import (
     DEFAULT_XGB_PARAMS,
-    FORBIDDEN_XGB_PARAMS,
     XGBRankerPredictor,
     XGBRegressorPredictor,
     check_xgb_params,
 )
 from wrc_predictor.models.interpret import IMPORTANCE_COLUMNS, feature_importance
 from wrc_predictor.models.linear import RidgeFeaturePredictor
+from wrc_predictor.models.specs import FORBIDDEN_XGB_PARAMS
 
 BOTH = [XGBRegressorPredictor, XGBRankerPredictor]
 
