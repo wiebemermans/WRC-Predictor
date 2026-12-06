@@ -9,11 +9,12 @@ and modelled on [F1-Predictor](https://github.com/wiebemermans/F1-Predictor).
 **Status:** phases 0-4 and 6 done (project skeleton; quality tooling: Ruff, coverage, pre-commit,
 CI; API client, raw cache and the compact tables for 2018-2026; metrics, stage cut-off replay,
 baselines and the walk-forward backtest; the automation with baseline predictions; the data
-exploration). Phase 7 (mode A model) is in progress: part 1, the features and the experiment log
-(`wrc backtest --suite features`, validation events only), is merged; part 2 (the models, the
-tuning with `wrc tune` and the comparison with `wrc backtest --suite models`) is in progress;
-part 3, the switch of `wrc predict` to the model, comes after Rallye Monte-Carlo 2027 and only if
-the model beats the championship baseline on the validation events. Phase 5 is the Monte-Carlo
+exploration). Phase 7 (mode A model) is done up to the live switch: the features and the
+experiment log (`wrc backtest --suite features`, validation events only), the models, the tuning
+(`wrc tune`) and the comparison on the holdout (`wrc backtest --suite models`); the final model is
+`ridge_a100_kept_h2` (`docs/model.md`). Part 3, the switch of `wrc predict` to that model, comes
+after Rallye Monte-Carlo 2027 (the bar, the validation position score above the championship
+baseline's, is met); until then `wrc predict` uses the baselines. Phase 5 is the Monte-Carlo
 go-live in January, where live behaviour during a rally is measured. All `wrc` commands below
 exist: `version`, `fetch`, `backtest`, `tune`, `explore`, `predict --next`, `evaluate` and
 `readme`. The scheduled workflow `predict.yml` runs `fetch`, `predict --next`, `evaluate` and

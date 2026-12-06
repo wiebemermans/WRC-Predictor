@@ -277,11 +277,13 @@ does differently.
   - Decided (6 December 2026): the experiment log scores the 58 validation events (2019-2023) only, so the holdout stays unseen; groups are added one at a time to the championship base, with Ridge (alpha 1) as the measuring instrument and the position score as the selection metric; both labels (classified-only and all cars) are measured and the better goes on; a group is kept when it raises the validation position score at all (> 0), a lenient screen because the tuning (part 2) still compares the base, the kept and all feature sets; feature settings live in code (`FeatureConfig`), not in `config.yaml`. The road-order and pace definitions were amended after a leakage review: the first leg's start list counts only when that leg has a normal special stage, and a stage is a pace incident when it is more than 10 points slower than the car's own median stage pace. Method and groups: `docs/features.md`.
 - [x] Leakage test: changing the result of event N does not change its features
 - [x] Experiment log (feature, backtest score, conclusion) in `output/backtests/backtest_features.csv`
-- [ ] Ridge first, then XGBoost regressor and ranker; small, conservative parameters (~1,100 rows)
-- [ ] Tune on validation events (≤ 2023), report on the holdout (≥ 2024); no `subsample`
-- [ ] Consider weighting recent seasons more (WRC27 is a new era)
+- [x] Ridge first, then XGBoost regressor and ranker; small, conservative parameters (~1,100 rows)
+- [x] Tune on validation events (≤ 2023), report on the holdout (≥ 2024); no `subsample`
+  - Decided (6 December 2026): the selection metric is the validation position score with the one-standard-error rule (the simplest configuration within one paired standard error of the best, per family and for the final family), fixed before any tuning result was seen; the choice was committed and pushed before the holdout was scored once. Result: final model `ridge_a100_kept_h2`, position score 33.0 on validation and 33.1 on the holdout against 27.0 and 26.8 for the championship baseline (holdout +6.4, SE 2.9). See `docs/model.md`.
+- [x] Consider weighting recent seasons more (WRC27 is a new era): a half-life of 2 seasons was a tuning option and is in the final model
 - [ ] Replace the mode A baseline in `wrc predict` by the chosen model
-- [ ] **Documentation updated:** features in `docs/features.md`, models, tuning and comparison with the baselines in `docs/model.md`.
+  - Decided (6 December 2026): part 3, a separate pull request after Rallye Monte-Carlo 2027 (21-24 January), because the bar is met (the final model's validation position score is above the championship baseline's). The live feature path must refuse or warn loudly when an earlier final event is not stored.
+- [x] **Documentation updated:** features in `docs/features.md`, models, tuning and comparison with the baselines in `docs/model.md`.
 
 **Done when:** a fair comparison with the baselines exists. Not better yet? That is normal; back to the features.
 
