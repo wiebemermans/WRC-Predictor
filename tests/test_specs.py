@@ -274,6 +274,19 @@ def test_importing_the_cli_never_imports_xgboost():
     assert _run(code) == "False"
 
 
+def test_validating_a_ridge_spec_never_imports_scikit_learn():
+    # scikit-learn takes seconds to import; every `wrc` command validates the model section.
+    code = (
+        "import sys\n"
+        "from wrc_predictor.models.specs import ModelSpec\n"
+        "ModelSpec('ridge', params={'alpha': 1.0})\n"
+        "assert 'sklearn' not in sys.modules\n"
+        "ModelSpec('ridge', params={'alpha': 1.0}).predictor()\n"
+        "print('sklearn' in sys.modules)"
+    )
+    assert _run(code) == "True"
+
+
 def test_validating_any_spec_never_imports_xgboost():
     code = (
         "import sys\n"
@@ -304,7 +317,7 @@ def test_loading_a_config_with_all_three_families_never_imports_xgboost(tmp_path
         "from wrc_predictor.config import load_config\n"
         "config = load_config(Path(sys.argv[1]))\n"
         "assert len(config.model.specs()) == 3 and config.model.final_spec() is not None\n"
-        "print('xgboost' in sys.modules)"
+        "print('xgboost' in sys.modules or 'sklearn' in sys.modules)"
     )
     result = subprocess.run(
         [sys.executable, "-I", "-c", code, str(path)],

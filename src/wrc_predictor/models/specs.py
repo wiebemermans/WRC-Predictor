@@ -4,13 +4,15 @@ A ``ModelSpec`` is the unit the tuning compares, the configuration (`config/conf
 ``model:``) records and the backtest runs. It validates itself, names itself (``.name``, unique per
 setting, used as the model name in every result file) and supplies fresh predictors per fold.
 
-The model classes are resolved lazily: ``wrc_predictor.config`` imports this module, and XGBoost
-is only imported (it takes a moment) when a predictor of a boosting family is built, never when a
-spec is validated and so never at ``wrc`` start-up, whatever the configuration holds. The XGBoost
-parameters are therefore validated against a static list (``XGB_PARAMETER_NAMES``) that a test
-compares with the installed XGBoost.
+The model classes are resolved lazily: ``wrc_predictor.config`` imports this module, and
+scikit-learn and XGBoost (each takes a second or more to import) are only imported when a predictor
+is built, never when a spec is validated and so never at ``wrc`` start-up, whatever the
+configuration holds. The parameters are therefore validated here without the model classes: the
+XGBoost parameters against a static list (``XGB_PARAMETER_NAMES``) that a test compares with the
+installed XGBoost.
 """
 
+import math
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from functools import partial
@@ -140,8 +142,11 @@ def _check_params(family: str, params: Mapping[str, Any]) -> None:
         unknown = sorted(set(params).difference(FAMILY_PARAMS[family]))
         if unknown:
             raise ValueError(f"Unknown parameter for ridge: {unknown}; only alpha is allowed")
-        if isinstance(params["alpha"], bool) or not isinstance(params["alpha"], int | float):
-            raise ValueError(f"alpha must be a number, got {params['alpha']!r}")
+        alpha = params["alpha"]
+        if isinstance(alpha, bool) or not isinstance(alpha, int | float):
+            raise ValueError(f"alpha must be a number, got {alpha!r}")
+        if not (math.isfinite(alpha) and alpha > 0):
+            raise ValueError(f"alpha must be a finite number above 0, got {alpha!r}")
     else:
         check_xgb_params(params)
         for name in sorted(FAMILY_PARAMS[family]):
@@ -186,8 +191,6 @@ class ModelSpec:
         params = dict(sorted(self.params.items()))
         _check_params(self.family, params)
         object.__setattr__(self, "params", MappingProxyType(params))
-        if self.family == "ridge":  # Ridge checks alpha itself; building it imports no XGBoost
-            self.predictor()
 
     def __hash__(self) -> int:
         return hash(
