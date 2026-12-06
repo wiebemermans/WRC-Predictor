@@ -20,6 +20,7 @@ from wrc_predictor.data.fetch import DataQualityError, EventData
 from wrc_predictor.data.models import ApiShapeError
 from wrc_predictor.data.schema import EVENT_TABLES, empty
 from wrc_predictor.evaluation.backtest import SUMMARY_COLUMNS
+from wrc_predictor.evaluation.model_selection import FEATURE_LOG_COLUMNS
 from wrc_predictor.live import Decision, PredictionError
 from wrc_predictor.paths import ROOT
 from wrc_predictor.readme import ReadmeError
@@ -405,6 +406,79 @@ def test_backtest_accepts_the_baselines_suite(backtest_config, monkeypatch):
     )
     assert invoke(backtest_config, "backtest", "--suite", "baselines").exit_code == 0
     assert calls == [1]
+
+
+def features_log() -> pd.DataFrame:
+    """A log with the columns of the experiment log; the CLI shows only some of them."""
+    columns = list(FEATURE_LOG_COLUMNS)
+    rows = [
+        {column: 0.0 for column in columns} | row
+        for row in (
+            {
+                "experiment": "championship",
+                "label": "",
+                "features": 0,
+                "events": 15,
+                "position_score": 41.111,
+                "mae": 9.999,
+                "decision": "reference",
+            },
+            {
+                "experiment": "base+shakedown",
+                "label": "classified",
+                "features": 6,
+                "events": 15,
+                "position_score": 43.222,
+                "delta_score_vs_base": 1.333,
+                "delta_score_vs_base_se": 0.444,
+                "delta_score_vs_championship": 2.555,
+                "decision": "kept",
+            },
+        )
+    ]
+    return pd.DataFrame(rows, columns=columns)
+
+
+def test_help_lists_the_suites():
+    shown = plain(runner.invoke(app, ["backtest", "--help"]))
+    assert "baselines" in shown
+    assert "features" in shown
+
+
+def test_backtest_features_suite_passes_the_config_and_prints_the_log(
+    backtest_config, monkeypatch, tmp_path
+):
+    calls = []
+
+    def record(tables_dir, output_dir, first_season):
+        calls.append((tables_dir, output_dir, first_season))
+        return features_log(), pd.DataFrame()
+
+    monkeypatch.setattr(cli, "run_feature_backtest", record)
+    monkeypatch.setattr(cli, "run_baseline_backtest", raise_error(AssertionError("not called")))
+    result = invoke(backtest_config, "backtest", "--suite", "features")
+
+    assert result.exit_code == 0
+    assert calls == [(tmp_path / "tables", tmp_path / "out", 2023)]
+    shown = plain(result)
+    for text in ("experiment", "championship", "base+shakedown", "kept", "reference"):
+        assert text in shown
+    for value in ("41.111", "43.222", "1.333", "0.444", "2.555"):
+        assert value in shown
+    assert "mae" not in shown
+    assert "9.999" not in shown
+
+
+def test_backtest_features_suite_errors_exit_1(backtest_config, monkeypatch, caplog):
+    monkeypatch.setattr(cli, "run_feature_backtest", raise_error(FileNotFoundError("no tables")))
+    with caplog.at_level(logging.ERROR):
+        assert invoke(backtest_config, "backtest", "--suite", "features").exit_code == 1
+    assert "no tables" in caplog.text
+
+    monkeypatch.setattr(cli, "run_feature_backtest", raise_error(ValueError("too few events")))
+    with caplog.at_level(logging.ERROR):
+        assert invoke(backtest_config, "backtest", "--suite", "features").exit_code == 1
+    assert "Backtest failed: too few events" in caplog.text
 
 
 def test_backtest_unknown_suite_exits_2(backtest_config, monkeypatch):

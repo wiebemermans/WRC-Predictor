@@ -1,6 +1,7 @@
 """Command line interface of the WRC predictor.
 
-`wrc fetch` fetches the data, `wrc backtest` scores the baselines on history, `wrc explore` writes
+`wrc fetch` fetches the data, `wrc backtest` runs a backtest suite on history (`baselines` by
+default, or `features`, the feature experiment log on the validation events), `wrc explore` writes
 the data exploration, `wrc predict --next` predicts the next rally as far as the live data allows,
 `wrc evaluate` scores the saved predictions against the stored results and `wrc readme` updates the
 two automatic blocks in README.md. The last three are what the scheduled workflow runs. Every
@@ -31,6 +32,7 @@ from wrc_predictor.data.fetch import (
 from wrc_predictor.data.models import ApiShapeError
 from wrc_predictor.evaluation.backtest import run_baseline_backtest
 from wrc_predictor.evaluation.history import evaluate_predictions, format_history, write_history
+from wrc_predictor.evaluation.model_selection import run_feature_backtest
 from wrc_predictor.exploration.run import EXPLORATION_FOLDER, run_exploration
 from wrc_predictor.live import PredictionError, predict_next
 from wrc_predictor.paths import CONFIG_PATH, README_PATH
@@ -136,9 +138,13 @@ def fetch(
 
 
 class Suite(StrEnum):
-    """What `wrc backtest` scores; the model suites follow in phases 7-8."""
+    """What `wrc backtest` scores: the baselines, or the mode A feature experiment log.
+
+    The other model suites follow in phases 7-8.
+    """
 
     baselines = "baselines"
+    features = "features"
 
 
 SUMMARY_COLUMNS_SHOWN = [
@@ -155,24 +161,56 @@ SUMMARY_COLUMNS_SHOWN = [
 ]
 
 
+FEATURE_LOG_COLUMNS_SHOWN = [
+    "experiment",
+    "label",
+    "features",
+    "events",
+    "position_score",
+    "delta_score_vs_base",
+    "delta_score_vs_base_se",
+    "delta_score_vs_championship",
+    "decision",
+]
+
+
+def _backtest_baselines(config: ProjectConfig):
+    """Run the baseline backtest; the summary rows of the validation and holdout periods."""
+    _, summary = run_baseline_backtest(
+        config.paths.tables_path(),
+        config.paths.output_path(),
+        first_season=config.backtest.first_season,
+    )
+    return summary[summary["period"] != "all"][SUMMARY_COLUMNS_SHOWN]
+
+
+def _backtest_features(config: ProjectConfig):
+    """Run the feature experiment log (validation seasons only); the log columns worth a look."""
+    experiments, _ = run_feature_backtest(
+        config.paths.tables_path(),
+        config.paths.output_path(),
+        first_season=config.backtest.first_season,
+    )
+    return experiments[FEATURE_LOG_COLUMNS_SHOWN]
+
+
+# The functions are looked up when the command runs, so a test can replace the backtests.
+_SUITES = {Suite.baselines: _backtest_baselines, Suite.features: _backtest_features}
+
+
 @app.command()
 def backtest(
     ctx: typer.Context,
     suite: Annotated[Suite, typer.Option(help="What to backtest")] = Suite.baselines,
 ) -> None:
-    """Walk-forward backtest, mode A and mode B -> output/backtests/."""
+    """Walk-forward backtest -> output/backtests/ (the features suite scores validation only)."""
     config = _project(ctx)
     try:
-        _, summary = run_baseline_backtest(
-            config.paths.tables_path(),
-            config.paths.output_path(),
-            first_season=config.backtest.first_season,
-        )
+        shown = _SUITES[suite](config)
     except FileNotFoundError as error:
         _fail(str(error))
     except ValueError as error:
         _fail(f"Backtest failed: {error}")
-    shown = summary[summary["period"] != "all"][SUMMARY_COLUMNS_SHOWN]
     typer.echo(shown.to_string(index=False, float_format=lambda value: f"{value:.3f}"))
 
 

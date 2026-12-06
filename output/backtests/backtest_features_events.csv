@@ -1,0 +1,1103 @@
+mode,model,period,season,round,event_id,event,stage_index,stage_number,stages_completed,distance_share,n_cars,n_classified,mae,spearman,winner_hit,podium_overlap,position_score
+A,base,validation,2019,1,78,87e Rallye Automobile Monte-Carlo,0,,0,0.0,12,9,2.666667,0.496503,1,3,70.0
+A,base,validation,2019,2,79,Rally Sweden,0,,0,0.0,14,14,3.857143,0.274725,0,2,16.923077
+A,base,validation,2019,3,80,Rally Guanajuato Mexico,0,,0,0.0,10,8,2.0,0.684848,0,2,33.333333
+A,base,validation,2019,4,81,Tour de Corse,0,,0,0.0,14,14,2.0,0.740659,0,2,56.923077
+A,base,validation,2019,5,82,Rally Argentina,0,,0,0.0,10,8,3.2,0.042424,1,2,33.333333
+A,base,validation,2019,6,83,Rally Chile,0,,0,0.0,11,10,3.090909,0.1,0,2,39.393939
+A,base,validation,2019,7,84,Rally de Portugal,0,,0,0.0,11,7,2.0,0.654545,0,3,50.0
+A,base,validation,2019,8,85,Rally Italia Sardegna,0,,0,0.0,12,11,3.833333,0.0,0,0,-15.0
+A,base,validation,2019,9,86,Rally Finland,0,,0,0.0,11,9,2.727273,0.454545,1,1,25.0
+A,base,validation,2019,10,87,ADAC Rallye Deutschland,0,,0,0.0,11,11,2.727273,0.354545,1,1,25.0
+A,base,validation,2019,11,88,Marmaris Rally of Turkey,0,,0,0.0,10,10,3.8,-0.248485,0,1,-15.151515
+A,base,validation,2019,12,89,Wales Rally GB,0,,0,0.0,11,9,2.727273,0.490909,1,3,47.5
+A,base,validation,2019,13,90,RACC Rally Catalunya de Espana,0,,0,0.0,11,10,2.909091,0.327273,0,2,27.272727
+A,base,validation,2020,1,124,88e Rallye Automobile Monte-Carlo,0,,0,0.0,11,10,2.727273,0.3,0,2,57.575758
+A,base,validation,2020,2,125,Rally Sweden,0,,0,0.0,10,9,2.4,0.551515,0,1,17.5
+A,base,validation,2020,3,126,Rally Guanajuato Mexico,0,,0,0.0,9,7,2.444444,0.35,0,1,12.5
+A,base,validation,2020,4,146,Rally Estonia,0,,0,0.0,13,9,2.153846,0.565934,0,2,47.5
+A,base,validation,2020,5,133,Rally Turkey Marmaris,0,,0,0.0,10,7,3.0,0.163636,0,1,12.5
+A,base,validation,2020,6,129,Rally Italia Sardegna,0,,0,0.0,12,9,3.333333,0.293706,0,1,25.0
+A,base,validation,2020,8,148,ACI Rally Monza,0,,0,0.0,11,7,3.272727,0.154545,1,1,25.0
+A,base,validation,2021,1,150,89e Rallye Automobile Monte-Carlo,0,,0,0.0,9,8,1.333333,0.633333,1,2,90.47619
+A,base,validation,2021,2,170,Arctic Rally Finland,0,,0,0.0,13,12,2.769231,0.510989,0,1,28.671329
+A,base,validation,2021,3,152,Rally Croatia,0,,0,0.0,11,9,2.0,0.463636,1,2,62.5
+A,base,validation,2021,4,151,Rally de Portugal,0,,0,0.0,11,10,2.909091,0.409091,0,2,9.090909
+A,base,validation,2021,5,153,Rally Italia Sardegna,0,,0,0.0,11,9,0.727273,0.918182,1,3,70.0
+A,base,validation,2021,6,154,Safari Rally Kenya,0,,0,0.0,11,9,2.909091,0.372727,1,1,25.0
+A,base,validation,2021,7,155,Rally Estonia,0,,0,0.0,10,9,3.4,0.187879,0,0,-5.0
+A,base,validation,2021,8,166,Ypres Rally Belgium,0,,0,0.0,10,8,2.4,0.563636,0,1,23.809524
+A,base,validation,2021,9,174,Acropolis Rally Greece,0,,0,0.0,10,9,2.4,0.539394,0,1,17.5
+A,base,validation,2021,10,156,Secto Automotive Rally Finland,0,,0,0.0,10,9,3.6,0.090909,0,1,2.5
+A,base,validation,2021,11,168,Rally de España,0,,0,0.0,12,10,2.833333,0.412587,0,1,33.333333
+A,base,validation,2021,12,189,ACI Rally Monza,0,,0,0.0,10,10,1.8,0.612121,1,2,45.454545
+A,base,validation,2022,1,200,Rallye Automobile Monte Carlo,0,,0,0.0,11,8,3.272727,0.063636,0,1,-14.285714
+A,base,validation,2022,2,201,Rally Sweden,0,,0,0.0,10,8,2.6,0.248485,1,2,23.809524
+A,base,validation,2022,3,202,Croatia Rally,0,,0,0.0,11,9,1.818182,0.727273,1,2,40.0
+A,base,validation,2022,4,203,Rally de Portugal,0,,0,0.0,12,11,3.333333,0.426573,1,1,15.0
+A,base,validation,2022,5,204,Rally Italia Sardegna,0,,0,0.0,11,10,3.090909,0.254545,0,1,-3.030303
+A,base,validation,2022,6,205,Safari Rally Kenya,0,,0,0.0,12,11,2.666667,0.41958,1,1,55.0
+A,base,validation,2022,7,206,Rally Estonia,0,,0,0.0,11,9,2.0,0.718182,1,2,62.5
+A,base,validation,2022,8,207,Rally Finland,0,,0,0.0,12,10,2.333333,0.692308,0,1,39.393939
+A,base,validation,2022,9,208,Ypres Rally Belgium,0,,0,0.0,10,9,2.8,0.212121,0,1,-5.0
+A,base,validation,2022,10,209,Acropolis Rally Greece,0,,0,0.0,12,9,3.166667,0.27972,0,1,10.0
+A,base,validation,2022,11,210,Rally New Zealand,0,,0,0.0,10,7,2.2,0.539394,1,2,50.0
+A,base,validation,2022,12,211,WRC RACC Rally Catalunya de España,0,,0,0.0,13,11,2.153846,0.741758,0,2,50.0
+A,base,validation,2022,13,212,Rally Japan,0,,0,0.0,9,8,2.0,0.483333,0,2,23.809524
+A,base,validation,2023,1,353,Rallye Monte Carlo,0,,0,0.0,10,9,1.4,0.757576,0,2,55.0
+A,base,validation,2023,2,354,Rally Sweden,0,,0,0.0,9,8,2.222222,0.483333,0,2,33.333333
+A,base,validation,2023,3,355,Guanajuato Rally México,0,,0,0.0,10,9,2.4,0.551515,0,1,25.0
+A,base,validation,2023,4,356,Croatia Rally,0,,0,0.0,8,8,2.25,0.285714,0,1,14.285714
+A,base,validation,2023,5,357,Rally de Portugal,0,,0,0.0,8,7,2.75,0.071429,0,1,0.0
+A,base,validation,2023,6,358,Rally Italia Sardegna,0,,0,0.0,9,7,1.333333,0.666667,0,2,25.0
+A,base,validation,2023,7,359,Safari Rally Kenya,0,,0,0.0,10,8,2.4,0.466667,0,1,33.333333
+A,base,validation,2023,8,360,Rally Estonia,0,,0,0.0,8,8,2.25,0.238095,1,1,14.285714
+A,base,validation,2023,9,361,Rally Finland,0,,0,0.0,9,6,3.333333,-0.133333,0,1,48.571429
+A,base,validation,2023,10,362,Acropolis Rally Greece,0,,0,0.0,10,9,2.0,0.466667,1,2,32.5
+A,base,validation,2023,11,363,Rally Chile,0,,0,0.0,9,7,1.555556,0.7,0,2,62.5
+A,base,validation,2023,12,364,Central European Rally,0,,0,0.0,10,9,2.0,0.587879,0,2,40.0
+A,base,validation,2023,13,365,Rally Japan,0,,0,0.0,9,7,2.0,0.533333,0,2,-12.5
+A,base+driver_form,validation,2019,1,78,87e Rallye Automobile Monte-Carlo,0,,0,0.0,12,9,3.333333,0.167832,0,2,17.5
+A,base+driver_form,validation,2019,2,79,Rally Sweden,0,,0,0.0,14,14,3.857143,0.274725,0,2,16.923077
+A,base+driver_form,validation,2019,3,80,Rally Guanajuato Mexico,0,,0,0.0,10,8,2.0,0.636364,0,1,23.809524
+A,base+driver_form,validation,2019,4,81,Tour de Corse,0,,0,0.0,14,14,2.285714,0.771429,0,2,50.769231
+A,base+driver_form,validation,2019,5,82,Rally Argentina,0,,0,0.0,10,8,3.4,0.163636,0,2,33.333333
+A,base+driver_form,validation,2019,6,83,Rally Chile,0,,0,0.0,11,10,2.727273,0.318182,0,2,33.333333
+A,base+driver_form,validation,2019,7,84,Rally de Portugal,0,,0,0.0,11,7,2.545455,0.581818,0,2,37.5
+A,base+driver_form,validation,2019,8,85,Rally Italia Sardegna,0,,0,0.0,12,11,3.5,0.076923,0,0,-5.0
+A,base+driver_form,validation,2019,9,86,Rally Finland,0,,0,0.0,11,9,3.090909,0.409091,0,1,17.5
+A,base+driver_form,validation,2019,10,87,ADAC Rallye Deutschland,0,,0,0.0,11,11,2.909091,0.218182,1,1,20.0
+A,base+driver_form,validation,2019,11,88,Marmaris Rally of Turkey,0,,0,0.0,10,10,3.8,-0.212121,0,1,-15.151515
+A,base+driver_form,validation,2019,12,89,Wales Rally GB,0,,0,0.0,11,9,2.545455,0.563636,0,3,47.5
+A,base+driver_form,validation,2019,13,90,RACC Rally Catalunya de Espana,0,,0,0.0,11,10,2.909091,0.263636,0,2,27.272727
+A,base+driver_form,validation,2020,1,124,88e Rallye Automobile Monte-Carlo,0,,0,0.0,11,10,2.909091,0.254545,0,2,51.515152
+A,base+driver_form,validation,2020,2,125,Rally Sweden,0,,0,0.0,10,9,2.4,0.515152,0,1,25.0
+A,base+driver_form,validation,2020,3,126,Rally Guanajuato Mexico,0,,0,0.0,9,7,2.222222,0.45,0,2,25.0
+A,base+driver_form,validation,2020,4,146,Rally Estonia,0,,0,0.0,13,9,2.307692,0.648352,1,2,55.0
+A,base+driver_form,validation,2020,5,133,Rally Turkey Marmaris,0,,0,0.0,10,7,3.4,0.066667,0,1,0.0
+A,base+driver_form,validation,2020,6,129,Rally Italia Sardegna,0,,0,0.0,12,9,2.666667,0.517483,0,2,55.0
+A,base+driver_form,validation,2020,8,148,ACI Rally Monza,0,,0,0.0,11,7,3.272727,0.172727,1,1,37.5
+A,base+driver_form,validation,2021,1,150,89e Rallye Automobile Monte-Carlo,0,,0,0.0,9,8,1.333333,0.7,1,3,71.428571
+A,base+driver_form,validation,2021,2,170,Arctic Rally Finland,0,,0,0.0,13,12,2.461538,0.697802,0,2,37.062937
+A,base+driver_form,validation,2021,3,152,Rally Croatia,0,,0,0.0,11,9,2.181818,0.645455,0,2,40.0
+A,base+driver_form,validation,2021,4,151,Rally de Portugal,0,,0,0.0,11,10,2.727273,0.427273,0,2,9.090909
+A,base+driver_form,validation,2021,5,153,Rally Italia Sardegna,0,,0,0.0,11,9,1.272727,0.836364,1,2,47.5
+A,base+driver_form,validation,2021,6,154,Safari Rally Kenya,0,,0,0.0,11,9,2.909091,0.363636,1,2,17.5
+A,base+driver_form,validation,2021,7,155,Rally Estonia,0,,0,0.0,10,9,3.0,0.224242,0,0,2.5
+A,base+driver_form,validation,2021,8,166,Ypres Rally Belgium,0,,0,0.0,10,8,2.8,0.466667,0,1,23.809524
+A,base+driver_form,validation,2021,9,174,Acropolis Rally Greece,0,,0,0.0,10,9,2.4,0.515152,0,1,17.5
+A,base+driver_form,validation,2021,10,156,Secto Automotive Rally Finland,0,,0,0.0,10,9,3.2,0.248485,0,2,10.0
+A,base+driver_form,validation,2021,11,168,Rally de España,0,,0,0.0,12,10,2.5,0.503497,0,1,45.454545
+A,base+driver_form,validation,2021,12,189,ACI Rally Monza,0,,0,0.0,10,10,1.8,0.660606,1,2,45.454545
+A,base+driver_form,validation,2022,1,200,Rallye Automobile Monte Carlo,0,,0,0.0,11,8,3.272727,0.190909,0,1,-14.285714
+A,base+driver_form,validation,2022,2,201,Rally Sweden,0,,0,0.0,10,8,3.4,0.078788,0,1,4.761905
+A,base+driver_form,validation,2022,3,202,Croatia Rally,0,,0,0.0,11,9,1.272727,0.881818,0,2,62.5
+A,base+driver_form,validation,2022,4,203,Rally de Portugal,0,,0,0.0,12,11,3.833333,0.216783,0,0,0.0
+A,base+driver_form,validation,2022,5,204,Rally Italia Sardegna,0,,0,0.0,11,10,3.272727,0.163636,0,0,-3.030303
+A,base+driver_form,validation,2022,6,205,Safari Rally Kenya,0,,0,0.0,12,11,2.5,0.524476,0,2,50.0
+A,base+driver_form,validation,2022,7,206,Rally Estonia,0,,0,0.0,11,9,1.818182,0.754545,1,2,55.0
+A,base+driver_form,validation,2022,8,207,Rally Finland,0,,0,0.0,12,10,2.0,0.699301,0,1,39.393939
+A,base+driver_form,validation,2022,9,208,Ypres Rally Belgium,0,,0,0.0,10,9,3.0,0.2,0,1,-12.5
+A,base+driver_form,validation,2022,10,209,Acropolis Rally Greece,0,,0,0.0,12,9,3.0,0.342657,0,1,25.0
+A,base+driver_form,validation,2022,11,210,Rally New Zealand,0,,0,0.0,10,7,2.2,0.406061,1,2,50.0
+A,base+driver_form,validation,2022,12,211,WRC RACC Rally Catalunya de España,0,,0,0.0,13,11,2.0,0.802198,0,1,50.0
+A,base+driver_form,validation,2022,13,212,Rally Japan,0,,0,0.0,9,8,2.222222,0.4,0,1,14.285714
+A,base+driver_form,validation,2023,1,353,Rallye Monte Carlo,0,,0,0.0,10,9,1.4,0.721212,0,1,55.0
+A,base+driver_form,validation,2023,2,354,Rally Sweden,0,,0,0.0,9,8,2.0,0.516667,0,2,42.857143
+A,base+driver_form,validation,2023,3,355,Guanajuato Rally México,0,,0,0.0,10,9,2.0,0.636364,0,1,32.5
+A,base+driver_form,validation,2023,4,356,Croatia Rally,0,,0,0.0,8,8,2.25,0.190476,0,1,14.285714
+A,base+driver_form,validation,2023,5,357,Rally de Portugal,0,,0,0.0,8,7,2.5,0.214286,0,1,12.5
+A,base+driver_form,validation,2023,6,358,Rally Italia Sardegna,0,,0,0.0,9,7,1.777778,0.5,0,2,25.0
+A,base+driver_form,validation,2023,7,359,Safari Rally Kenya,0,,0,0.0,10,8,2.4,0.442424,0,1,33.333333
+A,base+driver_form,validation,2023,8,360,Rally Estonia,0,,0,0.0,8,8,1.75,0.404762,1,2,33.333333
+A,base+driver_form,validation,2023,9,361,Rally Finland,0,,0,0.0,9,6,3.333333,-0.066667,0,1,65.714286
+A,base+driver_form,validation,2023,10,362,Acropolis Rally Greece,0,,0,0.0,10,9,2.0,0.539394,1,2,32.5
+A,base+driver_form,validation,2023,11,363,Rally Chile,0,,0,0.0,9,7,0.888889,0.833333,0,2,50.0
+A,base+driver_form,validation,2023,12,364,Central European Rally,0,,0,0.0,10,9,2.4,0.454545,0,2,40.0
+A,base+driver_form,validation,2023,13,365,Rally Japan,0,,0,0.0,9,7,1.777778,0.666667,0,2,12.5
+A,base+entry_list,validation,2019,1,78,87e Rallye Automobile Monte-Carlo,0,,0,0.0,12,9,2.666667,0.496503,1,3,70.0
+A,base+entry_list,validation,2019,2,79,Rally Sweden,0,,0,0.0,14,14,4.571429,0.032967,0,0,1.538462
+A,base+entry_list,validation,2019,3,80,Rally Guanajuato Mexico,0,,0,0.0,10,8,2.0,0.684848,0,2,33.333333
+A,base+entry_list,validation,2019,4,81,Tour de Corse,0,,0,0.0,14,14,1.857143,0.802198,0,2,60.0
+A,base+entry_list,validation,2019,5,82,Rally Argentina,0,,0,0.0,10,8,3.4,-0.006061,0,2,14.285714
+A,base+entry_list,validation,2019,6,83,Rally Chile,0,,0,0.0,11,10,2.909091,0.136364,0,2,39.393939
+A,base+entry_list,validation,2019,7,84,Rally de Portugal,0,,0,0.0,11,7,2.0,0.654545,0,3,50.0
+A,base+entry_list,validation,2019,8,85,Rally Italia Sardegna,0,,0,0.0,12,11,3.666667,0.055944,0,0,-10.0
+A,base+entry_list,validation,2019,9,86,Rally Finland,0,,0,0.0,11,9,2.727273,0.463636,1,1,25.0
+A,base+entry_list,validation,2019,10,87,ADAC Rallye Deutschland,0,,0,0.0,11,11,2.909091,0.3,0,1,20.0
+A,base+entry_list,validation,2019,11,88,Marmaris Rally of Turkey,0,,0,0.0,10,10,3.8,-0.248485,0,1,-15.151515
+A,base+entry_list,validation,2019,12,89,Wales Rally GB,0,,0,0.0,11,9,2.909091,0.390909,0,3,40.0
+A,base+entry_list,validation,2019,13,90,RACC Rally Catalunya de Espana,0,,0,0.0,11,10,3.090909,0.190909,0,2,27.272727
+A,base+entry_list,validation,2020,1,124,88e Rallye Automobile Monte-Carlo,0,,0,0.0,11,10,2.727273,0.3,0,2,57.575758
+A,base+entry_list,validation,2020,2,125,Rally Sweden,0,,0,0.0,10,9,2.4,0.527273,0,1,17.5
+A,base+entry_list,validation,2020,3,126,Rally Guanajuato Mexico,0,,0,0.0,9,7,2.0,0.45,0,1,12.5
+A,base+entry_list,validation,2020,4,146,Rally Estonia,0,,0,0.0,13,9,2.307692,0.549451,0,1,40.0
+A,base+entry_list,validation,2020,5,133,Rally Turkey Marmaris,0,,0,0.0,10,7,3.0,0.163636,0,1,12.5
+A,base+entry_list,validation,2020,6,129,Rally Italia Sardegna,0,,0,0.0,12,9,3.333333,0.293706,0,1,25.0
+A,base+entry_list,validation,2020,8,148,ACI Rally Monza,0,,0,0.0,11,7,3.272727,0.190909,1,1,25.0
+A,base+entry_list,validation,2021,1,150,89e Rallye Automobile Monte-Carlo,0,,0,0.0,9,8,1.333333,0.633333,1,2,90.47619
+A,base+entry_list,validation,2021,2,170,Arctic Rally Finland,0,,0,0.0,13,12,2.615385,0.527473,0,1,32.867133
+A,base+entry_list,validation,2021,3,152,Rally Croatia,0,,0,0.0,11,9,2.181818,0.372727,0,2,62.5
+A,base+entry_list,validation,2021,4,151,Rally de Portugal,0,,0,0.0,11,10,2.909091,0.409091,0,2,9.090909
+A,base+entry_list,validation,2021,5,153,Rally Italia Sardegna,0,,0,0.0,11,9,0.727273,0.927273,1,3,70.0
+A,base+entry_list,validation,2021,6,154,Safari Rally Kenya,0,,0,0.0,11,9,3.090909,0.318182,0,1,17.5
+A,base+entry_list,validation,2021,7,155,Rally Estonia,0,,0,0.0,10,9,3.4,0.187879,0,0,-5.0
+A,base+entry_list,validation,2021,8,166,Ypres Rally Belgium,0,,0,0.0,10,8,2.4,0.563636,0,1,23.809524
+A,base+entry_list,validation,2021,9,174,Acropolis Rally Greece,0,,0,0.0,10,9,2.4,0.539394,0,1,17.5
+A,base+entry_list,validation,2021,10,156,Secto Automotive Rally Finland,0,,0,0.0,10,9,3.6,0.090909,0,1,2.5
+A,base+entry_list,validation,2021,11,168,Rally de España,0,,0,0.0,12,10,2.833333,0.412587,0,1,33.333333
+A,base+entry_list,validation,2021,12,189,ACI Rally Monza,0,,0,0.0,10,10,1.8,0.612121,1,2,45.454545
+A,base+entry_list,validation,2022,1,200,Rallye Automobile Monte Carlo,0,,0,0.0,11,8,3.272727,0.063636,0,1,-14.285714
+A,base+entry_list,validation,2022,2,201,Rally Sweden,0,,0,0.0,10,8,2.6,0.260606,1,2,23.809524
+A,base+entry_list,validation,2022,3,202,Croatia Rally,0,,0,0.0,11,9,1.818182,0.727273,1,2,40.0
+A,base+entry_list,validation,2022,4,203,Rally de Portugal,0,,0,0.0,12,11,3.333333,0.426573,1,1,15.0
+A,base+entry_list,validation,2022,5,204,Rally Italia Sardegna,0,,0,0.0,11,10,3.090909,0.254545,0,1,-3.030303
+A,base+entry_list,validation,2022,6,205,Safari Rally Kenya,0,,0,0.0,12,11,2.666667,0.475524,1,1,55.0
+A,base+entry_list,validation,2022,7,206,Rally Estonia,0,,0,0.0,11,9,2.0,0.718182,1,2,62.5
+A,base+entry_list,validation,2022,8,207,Rally Finland,0,,0,0.0,12,10,2.333333,0.685315,0,1,39.393939
+A,base+entry_list,validation,2022,9,208,Ypres Rally Belgium,0,,0,0.0,10,9,3.0,0.139394,0,1,-12.5
+A,base+entry_list,validation,2022,10,209,Acropolis Rally Greece,0,,0,0.0,12,9,3.166667,0.27972,0,1,10.0
+A,base+entry_list,validation,2022,11,210,Rally New Zealand,0,,0,0.0,10,7,2.2,0.478788,1,2,50.0
+A,base+entry_list,validation,2022,12,211,WRC RACC Rally Catalunya de España,0,,0,0.0,13,11,2.307692,0.730769,0,1,45.0
+A,base+entry_list,validation,2022,13,212,Rally Japan,0,,0,0.0,9,8,2.0,0.483333,0,2,23.809524
+A,base+entry_list,validation,2023,1,353,Rallye Monte Carlo,0,,0,0.0,10,9,1.4,0.757576,0,2,55.0
+A,base+entry_list,validation,2023,2,354,Rally Sweden,0,,0,0.0,9,8,2.222222,0.483333,0,2,33.333333
+A,base+entry_list,validation,2023,3,355,Guanajuato Rally México,0,,0,0.0,10,9,2.4,0.551515,0,1,25.0
+A,base+entry_list,validation,2023,4,356,Croatia Rally,0,,0,0.0,8,8,2.25,0.357143,0,1,14.285714
+A,base+entry_list,validation,2023,5,357,Rally de Portugal,0,,0,0.0,8,7,2.5,0.166667,0,1,12.5
+A,base+entry_list,validation,2023,6,358,Rally Italia Sardegna,0,,0,0.0,9,7,1.333333,0.666667,0,2,25.0
+A,base+entry_list,validation,2023,7,359,Safari Rally Kenya,0,,0,0.0,10,8,2.4,0.466667,0,1,33.333333
+A,base+entry_list,validation,2023,8,360,Rally Estonia,0,,0,0.0,8,8,2.0,0.333333,1,1,23.809524
+A,base+entry_list,validation,2023,9,361,Rally Finland,0,,0,0.0,9,6,3.333333,-0.133333,0,1,48.571429
+A,base+entry_list,validation,2023,10,362,Acropolis Rally Greece,0,,0,0.0,10,9,2.0,0.466667,1,2,32.5
+A,base+entry_list,validation,2023,11,363,Rally Chile,0,,0,0.0,9,7,1.555556,0.7,0,2,62.5
+A,base+entry_list,validation,2023,12,364,Central European Rally,0,,0,0.0,10,9,2.0,0.587879,0,2,40.0
+A,base+entry_list,validation,2023,13,365,Rally Japan,0,,0,0.0,9,7,2.0,0.533333,0,2,-12.5
+A,base+event_history,validation,2019,1,78,87e Rallye Automobile Monte-Carlo,0,,0,0.0,12,9,2.666667,0.496503,1,3,70.0
+A,base+event_history,validation,2019,2,79,Rally Sweden,0,,0,0.0,14,14,3.714286,0.261538,0,2,20.0
+A,base+event_history,validation,2019,3,80,Rally Guanajuato Mexico,0,,0,0.0,10,8,2.0,0.490909,1,1,33.333333
+A,base+event_history,validation,2019,4,81,Tour de Corse,0,,0,0.0,14,14,2.571429,0.727473,0,2,44.615385
+A,base+event_history,validation,2019,5,82,Rally Argentina,0,,0,0.0,10,8,2.4,0.321212,1,2,23.809524
+A,base+event_history,validation,2019,6,83,Rally Chile,0,,0,0.0,11,10,3.090909,0.081818,0,2,39.393939
+A,base+event_history,validation,2019,7,84,Rally de Portugal,0,,0,0.0,11,7,2.181818,0.690909,0,3,50.0
+A,base+event_history,validation,2019,8,85,Rally Italia Sardegna,0,,0,0.0,12,11,4.666667,-0.160839,0,0,-30.0
+A,base+event_history,validation,2019,9,86,Rally Finland,0,,0,0.0,11,9,2.545455,0.490909,1,1,25.0
+A,base+event_history,validation,2019,10,87,ADAC Rallye Deutschland,0,,0,0.0,11,11,2.363636,0.454545,1,1,35.0
+A,base+event_history,validation,2019,11,88,Marmaris Rally of Turkey,0,,0,0.0,10,10,3.8,-0.139394,0,1,-15.151515
+A,base+event_history,validation,2019,12,89,Wales Rally GB,0,,0,0.0,11,9,2.909091,0.290909,0,2,47.5
+A,base+event_history,validation,2019,13,90,RACC Rally Catalunya de Espana,0,,0,0.0,11,10,3.090909,0.190909,0,2,15.151515
+A,base+event_history,validation,2020,1,124,88e Rallye Automobile Monte-Carlo,0,,0,0.0,11,10,2.909091,0.245455,0,2,45.454545
+A,base+event_history,validation,2020,2,125,Rally Sweden,0,,0,0.0,10,9,2.2,0.539394,0,0,17.5
+A,base+event_history,validation,2020,3,126,Rally Guanajuato Mexico,0,,0,0.0,9,7,1.777778,0.516667,0,1,0.0
+A,base+event_history,validation,2020,4,146,Rally Estonia,0,,0,0.0,13,9,2.307692,0.56044,0,2,47.5
+A,base+event_history,validation,2020,5,133,Rally Turkey Marmaris,0,,0,0.0,10,7,3.0,0.151515,0,1,-12.5
+A,base+event_history,validation,2020,6,129,Rally Italia Sardegna,0,,0,0.0,12,9,3.166667,0.300699,0,2,32.5
+A,base+event_history,validation,2020,8,148,ACI Rally Monza,0,,0,0.0,11,7,3.090909,0.209091,1,2,50.0
+A,base+event_history,validation,2021,1,150,89e Rallye Automobile Monte-Carlo,0,,0,0.0,9,8,1.333333,0.616667,1,2,80.952381
+A,base+event_history,validation,2021,2,170,Arctic Rally Finland,0,,0,0.0,13,12,2.615385,0.527473,0,1,32.867133
+A,base+event_history,validation,2021,3,152,Rally Croatia,0,,0,0.0,11,9,2.0,0.463636,1,2,62.5
+A,base+event_history,validation,2021,4,151,Rally de Portugal,0,,0,0.0,11,10,3.454545,0.181818,0,1,-3.030303
+A,base+event_history,validation,2021,5,153,Rally Italia Sardegna,0,,0,0.0,11,9,1.090909,0.872727,1,2,62.5
+A,base+event_history,validation,2021,6,154,Safari Rally Kenya,0,,0,0.0,11,9,2.909091,0.372727,1,2,17.5
+A,base+event_history,validation,2021,7,155,Rally Estonia,0,,0,0.0,10,9,3.2,0.272727,0,0,2.5
+A,base+event_history,validation,2021,8,166,Ypres Rally Belgium,0,,0,0.0,10,8,2.4,0.563636,0,1,23.809524
+A,base+event_history,validation,2021,9,174,Acropolis Rally Greece,0,,0,0.0,10,9,2.4,0.527273,0,1,17.5
+A,base+event_history,validation,2021,10,156,Secto Automotive Rally Finland,0,,0,0.0,10,9,3.2,0.187879,1,1,10.0
+A,base+event_history,validation,2021,11,168,Rally de España,0,,0,0.0,12,10,2.666667,0.440559,0,1,33.333333
+A,base+event_history,validation,2021,12,189,ACI Rally Monza,0,,0,0.0,10,10,1.8,0.612121,1,2,45.454545
+A,base+event_history,validation,2022,1,200,Rallye Automobile Monte Carlo,0,,0,0.0,11,8,3.272727,0.063636,0,1,-14.285714
+A,base+event_history,validation,2022,2,201,Rally Sweden,0,,0,0.0,10,8,2.6,0.260606,1,2,23.809524
+A,base+event_history,validation,2022,3,202,Croatia Rally,0,,0,0.0,11,9,1.818182,0.763636,1,2,40.0
+A,base+event_history,validation,2022,4,203,Rally de Portugal,0,,0,0.0,12,11,2.833333,0.503497,1,1,30.0
+A,base+event_history,validation,2022,5,204,Rally Italia Sardegna,0,,0,0.0,11,10,3.454545,0.145455,0,0,-15.151515
+A,base+event_history,validation,2022,6,205,Safari Rally Kenya,0,,0,0.0,12,11,2.5,0.51049,1,1,65.0
+A,base+event_history,validation,2022,7,206,Rally Estonia,0,,0,0.0,11,9,2.0,0.7,1,2,55.0
+A,base+event_history,validation,2022,8,207,Rally Finland,0,,0,0.0,12,10,2.333333,0.699301,0,1,39.393939
+A,base+event_history,validation,2022,9,208,Ypres Rally Belgium,0,,0,0.0,10,9,3.0,0.127273,0,1,-12.5
+A,base+event_history,validation,2022,10,209,Acropolis Rally Greece,0,,0,0.0,12,9,3.166667,0.27972,0,1,10.0
+A,base+event_history,validation,2022,11,210,Rally New Zealand,0,,0,0.0,10,7,2.2,0.539394,1,2,50.0
+A,base+event_history,validation,2022,12,211,WRC RACC Rally Catalunya de España,0,,0,0.0,13,11,2.307692,0.741758,0,1,45.0
+A,base+event_history,validation,2022,13,212,Rally Japan,0,,0,0.0,9,8,2.0,0.483333,0,2,23.809524
+A,base+event_history,validation,2023,1,353,Rallye Monte Carlo,0,,0,0.0,10,9,1.4,0.757576,0,2,55.0
+A,base+event_history,validation,2023,2,354,Rally Sweden,0,,0,0.0,9,8,2.222222,0.483333,0,2,33.333333
+A,base+event_history,validation,2023,3,355,Guanajuato Rally México,0,,0,0.0,10,9,2.4,0.551515,0,1,25.0
+A,base+event_history,validation,2023,4,356,Croatia Rally,0,,0,0.0,8,8,2.25,0.285714,0,1,14.285714
+A,base+event_history,validation,2023,5,357,Rally de Portugal,0,,0,0.0,8,7,2.75,0.071429,0,1,0.0
+A,base+event_history,validation,2023,6,358,Rally Italia Sardegna,0,,0,0.0,9,7,1.333333,0.666667,0,2,25.0
+A,base+event_history,validation,2023,7,359,Safari Rally Kenya,0,,0,0.0,10,8,2.4,0.466667,0,1,33.333333
+A,base+event_history,validation,2023,8,360,Rally Estonia,0,,0,0.0,8,8,2.0,0.333333,1,1,23.809524
+A,base+event_history,validation,2023,9,361,Rally Finland,0,,0,0.0,9,6,3.555556,-0.216667,0,1,48.571429
+A,base+event_history,validation,2023,10,362,Acropolis Rally Greece,0,,0,0.0,10,9,2.0,0.466667,1,2,32.5
+A,base+event_history,validation,2023,11,363,Rally Chile,0,,0,0.0,9,7,1.777778,0.683333,0,2,50.0
+A,base+event_history,validation,2023,12,364,Central European Rally,0,,0,0.0,10,9,2.0,0.587879,0,2,40.0
+A,base+event_history,validation,2023,13,365,Rally Japan,0,,0,0.0,9,7,2.0,0.533333,0,2,-12.5
+A,base+pace_form,validation,2019,1,78,87e Rallye Automobile Monte-Carlo,0,,0,0.0,12,9,2.833333,0.538462,0,2,55.0
+A,base+pace_form,validation,2019,2,79,Rally Sweden,0,,0,0.0,14,14,3.714286,0.208791,0,2,20.0
+A,base+pace_form,validation,2019,3,80,Rally Guanajuato Mexico,0,,0,0.0,10,8,1.6,0.781818,0,2,33.333333
+A,base+pace_form,validation,2019,4,81,Tour de Corse,0,,0,0.0,14,14,2.285714,0.749451,0,2,50.769231
+A,base+pace_form,validation,2019,5,82,Rally Argentina,0,,0,0.0,10,8,3.2,-0.006061,1,2,14.285714
+A,base+pace_form,validation,2019,6,83,Rally Chile,0,,0,0.0,11,10,2.727273,0.145455,0,2,39.393939
+A,base+pace_form,validation,2019,7,84,Rally de Portugal,0,,0,0.0,11,7,2.0,0.663636,0,3,37.5
+A,base+pace_form,validation,2019,8,85,Rally Italia Sardegna,0,,0,0.0,12,11,4.0,-0.034965,0,0,-15.0
+A,base+pace_form,validation,2019,9,86,Rally Finland,0,,0,0.0,11,9,2.727273,0.463636,1,1,25.0
+A,base+pace_form,validation,2019,10,87,ADAC Rallye Deutschland,0,,0,0.0,11,11,2.363636,0.436364,1,1,35.0
+A,base+pace_form,validation,2019,11,88,Marmaris Rally of Turkey,0,,0,0.0,10,10,3.8,-0.248485,0,1,-15.151515
+A,base+pace_form,validation,2019,12,89,Wales Rally GB,0,,0,0.0,11,9,2.727273,0.490909,1,3,47.5
+A,base+pace_form,validation,2019,13,90,RACC Rally Catalunya de Espana,0,,0,0.0,11,10,2.909091,0.363636,0,2,27.272727
+A,base+pace_form,validation,2020,1,124,88e Rallye Automobile Monte-Carlo,0,,0,0.0,11,10,2.727273,0.3,0,2,57.575758
+A,base+pace_form,validation,2020,2,125,Rally Sweden,0,,0,0.0,10,9,2.4,0.539394,0,1,17.5
+A,base+pace_form,validation,2020,3,126,Rally Guanajuato Mexico,0,,0,0.0,9,7,2.666667,0.3,0,1,0.0
+A,base+pace_form,validation,2020,4,146,Rally Estonia,0,,0,0.0,13,9,2.307692,0.587912,0,1,40.0
+A,base+pace_form,validation,2020,5,133,Rally Turkey Marmaris,0,,0,0.0,10,7,3.0,0.187879,0,1,12.5
+A,base+pace_form,validation,2020,6,129,Rally Italia Sardegna,0,,0,0.0,12,9,3.0,0.41958,0,2,40.0
+A,base+pace_form,validation,2020,8,148,ACI Rally Monza,0,,0,0.0,11,7,3.272727,0.218182,1,1,37.5
+A,base+pace_form,validation,2021,1,150,89e Rallye Automobile Monte-Carlo,0,,0,0.0,9,8,1.333333,0.633333,1,2,90.47619
+A,base+pace_form,validation,2021,2,170,Arctic Rally Finland,0,,0,0.0,13,12,2.461538,0.582418,0,1,37.062937
+A,base+pace_form,validation,2021,3,152,Rally Croatia,0,,0,0.0,11,9,2.0,0.590909,1,2,70.0
+A,base+pace_form,validation,2021,4,151,Rally de Portugal,0,,0,0.0,11,10,2.909091,0.454545,0,2,9.090909
+A,base+pace_form,validation,2021,5,153,Rally Italia Sardegna,0,,0,0.0,11,9,0.909091,0.909091,1,3,62.5
+A,base+pace_form,validation,2021,6,154,Safari Rally Kenya,0,,0,0.0,11,9,3.090909,0.309091,1,1,17.5
+A,base+pace_form,validation,2021,7,155,Rally Estonia,0,,0,0.0,10,9,3.2,0.272727,0,0,2.5
+A,base+pace_form,validation,2021,8,166,Ypres Rally Belgium,0,,0,0.0,10,8,2.2,0.648485,0,1,23.809524
+A,base+pace_form,validation,2021,9,174,Acropolis Rally Greece,0,,0,0.0,10,9,2.4,0.539394,0,1,17.5
+A,base+pace_form,validation,2021,10,156,Secto Automotive Rally Finland,0,,0,0.0,10,9,3.6,0.115152,0,1,2.5
+A,base+pace_form,validation,2021,11,168,Rally de España,0,,0,0.0,12,10,2.666667,0.503497,0,1,45.454545
+A,base+pace_form,validation,2021,12,189,ACI Rally Monza,0,,0,0.0,10,10,1.8,0.612121,1,2,45.454545
+A,base+pace_form,validation,2022,1,200,Rallye Automobile Monte Carlo,0,,0,0.0,11,8,3.272727,0.081818,0,1,-14.285714
+A,base+pace_form,validation,2022,2,201,Rally Sweden,0,,0,0.0,10,8,2.8,0.224242,1,2,23.809524
+A,base+pace_form,validation,2022,3,202,Croatia Rally,0,,0,0.0,11,9,1.272727,0.881818,1,2,62.5
+A,base+pace_form,validation,2022,4,203,Rally de Portugal,0,,0,0.0,12,11,3.333333,0.412587,1,1,15.0
+A,base+pace_form,validation,2022,5,204,Rally Italia Sardegna,0,,0,0.0,11,10,3.272727,0.190909,0,1,-3.030303
+A,base+pace_form,validation,2022,6,205,Safari Rally Kenya,0,,0,0.0,12,11,2.666667,0.41958,1,1,55.0
+A,base+pace_form,validation,2022,7,206,Rally Estonia,0,,0,0.0,11,9,1.818182,0.754545,1,2,55.0
+A,base+pace_form,validation,2022,8,207,Rally Finland,0,,0,0.0,12,10,2.333333,0.664336,0,1,33.333333
+A,base+pace_form,validation,2022,9,208,Ypres Rally Belgium,0,,0,0.0,10,9,3.0,0.2,0,1,-12.5
+A,base+pace_form,validation,2022,10,209,Acropolis Rally Greece,0,,0,0.0,12,9,2.833333,0.314685,0,1,17.5
+A,base+pace_form,validation,2022,11,210,Rally New Zealand,0,,0,0.0,10,7,2.2,0.539394,1,2,50.0
+A,base+pace_form,validation,2022,12,211,WRC RACC Rally Catalunya de España,0,,0,0.0,13,11,2.153846,0.785714,0,1,50.0
+A,base+pace_form,validation,2022,13,212,Rally Japan,0,,0,0.0,9,8,2.0,0.483333,0,2,23.809524
+A,base+pace_form,validation,2023,1,353,Rallye Monte Carlo,0,,0,0.0,10,9,1.2,0.818182,0,2,62.5
+A,base+pace_form,validation,2023,2,354,Rally Sweden,0,,0,0.0,9,8,2.222222,0.483333,0,2,33.333333
+A,base+pace_form,validation,2023,3,355,Guanajuato Rally México,0,,0,0.0,10,9,2.2,0.563636,0,1,32.5
+A,base+pace_form,validation,2023,4,356,Croatia Rally,0,,0,0.0,8,8,2.25,0.357143,0,1,14.285714
+A,base+pace_form,validation,2023,5,357,Rally de Portugal,0,,0,0.0,8,7,2.5,0.166667,0,1,12.5
+A,base+pace_form,validation,2023,6,358,Rally Italia Sardegna,0,,0,0.0,9,7,1.555556,0.65,0,2,25.0
+A,base+pace_form,validation,2023,7,359,Safari Rally Kenya,0,,0,0.0,10,8,2.6,0.418182,0,1,23.809524
+A,base+pace_form,validation,2023,8,360,Rally Estonia,0,,0,0.0,8,8,1.75,0.380952,1,2,33.333333
+A,base+pace_form,validation,2023,9,361,Rally Finland,0,,0,0.0,9,6,3.555556,-0.216667,0,1,48.571429
+A,base+pace_form,validation,2023,10,362,Acropolis Rally Greece,0,,0,0.0,10,9,2.0,0.478788,1,2,32.5
+A,base+pace_form,validation,2023,11,363,Rally Chile,0,,0,0.0,9,7,1.333333,0.766667,0,2,62.5
+A,base+pace_form,validation,2023,12,364,Central European Rally,0,,0,0.0,10,9,2.2,0.527273,0,2,40.0
+A,base+pace_form,validation,2023,13,365,Rally Japan,0,,0,0.0,9,7,2.0,0.533333,0,2,-12.5
+A,base+retirement_rate,validation,2019,1,78,87e Rallye Automobile Monte-Carlo,0,,0,0.0,12,9,2.833333,0.405594,1,2,47.5
+A,base+retirement_rate,validation,2019,2,79,Rally Sweden,0,,0,0.0,14,14,3.714286,0.274725,0,2,20.0
+A,base+retirement_rate,validation,2019,3,80,Rally Guanajuato Mexico,0,,0,0.0,10,8,1.6,0.757576,0,2,42.857143
+A,base+retirement_rate,validation,2019,4,81,Tour de Corse,0,,0,0.0,14,14,1.857143,0.78022,0,2,60.0
+A,base+retirement_rate,validation,2019,5,82,Rally Argentina,0,,0,0.0,10,8,3.4,-0.006061,0,2,14.285714
+A,base+retirement_rate,validation,2019,6,83,Rally Chile,0,,0,0.0,11,10,3.090909,0.181818,0,2,39.393939
+A,base+retirement_rate,validation,2019,7,84,Rally de Portugal,0,,0,0.0,11,7,2.0,0.654545,0,3,50.0
+A,base+retirement_rate,validation,2019,8,85,Rally Italia Sardegna,0,,0,0.0,12,11,3.666667,0.055944,0,0,-10.0
+A,base+retirement_rate,validation,2019,9,86,Rally Finland,0,,0,0.0,11,9,2.727273,0.454545,1,1,25.0
+A,base+retirement_rate,validation,2019,10,87,ADAC Rallye Deutschland,0,,0,0.0,11,11,2.363636,0.436364,1,1,35.0
+A,base+retirement_rate,validation,2019,11,88,Marmaris Rally of Turkey,0,,0,0.0,10,10,3.8,-0.212121,0,1,-15.151515
+A,base+retirement_rate,validation,2019,12,89,Wales Rally GB,0,,0,0.0,11,9,2.727273,0.445455,1,3,47.5
+A,base+retirement_rate,validation,2019,13,90,RACC Rally Catalunya de Espana,0,,0,0.0,11,10,2.909091,0.327273,0,2,27.272727
+A,base+retirement_rate,validation,2020,1,124,88e Rallye Automobile Monte-Carlo,0,,0,0.0,11,10,2.727273,0.3,0,2,57.575758
+A,base+retirement_rate,validation,2020,2,125,Rally Sweden,0,,0,0.0,10,9,2.4,0.551515,0,1,17.5
+A,base+retirement_rate,validation,2020,3,126,Rally Guanajuato Mexico,0,,0,0.0,9,7,2.444444,0.35,0,1,12.5
+A,base+retirement_rate,validation,2020,4,146,Rally Estonia,0,,0,0.0,13,9,2.307692,0.56044,0,2,47.5
+A,base+retirement_rate,validation,2020,5,133,Rally Turkey Marmaris,0,,0,0.0,10,7,3.0,0.163636,0,1,12.5
+A,base+retirement_rate,validation,2020,6,129,Rally Italia Sardegna,0,,0,0.0,12,9,3.166667,0.34965,0,1,32.5
+A,base+retirement_rate,validation,2020,8,148,ACI Rally Monza,0,,0,0.0,11,7,3.272727,0.154545,1,1,25.0
+A,base+retirement_rate,validation,2021,1,150,89e Rallye Automobile Monte-Carlo,0,,0,0.0,9,8,1.333333,0.633333,1,2,90.47619
+A,base+retirement_rate,validation,2021,2,170,Arctic Rally Finland,0,,0,0.0,13,12,2.615385,0.527473,0,1,32.867133
+A,base+retirement_rate,validation,2021,3,152,Rally Croatia,0,,0,0.0,11,9,2.0,0.5,1,2,70.0
+A,base+retirement_rate,validation,2021,4,151,Rally de Portugal,0,,0,0.0,11,10,2.727273,0.454545,0,2,9.090909
+A,base+retirement_rate,validation,2021,5,153,Rally Italia Sardegna,0,,0,0.0,11,9,0.909091,0.909091,1,3,70.0
+A,base+retirement_rate,validation,2021,6,154,Safari Rally Kenya,0,,0,0.0,11,9,3.090909,0.309091,1,1,17.5
+A,base+retirement_rate,validation,2021,7,155,Rally Estonia,0,,0,0.0,10,9,3.2,0.272727,0,0,2.5
+A,base+retirement_rate,validation,2021,8,166,Ypres Rally Belgium,0,,0,0.0,10,8,2.4,0.612121,0,1,23.809524
+A,base+retirement_rate,validation,2021,9,174,Acropolis Rally Greece,0,,0,0.0,10,9,2.2,0.551515,0,1,17.5
+A,base+retirement_rate,validation,2021,10,156,Secto Automotive Rally Finland,0,,0,0.0,10,9,3.4,0.163636,0,1,10.0
+A,base+retirement_rate,validation,2021,11,168,Rally de España,0,,0,0.0,12,10,2.5,0.48951,0,1,45.454545
+A,base+retirement_rate,validation,2021,12,189,ACI Rally Monza,0,,0,0.0,10,10,2.2,0.527273,1,2,33.333333
+A,base+retirement_rate,validation,2022,1,200,Rallye Automobile Monte Carlo,0,,0,0.0,11,8,3.090909,0.118182,0,1,-4.761905
+A,base+retirement_rate,validation,2022,2,201,Rally Sweden,0,,0,0.0,10,8,3.0,0.212121,0,2,14.285714
+A,base+retirement_rate,validation,2022,3,202,Croatia Rally,0,,0,0.0,11,9,1.636364,0.781818,0,2,47.5
+A,base+retirement_rate,validation,2022,4,203,Rally de Portugal,0,,0,0.0,12,11,3.666667,0.230769,0,1,10.0
+A,base+retirement_rate,validation,2022,5,204,Rally Italia Sardegna,0,,0,0.0,11,10,3.272727,0.163636,0,0,-3.030303
+A,base+retirement_rate,validation,2022,6,205,Safari Rally Kenya,0,,0,0.0,12,11,2.666667,0.48951,1,1,55.0
+A,base+retirement_rate,validation,2022,7,206,Rally Estonia,0,,0,0.0,11,9,2.0,0.727273,0,2,47.5
+A,base+retirement_rate,validation,2022,8,207,Rally Finland,0,,0,0.0,12,10,2.166667,0.685315,0,1,39.393939
+A,base+retirement_rate,validation,2022,9,208,Ypres Rally Belgium,0,,0,0.0,10,9,2.8,0.224242,0,1,-5.0
+A,base+retirement_rate,validation,2022,10,209,Acropolis Rally Greece,0,,0,0.0,12,9,3.166667,0.237762,0,1,10.0
+A,base+retirement_rate,validation,2022,11,210,Rally New Zealand,0,,0,0.0,10,7,2.4,0.393939,1,1,50.0
+A,base+retirement_rate,validation,2022,12,211,WRC RACC Rally Catalunya de España,0,,0,0.0,13,11,1.846154,0.818681,0,2,60.0
+A,base+retirement_rate,validation,2022,13,212,Rally Japan,0,,0,0.0,9,8,2.444444,0.366667,0,1,4.761905
+A,base+retirement_rate,validation,2023,1,353,Rallye Monte Carlo,0,,0,0.0,10,9,1.4,0.793939,0,2,55.0
+A,base+retirement_rate,validation,2023,2,354,Rally Sweden,0,,0,0.0,9,8,2.444444,0.333333,0,1,23.809524
+A,base+retirement_rate,validation,2023,3,355,Guanajuato Rally México,0,,0,0.0,10,9,2.0,0.648485,0,1,40.0
+A,base+retirement_rate,validation,2023,4,356,Croatia Rally,0,,0,0.0,8,8,2.75,0.02381,0,0,-4.761905
+A,base+retirement_rate,validation,2023,5,357,Rally de Portugal,0,,0,0.0,8,7,2.5,0.047619,1,1,12.5
+A,base+retirement_rate,validation,2023,6,358,Rally Italia Sardegna,0,,0,0.0,9,7,1.333333,0.733333,0,2,37.5
+A,base+retirement_rate,validation,2023,7,359,Safari Rally Kenya,0,,0,0.0,10,8,2.4,0.430303,0,2,33.333333
+A,base+retirement_rate,validation,2023,8,360,Rally Estonia,0,,0,0.0,8,8,2.0,0.5,1,2,23.809524
+A,base+retirement_rate,validation,2023,9,361,Rally Finland,0,,0,0.0,9,6,2.888889,0.166667,0,2,82.857143
+A,base+retirement_rate,validation,2023,10,362,Acropolis Rally Greece,0,,0,0.0,10,9,1.8,0.539394,1,2,32.5
+A,base+retirement_rate,validation,2023,11,363,Rally Chile,0,,0,0.0,9,7,2.0,0.633333,0,2,37.5
+A,base+retirement_rate,validation,2023,12,364,Central European Rally,0,,0,0.0,10,9,2.2,0.50303,0,2,40.0
+A,base+retirement_rate,validation,2023,13,365,Rally Japan,0,,0,0.0,9,7,1.555556,0.7,0,2,12.5
+A,base+road_position,validation,2019,1,78,87e Rallye Automobile Monte-Carlo,0,,0,0.0,12,9,2.666667,0.496503,1,3,70.0
+A,base+road_position,validation,2019,2,79,Rally Sweden,0,,0,0.0,14,14,3.857143,0.274725,0,2,16.923077
+A,base+road_position,validation,2019,3,80,Rally Guanajuato Mexico,0,,0,0.0,10,8,2.0,0.684848,0,2,33.333333
+A,base+road_position,validation,2019,4,81,Tour de Corse,0,,0,0.0,14,14,2.0,0.740659,0,2,56.923077
+A,base+road_position,validation,2019,5,82,Rally Argentina,0,,0,0.0,10,8,3.2,0.018182,1,2,23.809524
+A,base+road_position,validation,2019,6,83,Rally Chile,0,,0,0.0,11,10,3.090909,0.090909,0,2,33.333333
+A,base+road_position,validation,2019,7,84,Rally de Portugal,0,,0,0.0,11,7,2.0,0.654545,0,3,50.0
+A,base+road_position,validation,2019,8,85,Rally Italia Sardegna,0,,0,0.0,12,11,3.833333,0.0,0,0,-15.0
+A,base+road_position,validation,2019,9,86,Rally Finland,0,,0,0.0,11,9,2.545455,0.527273,1,1,25.0
+A,base+road_position,validation,2019,10,87,ADAC Rallye Deutschland,0,,0,0.0,11,11,2.545455,0.409091,1,1,30.0
+A,base+road_position,validation,2019,11,88,Marmaris Rally of Turkey,0,,0,0.0,10,10,3.8,-0.248485,0,1,-15.151515
+A,base+road_position,validation,2019,12,89,Wales Rally GB,0,,0,0.0,11,9,2.727273,0.490909,1,3,47.5
+A,base+road_position,validation,2019,13,90,RACC Rally Catalunya de Espana,0,,0,0.0,11,10,2.909091,0.290909,0,2,27.272727
+A,base+road_position,validation,2020,1,124,88e Rallye Automobile Monte-Carlo,0,,0,0.0,11,10,2.727273,0.318182,0,2,57.575758
+A,base+road_position,validation,2020,2,125,Rally Sweden,0,,0,0.0,10,9,2.4,0.527273,0,1,17.5
+A,base+road_position,validation,2020,3,126,Rally Guanajuato Mexico,0,,0,0.0,9,7,2.444444,0.35,0,1,12.5
+A,base+road_position,validation,2020,4,146,Rally Estonia,0,,0,0.0,13,9,2.307692,0.549451,0,1,40.0
+A,base+road_position,validation,2020,5,133,Rally Turkey Marmaris,0,,0,0.0,10,7,3.0,0.187879,0,1,12.5
+A,base+road_position,validation,2020,6,129,Rally Italia Sardegna,0,,0,0.0,12,9,3.333333,0.314685,0,1,25.0
+A,base+road_position,validation,2020,8,148,ACI Rally Monza,0,,0,0.0,11,7,3.272727,0.154545,1,1,25.0
+A,base+road_position,validation,2021,1,150,89e Rallye Automobile Monte-Carlo,0,,0,0.0,9,8,1.333333,0.633333,1,2,90.47619
+A,base+road_position,validation,2021,2,170,Arctic Rally Finland,0,,0,0.0,13,12,2.615385,0.527473,0,1,32.867133
+A,base+road_position,validation,2021,3,152,Rally Croatia,0,,0,0.0,11,9,2.363636,0.354545,0,2,55.0
+A,base+road_position,validation,2021,4,151,Rally de Portugal,0,,0,0.0,11,10,3.090909,0.327273,0,2,3.030303
+A,base+road_position,validation,2021,5,153,Rally Italia Sardegna,0,,0,0.0,11,9,0.727273,0.927273,1,3,70.0
+A,base+road_position,validation,2021,6,154,Safari Rally Kenya,0,,0,0.0,11,9,2.727273,0.436364,1,2,25.0
+A,base+road_position,validation,2021,7,155,Rally Estonia,0,,0,0.0,10,9,3.4,0.187879,0,0,-5.0
+A,base+road_position,validation,2021,8,166,Ypres Rally Belgium,0,,0,0.0,10,8,2.4,0.563636,0,1,23.809524
+A,base+road_position,validation,2021,9,174,Acropolis Rally Greece,0,,0,0.0,10,9,2.4,0.527273,0,1,10.0
+A,base+road_position,validation,2021,10,156,Secto Automotive Rally Finland,0,,0,0.0,10,9,3.6,0.090909,0,1,2.5
+A,base+road_position,validation,2021,11,168,Rally de España,0,,0,0.0,12,10,2.666667,0.440559,0,1,39.393939
+A,base+road_position,validation,2021,12,189,ACI Rally Monza,0,,0,0.0,10,10,1.8,0.624242,1,2,45.454545
+A,base+road_position,validation,2022,1,200,Rallye Automobile Monte Carlo,0,,0,0.0,11,8,3.272727,0.063636,0,1,-14.285714
+A,base+road_position,validation,2022,2,201,Rally Sweden,0,,0,0.0,10,8,2.4,0.29697,1,2,33.333333
+A,base+road_position,validation,2022,3,202,Croatia Rally,0,,0,0.0,11,9,1.818182,0.736364,1,2,40.0
+A,base+road_position,validation,2022,4,203,Rally de Portugal,0,,0,0.0,12,11,3.333333,0.426573,1,1,15.0
+A,base+road_position,validation,2022,5,204,Rally Italia Sardegna,0,,0,0.0,11,10,3.090909,0.254545,0,1,-3.030303
+A,base+road_position,validation,2022,6,205,Safari Rally Kenya,0,,0,0.0,12,11,2.666667,0.41958,1,1,55.0
+A,base+road_position,validation,2022,7,206,Rally Estonia,0,,0,0.0,11,9,2.0,0.718182,1,2,62.5
+A,base+road_position,validation,2022,8,207,Rally Finland,0,,0,0.0,12,10,2.5,0.657343,0,1,33.333333
+A,base+road_position,validation,2022,9,208,Ypres Rally Belgium,0,,0,0.0,10,9,2.8,0.212121,0,1,-5.0
+A,base+road_position,validation,2022,10,209,Acropolis Rally Greece,0,,0,0.0,12,9,3.166667,0.27972,0,1,10.0
+A,base+road_position,validation,2022,11,210,Rally New Zealand,0,,0,0.0,10,7,2.2,0.539394,1,2,50.0
+A,base+road_position,validation,2022,12,211,WRC RACC Rally Catalunya de España,0,,0,0.0,13,11,2.153846,0.763736,0,2,50.0
+A,base+road_position,validation,2022,13,212,Rally Japan,0,,0,0.0,9,8,2.0,0.483333,0,2,23.809524
+A,base+road_position,validation,2023,1,353,Rallye Monte Carlo,0,,0,0.0,10,9,1.4,0.757576,0,2,55.0
+A,base+road_position,validation,2023,2,354,Rally Sweden,0,,0,0.0,9,8,2.444444,0.416667,0,1,23.809524
+A,base+road_position,validation,2023,3,355,Guanajuato Rally México,0,,0,0.0,10,9,2.4,0.551515,0,1,25.0
+A,base+road_position,validation,2023,4,356,Croatia Rally,0,,0,0.0,8,8,2.25,0.190476,0,1,14.285714
+A,base+road_position,validation,2023,5,357,Rally de Portugal,0,,0,0.0,8,7,2.75,0.071429,0,1,0.0
+A,base+road_position,validation,2023,6,358,Rally Italia Sardegna,0,,0,0.0,9,7,1.333333,0.666667,0,2,25.0
+A,base+road_position,validation,2023,7,359,Safari Rally Kenya,0,,0,0.0,10,8,2.4,0.466667,0,1,33.333333
+A,base+road_position,validation,2023,8,360,Rally Estonia,0,,0,0.0,8,8,2.25,0.238095,1,1,14.285714
+A,base+road_position,validation,2023,9,361,Rally Finland,0,,0,0.0,9,6,3.333333,-0.133333,0,1,48.571429
+A,base+road_position,validation,2023,10,362,Acropolis Rally Greece,0,,0,0.0,10,9,2.0,0.466667,1,2,32.5
+A,base+road_position,validation,2023,11,363,Rally Chile,0,,0,0.0,9,7,1.555556,0.7,0,2,62.5
+A,base+road_position,validation,2023,12,364,Central European Rally,0,,0,0.0,10,9,2.0,0.587879,0,2,40.0
+A,base+road_position,validation,2023,13,365,Rally Japan,0,,0,0.0,9,7,2.0,0.533333,0,2,-12.5
+A,base+shakedown,validation,2019,1,78,87e Rallye Automobile Monte-Carlo,0,,0,0.0,12,9,2.666667,0.433566,1,2,55.0
+A,base+shakedown,validation,2019,2,79,Rally Sweden,0,,0,0.0,14,14,4.0,0.296703,0,2,13.846154
+A,base+shakedown,validation,2019,3,80,Rally Guanajuato Mexico,0,,0,0.0,10,8,2.2,0.6,0,1,33.333333
+A,base+shakedown,validation,2019,4,81,Tour de Corse,0,,0,0.0,14,14,2.142857,0.727473,0,1,53.846154
+A,base+shakedown,validation,2019,5,82,Rally Argentina,0,,0,0.0,10,8,2.8,0.066667,1,2,23.809524
+A,base+shakedown,validation,2019,6,83,Rally Chile,0,,0,0.0,11,10,3.272727,0.063636,0,2,33.333333
+A,base+shakedown,validation,2019,7,84,Rally de Portugal,0,,0,0.0,11,7,2.0,0.654545,0,3,50.0
+A,base+shakedown,validation,2019,8,85,Rally Italia Sardegna,0,,0,0.0,12,11,4.0,-0.006993,0,0,-15.0
+A,base+shakedown,validation,2019,9,86,Rally Finland,0,,0,0.0,11,9,2.909091,0.427273,1,1,25.0
+A,base+shakedown,validation,2019,10,87,ADAC Rallye Deutschland,0,,0,0.0,11,11,2.727273,0.363636,1,1,25.0
+A,base+shakedown,validation,2019,11,88,Marmaris Rally of Turkey,0,,0,0.0,10,10,3.8,-0.260606,0,1,-15.151515
+A,base+shakedown,validation,2019,12,89,Wales Rally GB,0,,0,0.0,11,9,2.727273,0.463636,0,3,47.5
+A,base+shakedown,validation,2019,13,90,RACC Rally Catalunya de Espana,0,,0,0.0,11,10,2.545455,0.409091,0,1,15.151515
+A,base+shakedown,validation,2020,1,124,88e Rallye Automobile Monte-Carlo,0,,0,0.0,11,10,2.545455,0.409091,1,2,57.575758
+A,base+shakedown,validation,2020,2,125,Rally Sweden,0,,0,0.0,10,9,3.0,0.163636,0,0,17.5
+A,base+shakedown,validation,2020,3,126,Rally Guanajuato Mexico,0,,0,0.0,9,7,2.222222,0.4,0,1,12.5
+A,base+shakedown,validation,2020,4,146,Rally Estonia,0,,0,0.0,13,9,2.307692,0.626374,0,2,55.0
+A,base+shakedown,validation,2020,5,133,Rally Turkey Marmaris,0,,0,0.0,10,7,3.0,0.175758,0,1,12.5
+A,base+shakedown,validation,2020,6,129,Rally Italia Sardegna,0,,0,0.0,12,9,2.666667,0.496503,0,1,32.5
+A,base+shakedown,validation,2020,8,148,ACI Rally Monza,0,,0,0.0,11,7,3.090909,0.154545,0,2,37.5
+A,base+shakedown,validation,2021,1,150,89e Rallye Automobile Monte-Carlo,0,,0,0.0,9,8,1.333333,0.633333,1,2,90.47619
+A,base+shakedown,validation,2021,2,170,Arctic Rally Finland,0,,0,0.0,13,12,2.461538,0.659341,0,2,37.062937
+A,base+shakedown,validation,2021,3,152,Rally Croatia,0,,0,0.0,11,9,1.818182,0.536364,0,2,55.0
+A,base+shakedown,validation,2021,4,151,Rally de Portugal,0,,0,0.0,11,10,2.909091,0.436364,0,2,9.090909
+A,base+shakedown,validation,2021,5,153,Rally Italia Sardegna,0,,0,0.0,11,9,1.454545,0.781818,1,2,40.0
+A,base+shakedown,validation,2021,6,154,Safari Rally Kenya,0,,0,0.0,11,9,3.272727,0.254545,1,1,17.5
+A,base+shakedown,validation,2021,7,155,Rally Estonia,0,,0,0.0,10,9,3.0,0.272727,0,0,10.0
+A,base+shakedown,validation,2021,8,166,Ypres Rally Belgium,0,,0,0.0,10,8,2.4,0.369697,0,1,14.285714
+A,base+shakedown,validation,2021,9,174,Acropolis Rally Greece,0,,0,0.0,10,9,2.0,0.6,1,1,32.5
+A,base+shakedown,validation,2021,10,156,Secto Automotive Rally Finland,0,,0,0.0,10,9,3.0,0.357576,0,2,17.5
+A,base+shakedown,validation,2021,11,168,Rally de España,0,,0,0.0,12,10,2.5,0.51049,0,1,45.454545
+A,base+shakedown,validation,2021,12,189,ACI Rally Monza,0,,0,0.0,10,10,2.8,0.430303,0,2,15.151515
+A,base+shakedown,validation,2022,1,200,Rallye Automobile Monte Carlo,0,,0,0.0,11,8,3.090909,0.154545,0,1,-4.761905
+A,base+shakedown,validation,2022,2,201,Rally Sweden,0,,0,0.0,10,8,2.4,0.369697,1,2,23.809524
+A,base+shakedown,validation,2022,3,202,Croatia Rally,0,,0,0.0,11,9,1.272727,0.890909,0,3,62.5
+A,base+shakedown,validation,2022,4,203,Rally de Portugal,0,,0,0.0,12,11,3.0,0.538462,0,1,15.0
+A,base+shakedown,validation,2022,5,204,Rally Italia Sardegna,0,,0,0.0,11,10,3.454545,0.063636,0,0,-15.151515
+A,base+shakedown,validation,2022,6,205,Safari Rally Kenya,0,,0,0.0,12,11,2.5,0.482517,1,1,55.0
+A,base+shakedown,validation,2022,7,206,Rally Estonia,0,,0,0.0,11,9,1.818182,0.772727,0,2,55.0
+A,base+shakedown,validation,2022,8,207,Rally Finland,0,,0,0.0,12,10,2.333333,0.713287,0,1,39.393939
+A,base+shakedown,validation,2022,9,208,Ypres Rally Belgium,0,,0,0.0,10,9,3.2,0.139394,0,1,-20.0
+A,base+shakedown,validation,2022,10,209,Acropolis Rally Greece,0,,0,0.0,12,9,2.333333,0.58042,0,2,25.0
+A,base+shakedown,validation,2022,11,210,Rally New Zealand,0,,0,0.0,10,7,2.4,0.490909,1,2,50.0
+A,base+shakedown,validation,2022,12,211,WRC RACC Rally Catalunya de España,0,,0,0.0,13,11,2.615385,0.576923,1,2,45.0
+A,base+shakedown,validation,2022,13,212,Rally Japan,0,,0,0.0,9,8,2.222222,0.483333,0,1,4.761905
+A,base+shakedown,validation,2023,1,353,Rallye Monte Carlo,0,,0,0.0,10,9,1.0,0.854545,0,2,70.0
+A,base+shakedown,validation,2023,2,354,Rally Sweden,0,,0,0.0,9,8,2.666667,0.283333,0,1,23.809524
+A,base+shakedown,validation,2023,3,355,Guanajuato Rally México,0,,0,0.0,10,9,2.2,0.563636,0,1,32.5
+A,base+shakedown,validation,2023,4,356,Croatia Rally,0,,0,0.0,8,8,2.25,0.214286,0,1,14.285714
+A,base+shakedown,validation,2023,5,357,Rally de Portugal,0,,0,0.0,8,7,2.75,0.0,0,1,12.5
+A,base+shakedown,validation,2023,6,358,Rally Italia Sardegna,0,,0,0.0,9,7,1.333333,0.8,0,2,37.5
+A,base+shakedown,validation,2023,7,359,Safari Rally Kenya,0,,0,0.0,10,8,2.2,0.50303,0,1,42.857143
+A,base+shakedown,validation,2023,8,360,Rally Estonia,0,,0,0.0,8,8,1.5,0.642857,1,2,42.857143
+A,base+shakedown,validation,2023,9,361,Rally Finland,0,,0,0.0,9,6,3.555556,-0.216667,0,1,48.571429
+A,base+shakedown,validation,2023,10,362,Acropolis Rally Greece,0,,0,0.0,10,9,2.0,0.466667,1,2,32.5
+A,base+shakedown,validation,2023,11,363,Rally Chile,0,,0,0.0,9,7,1.777778,0.683333,0,2,50.0
+A,base+shakedown,validation,2023,12,364,Central European Rally,0,,0,0.0,10,9,2.0,0.6,0,3,47.5
+A,base+shakedown,validation,2023,13,365,Rally Japan,0,,0,0.0,9,7,2.0,0.533333,0,2,-12.5
+A,base+surface_form,validation,2019,1,78,87e Rallye Automobile Monte-Carlo,0,,0,0.0,12,9,3.0,0.433566,1,2,70.0
+A,base+surface_form,validation,2019,2,79,Rally Sweden,0,,0,0.0,14,14,3.714286,0.279121,0,2,20.0
+A,base+surface_form,validation,2019,3,80,Rally Guanajuato Mexico,0,,0,0.0,10,8,1.6,0.757576,0,2,42.857143
+A,base+surface_form,validation,2019,4,81,Tour de Corse,0,,0,0.0,14,14,2.142857,0.740659,0,2,53.846154
+A,base+surface_form,validation,2019,5,82,Rally Argentina,0,,0,0.0,10,8,3.4,0.018182,0,2,23.809524
+A,base+surface_form,validation,2019,6,83,Rally Chile,0,,0,0.0,11,10,2.909091,0.136364,0,2,39.393939
+A,base+surface_form,validation,2019,7,84,Rally de Portugal,0,,0,0.0,11,7,2.181818,0.645455,0,3,50.0
+A,base+surface_form,validation,2019,8,85,Rally Italia Sardegna,0,,0,0.0,12,11,3.833333,0.0,0,0,-15.0
+A,base+surface_form,validation,2019,9,86,Rally Finland,0,,0,0.0,11,9,2.727273,0.454545,1,1,25.0
+A,base+surface_form,validation,2019,10,87,ADAC Rallye Deutschland,0,,0,0.0,11,11,2.727273,0.354545,1,1,25.0
+A,base+surface_form,validation,2019,11,88,Marmaris Rally of Turkey,0,,0,0.0,10,10,3.8,-0.248485,0,1,-15.151515
+A,base+surface_form,validation,2019,12,89,Wales Rally GB,0,,0,0.0,11,9,2.727273,0.481818,1,3,47.5
+A,base+surface_form,validation,2019,13,90,RACC Rally Catalunya de Espana,0,,0,0.0,11,10,2.909091,0.327273,0,2,27.272727
+A,base+surface_form,validation,2020,1,124,88e Rallye Automobile Monte-Carlo,0,,0,0.0,11,10,2.727273,0.3,0,2,57.575758
+A,base+surface_form,validation,2020,2,125,Rally Sweden,0,,0,0.0,10,9,2.2,0.612121,0,1,25.0
+A,base+surface_form,validation,2020,3,126,Rally Guanajuato Mexico,0,,0,0.0,9,7,2.444444,0.35,0,1,12.5
+A,base+surface_form,validation,2020,4,146,Rally Estonia,0,,0,0.0,13,9,2.307692,0.56044,0,2,47.5
+A,base+surface_form,validation,2020,5,133,Rally Turkey Marmaris,0,,0,0.0,10,7,3.2,0.10303,0,1,12.5
+A,base+surface_form,validation,2020,6,129,Rally Italia Sardegna,0,,0,0.0,12,9,3.166667,0.335664,0,1,25.0
+A,base+surface_form,validation,2020,8,148,ACI Rally Monza,0,,0,0.0,11,7,3.272727,0.154545,1,1,25.0
+A,base+surface_form,validation,2021,1,150,89e Rallye Automobile Monte-Carlo,0,,0,0.0,9,8,1.333333,0.633333,1,2,90.47619
+A,base+surface_form,validation,2021,2,170,Arctic Rally Finland,0,,0,0.0,13,12,2.769231,0.538462,0,1,28.671329
+A,base+surface_form,validation,2021,3,152,Rally Croatia,0,,0,0.0,11,9,2.0,0.518182,1,2,55.0
+A,base+surface_form,validation,2021,4,151,Rally de Portugal,0,,0,0.0,11,10,2.909091,0.409091,0,2,9.090909
+A,base+surface_form,validation,2021,5,153,Rally Italia Sardegna,0,,0,0.0,11,9,0.909091,0.918182,1,3,62.5
+A,base+surface_form,validation,2021,6,154,Safari Rally Kenya,0,,0,0.0,11,9,2.727273,0.409091,1,1,32.5
+A,base+surface_form,validation,2021,7,155,Rally Estonia,0,,0,0.0,10,9,3.6,0.030303,0,0,-5.0
+A,base+surface_form,validation,2021,8,166,Ypres Rally Belgium,0,,0,0.0,10,8,2.4,0.563636,0,1,23.809524
+A,base+surface_form,validation,2021,9,174,Acropolis Rally Greece,0,,0,0.0,10,9,2.4,0.539394,0,1,17.5
+A,base+surface_form,validation,2021,10,156,Secto Automotive Rally Finland,0,,0,0.0,10,9,3.6,0.090909,0,1,2.5
+A,base+surface_form,validation,2021,11,168,Rally de España,0,,0,0.0,12,10,2.666667,0.461538,0,1,39.393939
+A,base+surface_form,validation,2021,12,189,ACI Rally Monza,0,,0,0.0,10,10,1.8,0.612121,1,2,45.454545
+A,base+surface_form,validation,2022,1,200,Rallye Automobile Monte Carlo,0,,0,0.0,11,8,3.454545,0.009091,0,1,-14.285714
+A,base+surface_form,validation,2022,2,201,Rally Sweden,0,,0,0.0,10,8,2.6,0.260606,1,2,23.809524
+A,base+surface_form,validation,2022,3,202,Croatia Rally,0,,0,0.0,11,9,1.818182,0.8,0,2,40.0
+A,base+surface_form,validation,2022,4,203,Rally de Portugal,0,,0,0.0,12,11,3.0,0.461538,1,1,25.0
+A,base+surface_form,validation,2022,5,204,Rally Italia Sardegna,0,,0,0.0,11,10,3.454545,0.190909,0,0,-9.090909
+A,base+surface_form,validation,2022,6,205,Safari Rally Kenya,0,,0,0.0,12,11,2.333333,0.454545,1,2,60.0
+A,base+surface_form,validation,2022,7,206,Rally Estonia,0,,0,0.0,11,9,2.0,0.690909,1,2,55.0
+A,base+surface_form,validation,2022,8,207,Rally Finland,0,,0,0.0,12,10,2.5,0.622378,0,1,33.333333
+A,base+surface_form,validation,2022,9,208,Ypres Rally Belgium,0,,0,0.0,10,9,3.0,0.163636,0,1,-12.5
+A,base+surface_form,validation,2022,10,209,Acropolis Rally Greece,0,,0,0.0,12,9,3.0,0.335664,0,1,10.0
+A,base+surface_form,validation,2022,11,210,Rally New Zealand,0,,0,0.0,10,7,2.4,0.333333,1,2,50.0
+A,base+surface_form,validation,2022,12,211,WRC RACC Rally Catalunya de España,0,,0,0.0,13,11,2.0,0.774725,0,2,60.0
+A,base+surface_form,validation,2022,13,212,Rally Japan,0,,0,0.0,9,8,2.0,0.566667,0,2,23.809524
+A,base+surface_form,validation,2023,1,353,Rallye Monte Carlo,0,,0,0.0,10,9,1.2,0.818182,0,2,62.5
+A,base+surface_form,validation,2023,2,354,Rally Sweden,0,,0,0.0,9,8,2.222222,0.483333,0,2,33.333333
+A,base+surface_form,validation,2023,3,355,Guanajuato Rally México,0,,0,0.0,10,9,2.6,0.478788,0,1,17.5
+A,base+surface_form,validation,2023,4,356,Croatia Rally,0,,0,0.0,8,8,2.25,0.261905,0,1,14.285714
+A,base+surface_form,validation,2023,5,357,Rally de Portugal,0,,0,0.0,8,7,2.75,0.071429,0,1,0.0
+A,base+surface_form,validation,2023,6,358,Rally Italia Sardegna,0,,0,0.0,9,7,1.333333,0.666667,0,2,25.0
+A,base+surface_form,validation,2023,7,359,Safari Rally Kenya,0,,0,0.0,10,8,2.4,0.466667,0,1,33.333333
+A,base+surface_form,validation,2023,8,360,Rally Estonia,0,,0,0.0,8,8,2.25,0.238095,1,1,14.285714
+A,base+surface_form,validation,2023,9,361,Rally Finland,0,,0,0.0,9,6,3.333333,-0.133333,0,1,48.571429
+A,base+surface_form,validation,2023,10,362,Acropolis Rally Greece,0,,0,0.0,10,9,1.8,0.551515,1,2,40.0
+A,base+surface_form,validation,2023,11,363,Rally Chile,0,,0,0.0,9,7,1.777778,0.683333,0,2,50.0
+A,base+surface_form,validation,2023,12,364,Central European Rally,0,,0,0.0,10,9,2.0,0.6,0,3,47.5
+A,base+surface_form,validation,2023,13,365,Rally Japan,0,,0,0.0,9,7,2.222222,0.45,0,1,-25.0
+A,base+team_form,validation,2019,1,78,87e Rallye Automobile Monte-Carlo,0,,0,0.0,12,9,3.166667,0.34965,0,2,62.5
+A,base+team_form,validation,2019,2,79,Rally Sweden,0,,0,0.0,14,14,3.857143,0.331868,0,2,16.923077
+A,base+team_form,validation,2019,3,80,Rally Guanajuato Mexico,0,,0,0.0,10,8,1.8,0.69697,0,2,33.333333
+A,base+team_form,validation,2019,4,81,Tour de Corse,0,,0,0.0,14,14,2.571429,0.696703,0,2,44.615385
+A,base+team_form,validation,2019,5,82,Rally Argentina,0,,0,0.0,10,8,2.4,0.321212,1,2,33.333333
+A,base+team_form,validation,2019,6,83,Rally Chile,0,,0,0.0,11,10,3.090909,0.145455,1,2,33.333333
+A,base+team_form,validation,2019,7,84,Rally de Portugal,0,,0,0.0,11,7,1.818182,0.645455,1,3,62.5
+A,base+team_form,validation,2019,8,85,Rally Italia Sardegna,0,,0,0.0,12,11,4.0,0.125874,0,0,-15.0
+A,base+team_form,validation,2019,9,86,Rally Finland,0,,0,0.0,11,9,2.545455,0.454545,1,1,32.5
+A,base+team_form,validation,2019,10,87,ADAC Rallye Deutschland,0,,0,0.0,11,11,2.363636,0.5,1,1,35.0
+A,base+team_form,validation,2019,11,88,Marmaris Rally of Turkey,0,,0,0.0,10,10,3.6,-0.115152,0,1,-9.090909
+A,base+team_form,validation,2019,12,89,Wales Rally GB,0,,0,0.0,11,9,2.545455,0.490909,1,3,55.0
+A,base+team_form,validation,2019,13,90,RACC Rally Catalunya de Espana,0,,0,0.0,11,10,2.909091,0.327273,0,2,27.272727
+A,base+team_form,validation,2020,1,124,88e Rallye Automobile Monte-Carlo,0,,0,0.0,11,10,3.090909,0.154545,0,2,39.393939
+A,base+team_form,validation,2020,2,125,Rally Sweden,0,,0,0.0,10,9,2.6,0.478788,0,1,10.0
+A,base+team_form,validation,2020,3,126,Rally Guanajuato Mexico,0,,0,0.0,9,7,2.444444,0.35,0,1,12.5
+A,base+team_form,validation,2020,4,146,Rally Estonia,0,,0,0.0,13,9,2.307692,0.554945,0,2,40.0
+A,base+team_form,validation,2020,5,133,Rally Turkey Marmaris,0,,0,0.0,10,7,3.2,0.163636,0,1,25.0
+A,base+team_form,validation,2020,6,129,Rally Italia Sardegna,0,,0,0.0,12,9,2.5,0.573427,0,2,55.0
+A,base+team_form,validation,2020,8,148,ACI Rally Monza,0,,0,0.0,11,7,3.090909,0.209091,1,1,25.0
+A,base+team_form,validation,2021,1,150,89e Rallye Automobile Monte-Carlo,0,,0,0.0,9,8,1.555556,0.516667,1,2,90.47619
+A,base+team_form,validation,2021,2,170,Arctic Rally Finland,0,,0,0.0,13,12,2.769231,0.505495,0,1,28.671329
+A,base+team_form,validation,2021,3,152,Rally Croatia,0,,0,0.0,11,9,2.0,0.454545,1,2,55.0
+A,base+team_form,validation,2021,4,151,Rally de Portugal,0,,0,0.0,11,10,3.090909,0.3,0,2,3.030303
+A,base+team_form,validation,2021,5,153,Rally Italia Sardegna,0,,0,0.0,11,9,1.818182,0.718182,0,2,47.5
+A,base+team_form,validation,2021,6,154,Safari Rally Kenya,0,,0,0.0,11,9,3.272727,0.263636,1,2,17.5
+A,base+team_form,validation,2021,7,155,Rally Estonia,0,,0,0.0,10,9,2.8,0.29697,0,0,10.0
+A,base+team_form,validation,2021,8,166,Ypres Rally Belgium,0,,0,0.0,10,8,2.0,0.660606,0,1,14.285714
+A,base+team_form,validation,2021,9,174,Acropolis Rally Greece,0,,0,0.0,10,9,2.6,0.50303,0,1,17.5
+A,base+team_form,validation,2021,10,156,Secto Automotive Rally Finland,0,,0,0.0,10,9,3.2,0.236364,0,1,17.5
+A,base+team_form,validation,2021,11,168,Rally de España,0,,0,0.0,12,10,2.666667,0.454545,0,1,51.515152
+A,base+team_form,validation,2021,12,189,ACI Rally Monza,0,,0,0.0,10,10,1.4,0.709091,1,2,57.575758
+A,base+team_form,validation,2022,1,200,Rallye Automobile Monte Carlo,0,,0,0.0,11,8,3.272727,0.063636,0,1,-14.285714
+A,base+team_form,validation,2022,2,201,Rally Sweden,0,,0,0.0,10,8,3.6,-0.006061,0,1,-14.285714
+A,base+team_form,validation,2022,3,202,Croatia Rally,0,,0,0.0,11,9,2.0,0.754545,0,2,32.5
+A,base+team_form,validation,2022,4,203,Rally de Portugal,0,,0,0.0,12,11,3.666667,0.391608,0,1,0.0
+A,base+team_form,validation,2022,5,204,Rally Italia Sardegna,0,,0,0.0,11,10,3.090909,0.3,0,1,3.030303
+A,base+team_form,validation,2022,6,205,Safari Rally Kenya,0,,0,0.0,12,11,3.5,0.174825,0,1,30.0
+A,base+team_form,validation,2022,7,206,Rally Estonia,0,,0,0.0,11,9,2.0,0.690909,0,2,47.5
+A,base+team_form,validation,2022,8,207,Rally Finland,0,,0,0.0,12,10,2.5,0.594406,0,1,39.393939
+A,base+team_form,validation,2022,9,208,Ypres Rally Belgium,0,,0,0.0,10,9,2.8,0.248485,0,1,-5.0
+A,base+team_form,validation,2022,10,209,Acropolis Rally Greece,0,,0,0.0,12,9,2.833333,0.377622,0,1,25.0
+A,base+team_form,validation,2022,11,210,Rally New Zealand,0,,0,0.0,10,7,2.0,0.6,1,2,50.0
+A,base+team_form,validation,2022,12,211,WRC RACC Rally Catalunya de España,0,,0,0.0,13,11,1.846154,0.807692,0,2,55.0
+A,base+team_form,validation,2022,13,212,Rally Japan,0,,0,0.0,9,8,2.0,0.466667,0,2,23.809524
+A,base+team_form,validation,2023,1,353,Rallye Monte Carlo,0,,0,0.0,10,9,1.4,0.781818,0,2,55.0
+A,base+team_form,validation,2023,2,354,Rally Sweden,0,,0,0.0,9,8,2.888889,0.133333,0,1,4.761905
+A,base+team_form,validation,2023,3,355,Guanajuato Rally México,0,,0,0.0,10,9,1.6,0.745455,0,2,55.0
+A,base+team_form,validation,2023,4,356,Croatia Rally,0,,0,0.0,8,8,2.75,-0.047619,0,0,-4.761905
+A,base+team_form,validation,2023,5,357,Rally de Portugal,0,,0,0.0,8,7,2.25,0.190476,1,1,25.0
+A,base+team_form,validation,2023,6,358,Rally Italia Sardegna,0,,0,0.0,9,7,1.333333,0.733333,0,2,37.5
+A,base+team_form,validation,2023,7,359,Safari Rally Kenya,0,,0,0.0,10,8,2.8,0.29697,0,1,14.285714
+A,base+team_form,validation,2023,8,360,Rally Estonia,0,,0,0.0,8,8,1.5,0.642857,1,2,42.857143
+A,base+team_form,validation,2023,9,361,Rally Finland,0,,0,0.0,9,6,3.333333,-0.05,0,1,82.857143
+A,base+team_form,validation,2023,10,362,Acropolis Rally Greece,0,,0,0.0,10,9,2.2,0.430303,1,2,25.0
+A,base+team_form,validation,2023,11,363,Rally Chile,0,,0,0.0,9,7,2.0,0.533333,0,2,50.0
+A,base+team_form,validation,2023,12,364,Central European Rally,0,,0,0.0,10,9,2.6,0.357576,0,2,47.5
+A,base+team_form,validation,2023,13,365,Rally Japan,0,,0,0.0,9,7,1.555556,0.666667,0,2,12.5
+A,championship,validation,2019,1,78,87e Rallye Automobile Monte-Carlo,0,,0,0.0,12,9,2.666667,0.496503,1,3,70.0
+A,championship,validation,2019,2,79,Rally Sweden,0,,0,0.0,14,14,4.0,0.213187,0,2,13.846154
+A,championship,validation,2019,3,80,Rally Guanajuato Mexico,0,,0,0.0,10,8,2.0,0.721212,0,2,33.333333
+A,championship,validation,2019,4,81,Tour de Corse,0,,0,0.0,14,14,2.0,0.740659,0,2,56.923077
+A,championship,validation,2019,5,82,Rally Argentina,0,,0,0.0,10,8,3.0,0.090909,1,2,23.809524
+A,championship,validation,2019,6,83,Rally Chile,0,,0,0.0,11,10,3.090909,0.1,0,2,39.393939
+A,championship,validation,2019,7,84,Rally de Portugal,0,,0,0.0,11,7,2.181818,0.636364,0,3,50.0
+A,championship,validation,2019,8,85,Rally Italia Sardegna,0,,0,0.0,12,11,3.666667,0.055944,0,0,-10.0
+A,championship,validation,2019,9,86,Rally Finland,0,,0,0.0,11,9,2.727273,0.454545,1,1,25.0
+A,championship,validation,2019,10,87,ADAC Rallye Deutschland,0,,0,0.0,11,11,2.545455,0.409091,1,1,30.0
+A,championship,validation,2019,11,88,Marmaris Rally of Turkey,0,,0,0.0,10,10,3.8,-0.248485,0,1,-15.151515
+A,championship,validation,2019,12,89,Wales Rally GB,0,,0,0.0,11,9,2.545455,0.536364,1,3,55.0
+A,championship,validation,2019,13,90,RACC Rally Catalunya de Espana,0,,0,0.0,11,10,2.909091,0.290909,0,2,27.272727
+A,championship,validation,2020,1,124,88e Rallye Automobile Monte-Carlo,0,,0,0.0,11,10,2.727273,0.3,0,2,57.575758
+A,championship,validation,2020,2,125,Rally Sweden,0,,0,0.0,10,9,2.6,0.442424,0,1,10.0
+A,championship,validation,2020,3,126,Rally Guanajuato Mexico,0,,0,0.0,9,7,2.666667,0.25,0,1,-12.5
+A,championship,validation,2020,4,146,Rally Estonia,0,,0,0.0,13,9,2.461538,0.56044,0,1,32.5
+A,championship,validation,2020,5,133,Rally Turkey Marmaris,0,,0,0.0,10,7,2.8,0.212121,0,1,12.5
+A,championship,validation,2020,6,129,Rally Italia Sardegna,0,,0,0.0,12,9,3.5,0.244755,0,1,25.0
+A,championship,validation,2020,8,148,ACI Rally Monza,0,,0,0.0,11,7,3.272727,0.181818,0,1,12.5
+A,championship,validation,2021,1,150,89e Rallye Automobile Monte-Carlo,0,,0,0.0,9,8,1.333333,0.633333,1,2,90.47619
+A,championship,validation,2021,2,170,Arctic Rally Finland,0,,0,0.0,13,12,3.230769,0.384615,0,1,16.083916
+A,championship,validation,2021,3,152,Rally Croatia,0,,0,0.0,11,9,2.363636,0.354545,0,2,55.0
+A,championship,validation,2021,4,151,Rally de Portugal,0,,0,0.0,11,10,3.090909,0.327273,0,2,3.030303
+A,championship,validation,2021,5,153,Rally Italia Sardegna,0,,0,0.0,11,9,0.909091,0.918182,1,3,70.0
+A,championship,validation,2021,6,154,Safari Rally Kenya,0,,0,0.0,11,9,2.909091,0.372727,1,1,25.0
+A,championship,validation,2021,7,155,Rally Estonia,0,,0,0.0,10,9,3.4,0.187879,0,0,-5.0
+A,championship,validation,2021,8,166,Ypres Rally Belgium,0,,0,0.0,10,8,2.4,0.563636,0,1,23.809524
+A,championship,validation,2021,9,174,Acropolis Rally Greece,0,,0,0.0,10,9,2.4,0.539394,0,1,17.5
+A,championship,validation,2021,10,156,Secto Automotive Rally Finland,0,,0,0.0,10,9,3.6,0.054545,0,1,2.5
+A,championship,validation,2021,11,168,Rally de España,0,,0,0.0,12,10,2.833333,0.412587,0,1,33.333333
+A,championship,validation,2021,12,189,ACI Rally Monza,0,,0,0.0,10,10,2.0,0.563636,1,2,39.393939
+A,championship,validation,2022,1,200,Rallye Automobile Monte Carlo,0,,0,0.0,11,8,3.272727,0.063636,0,1,-14.285714
+A,championship,validation,2022,2,201,Rally Sweden,0,,0,0.0,10,8,2.6,0.272727,1,2,23.809524
+A,championship,validation,2022,3,202,Croatia Rally,0,,0,0.0,11,9,2.181818,0.663636,1,2,25.0
+A,championship,validation,2022,4,203,Rally de Portugal,0,,0,0.0,12,11,3.5,0.293706,1,1,15.0
+A,championship,validation,2022,5,204,Rally Italia Sardegna,0,,0,0.0,11,10,3.090909,0.272727,0,1,-3.030303
+A,championship,validation,2022,6,205,Safari Rally Kenya,0,,0,0.0,12,11,3.0,0.314685,1,1,40.0
+A,championship,validation,2022,7,206,Rally Estonia,0,,0,0.0,11,9,2.0,0.709091,1,2,62.5
+A,championship,validation,2022,8,207,Rally Finland,0,,0,0.0,12,10,2.333333,0.685315,0,1,39.393939
+A,championship,validation,2022,9,208,Ypres Rally Belgium,0,,0,0.0,10,9,2.8,0.248485,0,1,-5.0
+A,championship,validation,2022,10,209,Acropolis Rally Greece,0,,0,0.0,12,9,3.166667,0.27972,0,1,10.0
+A,championship,validation,2022,11,210,Rally New Zealand,0,,0,0.0,10,7,2.8,0.309091,1,2,37.5
+A,championship,validation,2022,12,211,WRC RACC Rally Catalunya de España,0,,0,0.0,13,11,2.461538,0.686813,0,2,40.0
+A,championship,validation,2022,13,212,Rally Japan,0,,0,0.0,9,8,2.222222,0.433333,0,2,14.285714
+A,championship,validation,2023,1,353,Rallye Monte Carlo,0,,0,0.0,10,9,1.4,0.757576,0,2,55.0
+A,championship,validation,2023,2,354,Rally Sweden,0,,0,0.0,9,8,2.444444,0.416667,0,1,23.809524
+A,championship,validation,2023,3,355,Guanajuato Rally México,0,,0,0.0,10,9,2.4,0.490909,0,1,25.0
+A,championship,validation,2023,4,356,Croatia Rally,0,,0,0.0,8,8,2.25,0.190476,0,1,14.285714
+A,championship,validation,2023,5,357,Rally de Portugal,0,,0,0.0,8,7,2.75,0.0,0,1,12.5
+A,championship,validation,2023,6,358,Rally Italia Sardegna,0,,0,0.0,9,7,1.555556,0.65,0,2,25.0
+A,championship,validation,2023,7,359,Safari Rally Kenya,0,,0,0.0,10,8,2.6,0.418182,0,1,23.809524
+A,championship,validation,2023,8,360,Rally Estonia,0,,0,0.0,8,8,2.0,0.333333,1,1,23.809524
+A,championship,validation,2023,9,361,Rally Finland,0,,0,0.0,9,6,3.555556,-0.216667,0,1,48.571429
+A,championship,validation,2023,10,362,Acropolis Rally Greece,0,,0,0.0,10,9,1.8,0.563636,1,2,40.0
+A,championship,validation,2023,11,363,Rally Chile,0,,0,0.0,9,7,1.777778,0.683333,0,2,50.0
+A,championship,validation,2023,12,364,Central European Rally,0,,0,0.0,10,9,2.4,0.430303,0,2,32.5
+A,championship,validation,2023,13,365,Rally Japan,0,,0,0.0,9,7,1.777778,0.633333,0,2,0.0
+A,entry_list,validation,2019,1,78,87e Rallye Automobile Monte-Carlo,0,,0,0.0,12,9,2.666667,0.503497,1,3,77.5
+A,entry_list,validation,2019,2,79,Rally Sweden,0,,0,0.0,14,14,4.714286,-0.01978,0,1,-1.538462
+A,entry_list,validation,2019,3,80,Rally Guanajuato Mexico,0,,0,0.0,10,8,3.2,0.006061,1,1,-4.761905
+A,entry_list,validation,2019,4,81,Tour de Corse,0,,0,0.0,14,14,2.285714,0.70989,0,2,50.769231
+A,entry_list,validation,2019,5,82,Rally Argentina,0,,0,0.0,10,8,3.4,-0.212121,0,1,-23.809524
+A,entry_list,validation,2019,6,83,Rally Chile,0,,0,0.0,11,10,3.272727,0.354545,0,1,9.090909
+A,entry_list,validation,2019,7,84,Rally de Portugal,0,,0,0.0,11,7,2.363636,0.590909,0,3,50.0
+A,entry_list,validation,2019,8,85,Rally Italia Sardegna,0,,0,0.0,12,11,3.833333,0.076923,0,1,-5.0
+A,entry_list,validation,2019,9,86,Rally Finland,0,,0,0.0,11,9,3.454545,0.190909,0,1,10.0
+A,entry_list,validation,2019,10,87,ADAC Rallye Deutschland,0,,0,0.0,11,11,3.818182,-0.045455,0,0,-5.0
+A,entry_list,validation,2019,11,88,Marmaris Rally of Turkey,0,,0,0.0,10,10,2.2,0.478788,1,2,33.333333
+A,entry_list,validation,2019,12,89,Wales Rally GB,0,,0,0.0,11,9,4.0,-0.045455,0,1,2.5
+A,entry_list,validation,2019,13,90,RACC Rally Catalunya de Espana,0,,0,0.0,11,10,4.545455,-0.263636,0,0,-9.090909
+A,entry_list,validation,2020,1,124,88e Rallye Automobile Monte-Carlo,0,,0,0.0,11,10,2.545455,0.363636,0,2,63.636364
+A,entry_list,validation,2020,2,125,Rally Sweden,0,,0,0.0,10,9,2.6,0.430303,0,1,10.0
+A,entry_list,validation,2020,3,126,Rally Guanajuato Mexico,0,,0,0.0,9,7,2.666667,0.3,0,1,-12.5
+A,entry_list,validation,2020,4,146,Rally Estonia,0,,0,0.0,13,9,2.615385,0.576923,0,1,40.0
+A,entry_list,validation,2020,5,133,Rally Turkey Marmaris,0,,0,0.0,10,7,2.4,0.357576,0,2,37.5
+A,entry_list,validation,2020,6,129,Rally Italia Sardegna,0,,0,0.0,12,9,3.666667,0.188811,0,1,25.0
+A,entry_list,validation,2020,8,148,ACI Rally Monza,0,,0,0.0,11,7,3.272727,0.181818,0,1,12.5
+A,entry_list,validation,2021,1,150,89e Rallye Automobile Monte-Carlo,0,,0,0.0,9,8,1.333333,0.633333,1,2,90.47619
+A,entry_list,validation,2021,2,170,Arctic Rally Finland,0,,0,0.0,13,12,2.615385,0.516484,0,1,32.867133
+A,entry_list,validation,2021,3,152,Rally Croatia,0,,0,0.0,11,9,2.363636,0.390909,0,2,62.5
+A,entry_list,validation,2021,4,151,Rally de Portugal,0,,0,0.0,11,10,3.090909,0.281818,0,2,3.030303
+A,entry_list,validation,2021,5,153,Rally Italia Sardegna,0,,0,0.0,11,9,1.090909,0.890909,1,3,55.0
+A,entry_list,validation,2021,6,154,Safari Rally Kenya,0,,0,0.0,11,9,3.818182,-0.127273,0,1,-5.0
+A,entry_list,validation,2021,7,155,Rally Estonia,0,,0,0.0,10,9,3.2,0.224242,0,1,10.0
+A,entry_list,validation,2021,8,166,Ypres Rally Belgium,0,,0,0.0,10,8,2.2,0.6,0,1,33.333333
+A,entry_list,validation,2021,9,174,Acropolis Rally Greece,0,,0,0.0,10,9,2.4,0.539394,0,1,17.5
+A,entry_list,validation,2021,10,156,Secto Automotive Rally Finland,0,,0,0.0,10,9,3.6,0.030303,0,1,2.5
+A,entry_list,validation,2021,11,168,Rally de España,0,,0,0.0,12,10,2.5,0.559441,0,2,39.393939
+A,entry_list,validation,2021,12,189,ACI Rally Monza,0,,0,0.0,10,10,2.2,0.527273,1,2,33.333333
+A,entry_list,validation,2022,1,200,Rallye Automobile Monte Carlo,0,,0,0.0,11,8,3.272727,0.081818,0,1,-14.285714
+A,entry_list,validation,2022,2,201,Rally Sweden,0,,0,0.0,10,8,2.4,0.369697,1,2,23.809524
+A,entry_list,validation,2022,3,202,Croatia Rally,0,,0,0.0,11,9,2.545455,0.536364,1,2,25.0
+A,entry_list,validation,2022,4,203,Rally de Portugal,0,,0,0.0,12,11,3.833333,0.062937,1,1,10.0
+A,entry_list,validation,2022,5,204,Rally Italia Sardegna,0,,0,0.0,11,10,3.090909,0.218182,0,1,3.030303
+A,entry_list,validation,2022,6,205,Safari Rally Kenya,0,,0,0.0,12,11,2.5,0.496503,1,2,50.0
+A,entry_list,validation,2022,7,206,Rally Estonia,0,,0,0.0,11,9,2.363636,0.581818,1,2,47.5
+A,entry_list,validation,2022,8,207,Rally Finland,0,,0,0.0,12,10,2.666667,0.601399,0,2,33.333333
+A,entry_list,validation,2022,9,208,Ypres Rally Belgium,0,,0,0.0,10,9,3.0,0.127273,0,1,-12.5
+A,entry_list,validation,2022,10,209,Acropolis Rally Greece,0,,0,0.0,12,9,3.0,0.363636,0,2,17.5
+A,entry_list,validation,2022,11,210,Rally New Zealand,0,,0,0.0,10,7,2.6,0.345455,1,2,37.5
+A,entry_list,validation,2022,12,211,WRC RACC Rally Catalunya de España,0,,0,0.0,13,11,2.461538,0.642857,0,2,40.0
+A,entry_list,validation,2022,13,212,Rally Japan,0,,0,0.0,9,8,2.222222,0.433333,0,2,14.285714
+A,entry_list,validation,2023,1,353,Rallye Monte Carlo,0,,0,0.0,10,9,1.2,0.769697,0,2,62.5
+A,entry_list,validation,2023,2,354,Rally Sweden,0,,0,0.0,9,8,1.777778,0.6,0,2,52.380952
+A,entry_list,validation,2023,3,355,Guanajuato Rally México,0,,0,0.0,10,9,2.4,0.490909,0,1,25.0
+A,entry_list,validation,2023,4,356,Croatia Rally,0,,0,0.0,8,8,2.75,0.0,0,0,-4.761905
+A,entry_list,validation,2023,5,357,Rally de Portugal,0,,0,0.0,8,7,2.25,0.333333,0,1,25.0
+A,entry_list,validation,2023,6,358,Rally Italia Sardegna,0,,0,0.0,9,7,1.777778,0.533333,0,1,0.0
+A,entry_list,validation,2023,7,359,Safari Rally Kenya,0,,0,0.0,10,8,2.2,0.6,0,2,23.809524
+A,entry_list,validation,2023,8,360,Rally Estonia,0,,0,0.0,8,8,2.0,0.428571,1,1,23.809524
+A,entry_list,validation,2023,9,361,Rally Finland,0,,0,0.0,9,6,3.333333,-0.066667,0,1,65.714286
+A,entry_list,validation,2023,10,362,Acropolis Rally Greece,0,,0,0.0,10,9,1.8,0.563636,1,2,40.0
+A,entry_list,validation,2023,11,363,Rally Chile,0,,0,0.0,9,7,1.777778,0.7,0,2,50.0
+A,entry_list,validation,2023,12,364,Central European Rally,0,,0,0.0,10,9,2.4,0.454545,0,2,40.0
+A,entry_list,validation,2023,13,365,Rally Japan,0,,0,0.0,9,7,1.777778,0.65,0,2,0.0
+A,kept,validation,2019,1,78,87e Rallye Automobile Monte-Carlo,0,,0,0.0,12,9,3.0,0.391608,1,1,62.5
+A,kept,validation,2019,2,79,Rally Sweden,0,,0,0.0,14,14,3.571429,0.30989,0,2,23.076923
+A,kept,validation,2019,3,80,Rally Guanajuato Mexico,0,,0,0.0,10,8,1.8,0.69697,0,1,42.857143
+A,kept,validation,2019,4,81,Tour de Corse,0,,0,0.0,14,14,2.571429,0.67033,0,1,44.615385
+A,kept,validation,2019,5,82,Rally Argentina,0,,0,0.0,10,8,2.6,0.139394,1,2,33.333333
+A,kept,validation,2019,6,83,Rally Chile,0,,0,0.0,11,10,3.090909,0.136364,1,2,33.333333
+A,kept,validation,2019,7,84,Rally de Portugal,0,,0,0.0,11,7,1.818182,0.645455,1,3,62.5
+A,kept,validation,2019,8,85,Rally Italia Sardegna,0,,0,0.0,12,11,4.666667,-0.167832,0,0,-20.0
+A,kept,validation,2019,9,86,Rally Finland,0,,0,0.0,11,9,2.727273,0.454545,1,1,32.5
+A,kept,validation,2019,10,87,ADAC Rallye Deutschland,0,,0,0.0,11,11,2.181818,0.609091,1,1,40.0
+A,kept,validation,2019,11,88,Marmaris Rally of Turkey,0,,0,0.0,10,10,3.6,-0.115152,0,1,-9.090909
+A,kept,validation,2019,12,89,Wales Rally GB,0,,0,0.0,11,9,2.363636,0.518182,1,3,62.5
+A,kept,validation,2019,13,90,RACC Rally Catalunya de Espana,0,,0,0.0,11,10,2.727273,0.381818,0,1,9.090909
+A,kept,validation,2020,1,124,88e Rallye Automobile Monte-Carlo,0,,0,0.0,11,10,2.727273,0.354545,1,2,51.515152
+A,kept,validation,2020,2,125,Rally Sweden,0,,0,0.0,10,9,3.2,0.236364,0,0,2.5
+A,kept,validation,2020,3,126,Rally Guanajuato Mexico,0,,0,0.0,9,7,2.222222,0.4,0,1,12.5
+A,kept,validation,2020,4,146,Rally Estonia,0,,0,0.0,13,9,2.615385,0.543956,0,2,47.5
+A,kept,validation,2020,5,133,Rally Turkey Marmaris,0,,0,0.0,10,7,2.8,0.284848,0,1,25.0
+A,kept,validation,2020,6,129,Rally Italia Sardegna,0,,0,0.0,12,9,2.5,0.594406,0,2,47.5
+A,kept,validation,2020,8,148,ACI Rally Monza,0,,0,0.0,11,7,2.909091,0.245455,0,2,37.5
+A,kept,validation,2021,1,150,89e Rallye Automobile Monte-Carlo,0,,0,0.0,9,8,1.111111,0.733333,1,3,90.47619
+A,kept,validation,2021,2,170,Arctic Rally Finland,0,,0,0.0,13,12,1.692308,0.791209,0,2,58.041958
+A,kept,validation,2021,3,152,Rally Croatia,0,,0,0.0,11,9,1.818182,0.672727,0,3,70.0
+A,kept,validation,2021,4,151,Rally de Portugal,0,,0,0.0,11,10,2.909091,0.445455,0,2,9.090909
+A,kept,validation,2021,5,153,Rally Italia Sardegna,0,,0,0.0,11,9,1.454545,0.781818,0,2,40.0
+A,kept,validation,2021,6,154,Safari Rally Kenya,0,,0,0.0,11,9,3.454545,0.127273,1,1,17.5
+A,kept,validation,2021,7,155,Rally Estonia,0,,0,0.0,10,9,2.6,0.478788,0,1,17.5
+A,kept,validation,2021,8,166,Ypres Rally Belgium,0,,0,0.0,10,8,2.0,0.69697,1,1,42.857143
+A,kept,validation,2021,9,174,Acropolis Rally Greece,0,,0,0.0,10,9,2.2,0.454545,0,1,17.5
+A,kept,validation,2021,10,156,Secto Automotive Rally Finland,0,,0,0.0,10,9,2.8,0.333333,0,1,32.5
+A,kept,validation,2021,11,168,Rally de España,0,,0,0.0,12,10,2.333333,0.587413,0,2,51.515152
+A,kept,validation,2021,12,189,ACI Rally Monza,0,,0,0.0,10,10,2.0,0.551515,1,2,39.393939
+A,kept,validation,2022,1,200,Rallye Automobile Monte Carlo,0,,0,0.0,11,8,3.090909,0.372727,0,1,4.761905
+A,kept,validation,2022,2,201,Rally Sweden,0,,0,0.0,10,8,3.8,-0.115152,0,1,-23.809524
+A,kept,validation,2022,3,202,Croatia Rally,0,,0,0.0,11,9,1.818182,0.790909,0,2,47.5
+A,kept,validation,2022,4,203,Rally de Portugal,0,,0,0.0,12,11,4.5,0.0,0,0,-10.0
+A,kept,validation,2022,5,204,Rally Italia Sardegna,0,,0,0.0,11,10,2.909091,0.218182,0,1,9.090909
+A,kept,validation,2022,6,205,Safari Rally Kenya,0,,0,0.0,12,11,3.333333,0.363636,0,0,20.0
+A,kept,validation,2022,7,206,Rally Estonia,0,,0,0.0,11,9,1.818182,0.754545,0,2,40.0
+A,kept,validation,2022,8,207,Rally Finland,0,,0,0.0,12,10,2.666667,0.587413,0,1,33.333333
+A,kept,validation,2022,9,208,Ypres Rally Belgium,0,,0,0.0,10,9,3.2,0.163636,0,1,-12.5
+A,kept,validation,2022,10,209,Acropolis Rally Greece,0,,0,0.0,12,9,2.333333,0.517483,1,2,47.5
+A,kept,validation,2022,11,210,Rally New Zealand,0,,0,0.0,10,7,2.0,0.636364,0,2,37.5
+A,kept,validation,2022,12,211,WRC RACC Rally Catalunya de España,0,,0,0.0,13,11,1.846154,0.785714,1,2,55.0
+A,kept,validation,2022,13,212,Rally Japan,0,,0,0.0,9,8,2.666667,0.266667,0,1,4.761905
+A,kept,validation,2023,1,353,Rallye Monte Carlo,0,,0,0.0,10,9,1.0,0.90303,0,2,70.0
+A,kept,validation,2023,2,354,Rally Sweden,0,,0,0.0,9,8,2.888889,0.1,0,1,4.761905
+A,kept,validation,2023,3,355,Guanajuato Rally México,0,,0,0.0,10,9,1.6,0.721212,0,2,70.0
+A,kept,validation,2023,4,356,Croatia Rally,0,,0,0.0,8,8,2.75,-0.071429,0,0,-4.761905
+A,kept,validation,2023,5,357,Rally de Portugal,0,,0,0.0,8,7,2.25,0.071429,0,1,37.5
+A,kept,validation,2023,6,358,Rally Italia Sardegna,0,,0,0.0,9,7,0.888889,0.9,1,2,62.5
+A,kept,validation,2023,7,359,Safari Rally Kenya,0,,0,0.0,10,8,2.2,0.478788,0,1,42.857143
+A,kept,validation,2023,8,360,Rally Estonia,0,,0,0.0,8,8,1.25,0.761905,1,2,52.380952
+A,kept,validation,2023,9,361,Rally Finland,0,,0,0.0,9,6,3.111111,0.083333,0,2,82.857143
+A,kept,validation,2023,10,362,Acropolis Rally Greece,0,,0,0.0,10,9,2.2,0.515152,1,2,25.0
+A,kept,validation,2023,11,363,Rally Chile,0,,0,0.0,9,7,1.555556,0.616667,0,2,50.0
+A,kept,validation,2023,12,364,Central European Rally,0,,0,0.0,10,9,2.2,0.454545,1,2,55.0
+A,kept,validation,2023,13,365,Rally Japan,0,,0,0.0,9,7,2.0,0.483333,0,2,12.5
+A,kept_h2,validation,2019,1,78,87e Rallye Automobile Monte-Carlo,0,,0,0.0,12,9,3.0,0.370629,1,1,70.0
+A,kept_h2,validation,2019,2,79,Rally Sweden,0,,0,0.0,14,14,3.571429,0.30989,0,2,23.076923
+A,kept_h2,validation,2019,3,80,Rally Guanajuato Mexico,0,,0,0.0,10,8,1.8,0.69697,0,1,42.857143
+A,kept_h2,validation,2019,4,81,Tour de Corse,0,,0,0.0,14,14,2.571429,0.67033,0,1,44.615385
+A,kept_h2,validation,2019,5,82,Rally Argentina,0,,0,0.0,10,8,2.8,0.10303,1,2,33.333333
+A,kept_h2,validation,2019,6,83,Rally Chile,0,,0,0.0,11,10,3.090909,0.136364,1,2,33.333333
+A,kept_h2,validation,2019,7,84,Rally de Portugal,0,,0,0.0,11,7,2.0,0.572727,1,3,50.0
+A,kept_h2,validation,2019,8,85,Rally Italia Sardegna,0,,0,0.0,12,11,4.5,-0.104895,0,0,-20.0
+A,kept_h2,validation,2019,9,86,Rally Finland,0,,0,0.0,11,9,2.727273,0.454545,1,1,32.5
+A,kept_h2,validation,2019,10,87,ADAC Rallye Deutschland,0,,0,0.0,11,11,2.363636,0.527273,1,1,35.0
+A,kept_h2,validation,2019,11,88,Marmaris Rally of Turkey,0,,0,0.0,10,10,3.6,-0.127273,0,1,-9.090909
+A,kept_h2,validation,2019,12,89,Wales Rally GB,0,,0,0.0,11,9,2.181818,0.554545,1,3,62.5
+A,kept_h2,validation,2019,13,90,RACC Rally Catalunya de Espana,0,,0,0.0,11,10,2.545455,0.363636,0,1,15.151515
+A,kept_h2,validation,2020,1,124,88e Rallye Automobile Monte-Carlo,0,,0,0.0,11,10,2.545455,0.390909,1,2,57.575758
+A,kept_h2,validation,2020,2,125,Rally Sweden,0,,0,0.0,10,9,2.8,0.357576,0,1,17.5
+A,kept_h2,validation,2020,3,126,Rally Guanajuato Mexico,0,,0,0.0,9,7,2.444444,0.3,0,1,12.5
+A,kept_h2,validation,2020,4,146,Rally Estonia,0,,0,0.0,13,9,2.615385,0.543956,0,2,47.5
+A,kept_h2,validation,2020,5,133,Rally Turkey Marmaris,0,,0,0.0,10,7,2.8,0.369697,0,1,25.0
+A,kept_h2,validation,2020,6,129,Rally Italia Sardegna,0,,0,0.0,12,9,2.833333,0.524476,0,2,47.5
+A,kept_h2,validation,2020,8,148,ACI Rally Monza,0,,0,0.0,11,7,2.727273,0.245455,0,2,37.5
+A,kept_h2,validation,2021,1,150,89e Rallye Automobile Monte-Carlo,0,,0,0.0,9,8,1.111111,0.733333,1,3,90.47619
+A,kept_h2,validation,2021,2,170,Arctic Rally Finland,0,,0,0.0,13,12,1.692308,0.791209,0,2,58.041958
+A,kept_h2,validation,2021,3,152,Rally Croatia,0,,0,0.0,11,9,1.636364,0.690909,1,3,77.5
+A,kept_h2,validation,2021,4,151,Rally de Portugal,0,,0,0.0,11,10,2.909091,0.445455,0,2,9.090909
+A,kept_h2,validation,2021,5,153,Rally Italia Sardegna,0,,0,0.0,11,9,1.454545,0.781818,0,2,40.0
+A,kept_h2,validation,2021,6,154,Safari Rally Kenya,0,,0,0.0,11,9,3.636364,0.1,1,1,10.0
+A,kept_h2,validation,2021,7,155,Rally Estonia,0,,0,0.0,10,9,2.6,0.454545,0,1,17.5
+A,kept_h2,validation,2021,8,166,Ypres Rally Belgium,0,,0,0.0,10,8,2.2,0.648485,0,1,33.333333
+A,kept_h2,validation,2021,9,174,Acropolis Rally Greece,0,,0,0.0,10,9,2.2,0.515152,0,1,17.5
+A,kept_h2,validation,2021,10,156,Secto Automotive Rally Finland,0,,0,0.0,10,9,2.8,0.333333,0,1,32.5
+A,kept_h2,validation,2021,11,168,Rally de España,0,,0,0.0,12,10,2.333333,0.587413,0,2,51.515152
+A,kept_h2,validation,2021,12,189,ACI Rally Monza,0,,0,0.0,10,10,2.0,0.624242,0,2,39.393939
+A,kept_h2,validation,2022,1,200,Rallye Automobile Monte Carlo,0,,0,0.0,11,8,3.090909,0.354545,0,1,4.761905
+A,kept_h2,validation,2022,2,201,Rally Sweden,0,,0,0.0,10,8,3.8,-0.115152,0,1,-23.809524
+A,kept_h2,validation,2022,3,202,Croatia Rally,0,,0,0.0,11,9,2.0,0.754545,0,2,47.5
+A,kept_h2,validation,2022,4,203,Rally de Portugal,0,,0,0.0,12,11,4.166667,0.055944,0,0,-5.0
+A,kept_h2,validation,2022,5,204,Rally Italia Sardegna,0,,0,0.0,11,10,3.272727,0.154545,0,1,-3.030303
+A,kept_h2,validation,2022,6,205,Safari Rally Kenya,0,,0,0.0,12,11,2.666667,0.566434,0,1,35.0
+A,kept_h2,validation,2022,7,206,Rally Estonia,0,,0,0.0,11,9,1.818182,0.763636,0,2,32.5
+A,kept_h2,validation,2022,8,207,Rally Finland,0,,0,0.0,12,10,2.5,0.643357,0,1,39.393939
+A,kept_h2,validation,2022,9,208,Ypres Rally Belgium,0,,0,0.0,10,9,2.4,0.454545,0,1,10.0
+A,kept_h2,validation,2022,10,209,Acropolis Rally Greece,0,,0,0.0,12,9,2.833333,0.391608,0,1,32.5
+A,kept_h2,validation,2022,11,210,Rally New Zealand,0,,0,0.0,10,7,1.8,0.660606,1,2,75.0
+A,kept_h2,validation,2022,12,211,WRC RACC Rally Catalunya de España,0,,0,0.0,13,11,1.846154,0.824176,1,2,55.0
+A,kept_h2,validation,2022,13,212,Rally Japan,0,,0,0.0,9,8,2.666667,0.366667,0,1,4.761905
+A,kept_h2,validation,2023,1,353,Rallye Monte Carlo,0,,0,0.0,10,9,1.4,0.830303,0,2,55.0
+A,kept_h2,validation,2023,2,354,Rally Sweden,0,,0,0.0,9,8,2.888889,0.1,0,1,4.761905
+A,kept_h2,validation,2023,3,355,Guanajuato Rally México,0,,0,0.0,10,9,1.6,0.69697,0,2,70.0
+A,kept_h2,validation,2023,4,356,Croatia Rally,0,,0,0.0,8,8,2.75,0.119048,0,0,-4.761905
+A,kept_h2,validation,2023,5,357,Rally de Portugal,0,,0,0.0,8,7,2.25,0.095238,0,1,37.5
+A,kept_h2,validation,2023,6,358,Rally Italia Sardegna,0,,0,0.0,9,7,0.888889,0.866667,1,2,62.5
+A,kept_h2,validation,2023,7,359,Safari Rally Kenya,0,,0,0.0,10,8,2.2,0.490909,0,1,42.857143
+A,kept_h2,validation,2023,8,360,Rally Estonia,0,,0,0.0,8,8,1.5,0.690476,1,2,42.857143
+A,kept_h2,validation,2023,9,361,Rally Finland,0,,0,0.0,9,6,3.111111,0.1,0,2,100.0
+A,kept_h2,validation,2023,10,362,Acropolis Rally Greece,0,,0,0.0,10,9,2.4,0.442424,1,2,17.5
+A,kept_h2,validation,2023,11,363,Rally Chile,0,,0,0.0,9,7,1.777778,0.6,0,2,37.5
+A,kept_h2,validation,2023,12,364,Central European Rally,0,,0,0.0,10,9,2.4,0.442424,0,2,47.5
+A,kept_h2,validation,2023,13,365,Rally Japan,0,,0,0.0,9,7,2.0,0.55,0,2,12.5
+A,kept_h4,validation,2019,1,78,87e Rallye Automobile Monte-Carlo,0,,0,0.0,12,9,3.0,0.370629,1,1,70.0
+A,kept_h4,validation,2019,2,79,Rally Sweden,0,,0,0.0,14,14,3.571429,0.30989,0,2,23.076923
+A,kept_h4,validation,2019,3,80,Rally Guanajuato Mexico,0,,0,0.0,10,8,1.8,0.69697,0,1,42.857143
+A,kept_h4,validation,2019,4,81,Tour de Corse,0,,0,0.0,14,14,2.571429,0.67033,0,1,44.615385
+A,kept_h4,validation,2019,5,82,Rally Argentina,0,,0,0.0,10,8,2.6,0.139394,1,2,33.333333
+A,kept_h4,validation,2019,6,83,Rally Chile,0,,0,0.0,11,10,3.090909,0.136364,1,2,33.333333
+A,kept_h4,validation,2019,7,84,Rally de Portugal,0,,0,0.0,11,7,1.818182,0.645455,1,3,50.0
+A,kept_h4,validation,2019,8,85,Rally Italia Sardegna,0,,0,0.0,12,11,4.5,-0.104895,0,0,-20.0
+A,kept_h4,validation,2019,9,86,Rally Finland,0,,0,0.0,11,9,2.727273,0.454545,1,1,32.5
+A,kept_h4,validation,2019,10,87,ADAC Rallye Deutschland,0,,0,0.0,11,11,2.363636,0.527273,1,1,35.0
+A,kept_h4,validation,2019,11,88,Marmaris Rally of Turkey,0,,0,0.0,10,10,3.6,-0.115152,0,1,-9.090909
+A,kept_h4,validation,2019,12,89,Wales Rally GB,0,,0,0.0,11,9,2.181818,0.554545,1,3,62.5
+A,kept_h4,validation,2019,13,90,RACC Rally Catalunya de Espana,0,,0,0.0,11,10,2.545455,0.363636,0,1,15.151515
+A,kept_h4,validation,2020,1,124,88e Rallye Automobile Monte-Carlo,0,,0,0.0,11,10,2.545455,0.390909,1,2,57.575758
+A,kept_h4,validation,2020,2,125,Rally Sweden,0,,0,0.0,10,9,2.8,0.357576,0,1,17.5
+A,kept_h4,validation,2020,3,126,Rally Guanajuato Mexico,0,,0,0.0,9,7,2.444444,0.3,0,1,12.5
+A,kept_h4,validation,2020,4,146,Rally Estonia,0,,0,0.0,13,9,2.615385,0.543956,0,2,47.5
+A,kept_h4,validation,2020,5,133,Rally Turkey Marmaris,0,,0,0.0,10,7,2.8,0.357576,0,1,25.0
+A,kept_h4,validation,2020,6,129,Rally Italia Sardegna,0,,0,0.0,12,9,2.5,0.594406,0,2,47.5
+A,kept_h4,validation,2020,8,148,ACI Rally Monza,0,,0,0.0,11,7,2.909091,0.209091,0,2,37.5
+A,kept_h4,validation,2021,1,150,89e Rallye Automobile Monte-Carlo,0,,0,0.0,9,8,1.111111,0.733333,1,3,90.47619
+A,kept_h4,validation,2021,2,170,Arctic Rally Finland,0,,0,0.0,13,12,1.692308,0.791209,0,2,58.041958
+A,kept_h4,validation,2021,3,152,Rally Croatia,0,,0,0.0,11,9,1.818182,0.681818,0,3,70.0
+A,kept_h4,validation,2021,4,151,Rally de Portugal,0,,0,0.0,11,10,2.909091,0.445455,0,2,9.090909
+A,kept_h4,validation,2021,5,153,Rally Italia Sardegna,0,,0,0.0,11,9,1.454545,0.781818,0,2,40.0
+A,kept_h4,validation,2021,6,154,Safari Rally Kenya,0,,0,0.0,11,9,3.454545,0.127273,1,1,17.5
+A,kept_h4,validation,2021,7,155,Rally Estonia,0,,0,0.0,10,9,2.6,0.454545,0,1,17.5
+A,kept_h4,validation,2021,8,166,Ypres Rally Belgium,0,,0,0.0,10,8,2.2,0.648485,0,1,33.333333
+A,kept_h4,validation,2021,9,174,Acropolis Rally Greece,0,,0,0.0,10,9,2.2,0.515152,0,1,17.5
+A,kept_h4,validation,2021,10,156,Secto Automotive Rally Finland,0,,0,0.0,10,9,2.8,0.333333,0,1,32.5
+A,kept_h4,validation,2021,11,168,Rally de España,0,,0,0.0,12,10,2.333333,0.587413,0,2,51.515152
+A,kept_h4,validation,2021,12,189,ACI Rally Monza,0,,0,0.0,10,10,2.0,0.587879,1,2,39.393939
+A,kept_h4,validation,2022,1,200,Rallye Automobile Monte Carlo,0,,0,0.0,11,8,3.090909,0.354545,0,1,4.761905
+A,kept_h4,validation,2022,2,201,Rally Sweden,0,,0,0.0,10,8,3.8,-0.115152,0,1,-23.809524
+A,kept_h4,validation,2022,3,202,Croatia Rally,0,,0,0.0,11,9,1.636364,0.790909,0,2,55.0
+A,kept_h4,validation,2022,4,203,Rally de Portugal,0,,0,0.0,12,11,4.333333,-0.006993,0,0,-5.0
+A,kept_h4,validation,2022,5,204,Rally Italia Sardegna,0,,0,0.0,11,10,3.090909,0.181818,0,1,3.030303
+A,kept_h4,validation,2022,6,205,Safari Rally Kenya,0,,0,0.0,12,11,3.166667,0.412587,0,1,25.0
+A,kept_h4,validation,2022,7,206,Rally Estonia,0,,0,0.0,11,9,1.818182,0.763636,0,2,32.5
+A,kept_h4,validation,2022,8,207,Rally Finland,0,,0,0.0,12,10,2.666667,0.594406,0,1,33.333333
+A,kept_h4,validation,2022,9,208,Ypres Rally Belgium,0,,0,0.0,10,9,3.0,0.212121,0,1,-5.0
+A,kept_h4,validation,2022,10,209,Acropolis Rally Greece,0,,0,0.0,12,9,2.666667,0.426573,0,2,40.0
+A,kept_h4,validation,2022,11,210,Rally New Zealand,0,,0,0.0,10,7,2.0,0.636364,1,2,62.5
+A,kept_h4,validation,2022,12,211,WRC RACC Rally Catalunya de España,0,,0,0.0,13,11,1.846154,0.824176,1,2,55.0
+A,kept_h4,validation,2022,13,212,Rally Japan,0,,0,0.0,9,8,2.444444,0.416667,0,1,14.285714
+A,kept_h4,validation,2023,1,353,Rallye Monte Carlo,0,,0,0.0,10,9,1.2,0.866667,0,2,62.5
+A,kept_h4,validation,2023,2,354,Rally Sweden,0,,0,0.0,9,8,2.888889,0.1,0,1,4.761905
+A,kept_h4,validation,2023,3,355,Guanajuato Rally México,0,,0,0.0,10,9,1.6,0.721212,0,2,70.0
+A,kept_h4,validation,2023,4,356,Croatia Rally,0,,0,0.0,8,8,2.75,0.071429,0,0,-4.761905
+A,kept_h4,validation,2023,5,357,Rally de Portugal,0,,0,0.0,8,7,2.25,0.095238,0,1,37.5
+A,kept_h4,validation,2023,6,358,Rally Italia Sardegna,0,,0,0.0,9,7,0.888889,0.866667,1,2,62.5
+A,kept_h4,validation,2023,7,359,Safari Rally Kenya,0,,0,0.0,10,8,2.2,0.478788,0,1,42.857143
+A,kept_h4,validation,2023,8,360,Rally Estonia,0,,0,0.0,8,8,1.25,0.785714,1,2,52.380952
+A,kept_h4,validation,2023,9,361,Rally Finland,0,,0,0.0,9,6,3.111111,0.083333,0,2,82.857143
+A,kept_h4,validation,2023,10,362,Acropolis Rally Greece,0,,0,0.0,10,9,2.2,0.478788,1,2,25.0
+A,kept_h4,validation,2023,11,363,Rally Chile,0,,0,0.0,9,7,1.777778,0.6,0,2,37.5
+A,kept_h4,validation,2023,12,364,Central European Rally,0,,0,0.0,10,9,2.4,0.442424,0,2,47.5
+A,kept_h4,validation,2023,13,365,Rally Japan,0,,0,0.0,9,7,2.0,0.55,0,2,12.5
+A,label_all_cars,validation,2019,1,78,87e Rallye Automobile Monte-Carlo,0,,0,0.0,12,9,3.166667,0.328671,0,1,10.0
+A,label_all_cars,validation,2019,2,79,Rally Sweden,0,,0,0.0,14,14,3.285714,0.437363,0,1,29.230769
+A,label_all_cars,validation,2019,3,80,Rally Guanajuato Mexico,0,,0,0.0,10,8,1.6,0.684848,1,2,52.380952
+A,label_all_cars,validation,2019,4,81,Tour de Corse,0,,0,0.0,14,14,2.857143,0.569231,0,1,38.461538
+A,label_all_cars,validation,2019,5,82,Rally Argentina,0,,0,0.0,10,8,2.0,0.515152,0,2,23.809524
+A,label_all_cars,validation,2019,6,83,Rally Chile,0,,0,0.0,11,10,2.545455,0.354545,1,2,39.393939
+A,label_all_cars,validation,2019,7,84,Rally de Portugal,0,,0,0.0,11,7,3.272727,0.409091,0,2,37.5
+A,label_all_cars,validation,2019,8,85,Rally Italia Sardegna,0,,0,0.0,12,11,5.5,-0.48951,0,0,-35.0
+A,label_all_cars,validation,2019,9,86,Rally Finland,0,,0,0.0,11,9,2.545455,0.445455,1,2,40.0
+A,label_all_cars,validation,2019,10,87,ADAC Rallye Deutschland,0,,0,0.0,11,11,2.363636,0.545455,1,2,35.0
+A,label_all_cars,validation,2019,11,88,Marmaris Rally of Turkey,0,,0,0.0,10,10,3.6,-0.187879,0,1,-9.090909
+A,label_all_cars,validation,2019,12,89,Wales Rally GB,0,,0,0.0,11,9,3.636364,0.054545,0,1,40.0
+A,label_all_cars,validation,2019,13,90,RACC Rally Catalunya de Espana,0,,0,0.0,11,10,2.363636,0.518182,0,1,21.212121
+A,label_all_cars,validation,2020,1,124,88e Rallye Automobile Monte-Carlo,0,,0,0.0,11,10,3.454545,0.045455,0,2,27.272727
+A,label_all_cars,validation,2020,2,125,Rally Sweden,0,,0,0.0,10,9,2.4,0.381818,0,1,40.0
+A,label_all_cars,validation,2020,3,126,Rally Guanajuato Mexico,0,,0,0.0,9,7,1.777778,0.516667,1,2,50.0
+A,label_all_cars,validation,2020,4,146,Rally Estonia,0,,0,0.0,13,9,2.615385,0.532967,1,2,55.0
+A,label_all_cars,validation,2020,5,133,Rally Turkey Marmaris,0,,0,0.0,10,7,2.8,0.248485,0,1,25.0
+A,label_all_cars,validation,2020,6,129,Rally Italia Sardegna,0,,0,0.0,12,9,2.5,0.601399,0,2,47.5
+A,label_all_cars,validation,2020,8,148,ACI Rally Monza,0,,0,0.0,11,7,3.090909,0.218182,0,2,50.0
+A,label_all_cars,validation,2021,1,150,89e Rallye Automobile Monte-Carlo,0,,0,0.0,9,8,2.0,0.483333,1,2,52.380952
+A,label_all_cars,validation,2021,2,170,Arctic Rally Finland,0,,0,0.0,13,12,2.0,0.78022,0,2,49.65035
+A,label_all_cars,validation,2021,3,152,Rally Croatia,0,,0,0.0,11,9,2.0,0.663636,0,2,47.5
+A,label_all_cars,validation,2021,4,151,Rally de Portugal,0,,0,0.0,11,10,2.909091,0.327273,0,2,9.090909
+A,label_all_cars,validation,2021,5,153,Rally Italia Sardegna,0,,0,0.0,11,9,1.272727,0.854545,0,3,47.5
+A,label_all_cars,validation,2021,6,154,Safari Rally Kenya,0,,0,0.0,11,9,3.636364,0.109091,0,1,10.0
+A,label_all_cars,validation,2021,7,155,Rally Estonia,0,,0,0.0,10,9,3.0,0.260606,0,1,17.5
+A,label_all_cars,validation,2021,8,166,Ypres Rally Belgium,0,,0,0.0,10,8,2.2,0.612121,1,1,42.857143
+A,label_all_cars,validation,2021,9,174,Acropolis Rally Greece,0,,0,0.0,10,9,2.2,0.527273,0,1,17.5
+A,label_all_cars,validation,2021,10,156,Secto Automotive Rally Finland,0,,0,0.0,10,9,2.8,0.393939,0,2,17.5
+A,label_all_cars,validation,2021,11,168,Rally de España,0,,0,0.0,12,10,2.333333,0.566434,0,2,45.454545
+A,label_all_cars,validation,2021,12,189,ACI Rally Monza,0,,0,0.0,10,10,2.0,0.575758,1,2,39.393939
+A,label_all_cars,validation,2022,1,200,Rallye Automobile Monte Carlo,0,,0,0.0,11,8,3.636364,0.136364,0,1,4.761905
+A,label_all_cars,validation,2022,2,201,Rally Sweden,0,,0,0.0,10,8,3.4,-0.006061,0,1,-4.761905
+A,label_all_cars,validation,2022,3,202,Croatia Rally,0,,0,0.0,11,9,1.636364,0.818182,0,3,55.0
+A,label_all_cars,validation,2022,4,203,Rally de Portugal,0,,0,0.0,12,11,4.333333,-0.020979,0,1,-5.0
+A,label_all_cars,validation,2022,5,204,Rally Italia Sardegna,0,,0,0.0,11,10,3.454545,-0.063636,0,1,-3.030303
+A,label_all_cars,validation,2022,6,205,Safari Rally Kenya,0,,0,0.0,12,11,3.166667,0.447552,0,0,20.0
+A,label_all_cars,validation,2022,7,206,Rally Estonia,0,,0,0.0,11,9,2.0,0.709091,0,2,32.5
+A,label_all_cars,validation,2022,8,207,Rally Finland,0,,0,0.0,12,10,2.5,0.643357,0,1,39.393939
+A,label_all_cars,validation,2022,9,208,Ypres Rally Belgium,0,,0,0.0,10,9,3.2,0.151515,0,1,-20.0
+A,label_all_cars,validation,2022,10,209,Acropolis Rally Greece,0,,0,0.0,12,9,2.666667,0.433566,0,1,25.0
+A,label_all_cars,validation,2022,11,210,Rally New Zealand,0,,0,0.0,10,7,1.8,0.660606,1,2,75.0
+A,label_all_cars,validation,2022,12,211,WRC RACC Rally Catalunya de España,0,,0,0.0,13,11,1.846154,0.818681,0,2,55.0
+A,label_all_cars,validation,2022,13,212,Rally Japan,0,,0,0.0,9,8,2.666667,0.3,0,1,4.761905
+A,label_all_cars,validation,2023,1,353,Rallye Monte Carlo,0,,0,0.0,10,9,1.0,0.90303,0,2,70.0
+A,label_all_cars,validation,2023,2,354,Rally Sweden,0,,0,0.0,9,8,2.888889,0.133333,0,1,4.761905
+A,label_all_cars,validation,2023,3,355,Guanajuato Rally México,0,,0,0.0,10,9,1.8,0.684848,0,2,62.5
+A,label_all_cars,validation,2023,4,356,Croatia Rally,0,,0,0.0,8,8,2.75,-0.119048,0,0,-4.761905
+A,label_all_cars,validation,2023,5,357,Rally de Portugal,0,,0,0.0,8,7,2.5,0.119048,0,1,37.5
+A,label_all_cars,validation,2023,6,358,Rally Italia Sardegna,0,,0,0.0,9,7,1.555556,0.733333,1,2,37.5
+A,label_all_cars,validation,2023,7,359,Safari Rally Kenya,0,,0,0.0,10,8,2.2,0.478788,0,1,42.857143
+A,label_all_cars,validation,2023,8,360,Rally Estonia,0,,0,0.0,8,8,1.25,0.761905,1,2,52.380952
+A,label_all_cars,validation,2023,9,361,Rally Finland,0,,0,0.0,9,6,3.111111,0.083333,0,2,82.857143
+A,label_all_cars,validation,2023,10,362,Acropolis Rally Greece,0,,0,0.0,10,9,2.2,0.454545,1,2,25.0
+A,label_all_cars,validation,2023,11,363,Rally Chile,0,,0,0.0,9,7,2.0,0.566667,0,2,37.5
+A,label_all_cars,validation,2023,12,364,Central European Rally,0,,0,0.0,10,9,2.2,0.539394,1,2,55.0
+A,label_all_cars,validation,2023,13,365,Rally Japan,0,,0,0.0,9,7,2.0,0.5,0,2,12.5
+A,label_classified,validation,2019,1,78,87e Rallye Automobile Monte-Carlo,0,,0,0.0,12,9,2.666667,0.545455,0,2,32.5
+A,label_classified,validation,2019,2,79,Rally Sweden,0,,0,0.0,14,14,3.857143,0.2,0,2,16.923077
+A,label_classified,validation,2019,3,80,Rally Guanajuato Mexico,0,,0,0.0,10,8,2.6,0.369697,0,1,23.809524
+A,label_classified,validation,2019,4,81,Tour de Corse,0,,0,0.0,14,14,2.285714,0.731868,0,1,50.769231
+A,label_classified,validation,2019,5,82,Rally Argentina,0,,0,0.0,10,8,2.2,0.478788,0,2,33.333333
+A,label_classified,validation,2019,6,83,Rally Chile,0,,0,0.0,11,10,2.727273,0.263636,1,2,39.393939
+A,label_classified,validation,2019,7,84,Rally de Portugal,0,,0,0.0,11,7,2.909091,0.490909,0,2,50.0
+A,label_classified,validation,2019,8,85,Rally Italia Sardegna,0,,0,0.0,12,11,5.166667,-0.496503,0,0,-30.0
+A,label_classified,validation,2019,9,86,Rally Finland,0,,0,0.0,11,9,2.363636,0.372727,1,2,47.5
+A,label_classified,validation,2019,10,87,ADAC Rallye Deutschland,0,,0,0.0,11,11,2.181818,0.6,1,2,40.0
+A,label_classified,validation,2019,11,88,Marmaris Rally of Turkey,0,,0,0.0,10,10,4.0,-0.29697,0,0,-21.212121
+A,label_classified,validation,2019,12,89,Wales Rally GB,0,,0,0.0,11,9,3.454545,0.190909,0,1,40.0
+A,label_classified,validation,2019,13,90,RACC Rally Catalunya de Espana,0,,0,0.0,11,10,2.727273,0.290909,0,1,9.090909
+A,label_classified,validation,2020,1,124,88e Rallye Automobile Monte-Carlo,0,,0,0.0,11,10,3.454545,0.1,0,2,33.333333
+A,label_classified,validation,2020,2,125,Rally Sweden,0,,0,0.0,10,9,2.4,0.490909,0,0,17.5
+A,label_classified,validation,2020,3,126,Rally Guanajuato Mexico,0,,0,0.0,9,7,1.555556,0.733333,0,2,37.5
+A,label_classified,validation,2020,4,146,Rally Estonia,0,,0,0.0,13,9,2.461538,0.587912,1,2,55.0
+A,label_classified,validation,2020,5,133,Rally Turkey Marmaris,0,,0,0.0,10,7,2.8,0.260606,0,1,25.0
+A,label_classified,validation,2020,6,129,Rally Italia Sardegna,0,,0,0.0,12,9,2.5,0.629371,0,2,47.5
+A,label_classified,validation,2020,8,148,ACI Rally Monza,0,,0,0.0,11,7,3.090909,0.218182,0,2,50.0
+A,label_classified,validation,2021,1,150,89e Rallye Automobile Monte-Carlo,0,,0,0.0,9,8,1.333333,0.783333,1,3,80.952381
+A,label_classified,validation,2021,2,170,Arctic Rally Finland,0,,0,0.0,13,12,2.0,0.747253,0,2,49.65035
+A,label_classified,validation,2021,3,152,Rally Croatia,0,,0,0.0,11,9,2.0,0.681818,0,2,55.0
+A,label_classified,validation,2021,4,151,Rally de Portugal,0,,0,0.0,11,10,2.909091,0.345455,0,2,9.090909
+A,label_classified,validation,2021,5,153,Rally Italia Sardegna,0,,0,0.0,11,9,1.090909,0.872727,1,3,55.0
+A,label_classified,validation,2021,6,154,Safari Rally Kenya,0,,0,0.0,11,9,3.454545,0.2,1,1,25.0
+A,label_classified,validation,2021,7,155,Rally Estonia,0,,0,0.0,10,9,3.0,0.236364,0,1,17.5
+A,label_classified,validation,2021,8,166,Ypres Rally Belgium,0,,0,0.0,10,8,2.2,0.612121,1,1,42.857143
+A,label_classified,validation,2021,9,174,Acropolis Rally Greece,0,,0,0.0,10,9,2.2,0.490909,0,1,17.5
+A,label_classified,validation,2021,10,156,Secto Automotive Rally Finland,0,,0,0.0,10,9,3.2,0.2,0,1,2.5
+A,label_classified,validation,2021,11,168,Rally de España,0,,0,0.0,12,10,2.5,0.559441,0,2,45.454545
+A,label_classified,validation,2021,12,189,ACI Rally Monza,0,,0,0.0,10,10,2.0,0.575758,1,2,39.393939
+A,label_classified,validation,2022,1,200,Rallye Automobile Monte Carlo,0,,0,0.0,11,8,3.454545,0.245455,0,1,4.761905
+A,label_classified,validation,2022,2,201,Rally Sweden,0,,0,0.0,10,8,3.6,-0.042424,0,1,-4.761905
+A,label_classified,validation,2022,3,202,Croatia Rally,0,,0,0.0,11,9,1.818182,0.781818,0,2,47.5
+A,label_classified,validation,2022,4,203,Rally de Portugal,0,,0,0.0,12,11,4.166667,-0.048951,0,1,0.0
+A,label_classified,validation,2022,5,204,Rally Italia Sardegna,0,,0,0.0,11,10,3.818182,-0.2,0,1,3.030303
+A,label_classified,validation,2022,6,205,Safari Rally Kenya,0,,0,0.0,12,11,3.5,0.377622,0,0,10.0
+A,label_classified,validation,2022,7,206,Rally Estonia,0,,0,0.0,11,9,2.0,0.709091,0,2,32.5
+A,label_classified,validation,2022,8,207,Rally Finland,0,,0,0.0,12,10,2.833333,0.517483,0,1,21.212121
+A,label_classified,validation,2022,9,208,Ypres Rally Belgium,0,,0,0.0,10,9,3.2,0.187879,0,1,-20.0
+A,label_classified,validation,2022,10,209,Acropolis Rally Greece,0,,0,0.0,12,9,2.666667,0.454545,1,1,32.5
+A,label_classified,validation,2022,11,210,Rally New Zealand,0,,0,0.0,10,7,1.8,0.636364,1,2,62.5
+A,label_classified,validation,2022,12,211,WRC RACC Rally Catalunya de España,0,,0,0.0,13,11,1.846154,0.813187,1,2,55.0
+A,label_classified,validation,2022,13,212,Rally Japan,0,,0,0.0,9,8,2.444444,0.466667,0,1,14.285714
+A,label_classified,validation,2023,1,353,Rallye Monte Carlo,0,,0,0.0,10,9,1.2,0.854545,0,2,62.5
+A,label_classified,validation,2023,2,354,Rally Sweden,0,,0,0.0,9,8,2.888889,0.1,0,1,4.761905
+A,label_classified,validation,2023,3,355,Guanajuato Rally México,0,,0,0.0,10,9,1.8,0.660606,0,2,55.0
+A,label_classified,validation,2023,4,356,Croatia Rally,0,,0,0.0,8,8,2.75,-0.047619,0,0,-4.761905
+A,label_classified,validation,2023,5,357,Rally de Portugal,0,,0,0.0,8,7,2.0,0.380952,1,1,50.0
+A,label_classified,validation,2023,6,358,Rally Italia Sardegna,0,,0,0.0,9,7,1.111111,0.866667,0,2,50.0
+A,label_classified,validation,2023,7,359,Safari Rally Kenya,0,,0,0.0,10,8,2.2,0.478788,0,1,42.857143
+A,label_classified,validation,2023,8,360,Rally Estonia,0,,0,0.0,8,8,1.25,0.785714,1,2,52.380952
+A,label_classified,validation,2023,9,361,Rally Finland,0,,0,0.0,9,6,2.666667,0.283333,0,2,82.857143
+A,label_classified,validation,2023,10,362,Acropolis Rally Greece,0,,0,0.0,10,9,2.2,0.418182,1,2,25.0
+A,label_classified,validation,2023,11,363,Rally Chile,0,,0,0.0,9,7,2.0,0.566667,0,2,37.5
+A,label_classified,validation,2023,12,364,Central European Rally,0,,0,0.0,10,9,2.2,0.478788,1,2,55.0
+A,label_classified,validation,2023,13,365,Rally Japan,0,,0,0.0,9,7,2.0,0.5,0,2,12.5
+A,previous_edition,validation,2019,1,78,87e Rallye Automobile Monte-Carlo,0,,0,0.0,12,9,2.833333,0.538462,1,2,47.5
+A,previous_edition,validation,2019,2,79,Rally Sweden,0,,0,0.0,14,14,3.571429,0.485714,0,2,23.076923
+A,previous_edition,validation,2019,3,80,Rally Guanajuato Mexico,0,,0,0.0,10,8,3.0,0.042424,1,1,4.761905
+A,previous_edition,validation,2019,4,81,Tour de Corse,0,,0,0.0,14,14,1.857143,0.789011,0,2,60.0
+A,previous_edition,validation,2019,5,82,Rally Argentina,0,,0,0.0,10,8,3.0,0.272727,0,1,4.761905
+A,previous_edition,validation,2019,6,83,Rally Chile,0,,0,0.0,11,10,3.090909,0.1,0,2,39.393939
+A,previous_edition,validation,2019,7,84,Rally de Portugal,0,,0,0.0,11,7,2.727273,0.354545,0,1,-12.5
+A,previous_edition,validation,2019,8,85,Rally Italia Sardegna,0,,0,0.0,12,11,4.333333,-0.167832,0,0,-30.0
+A,previous_edition,validation,2019,9,86,Rally Finland,0,,0,0.0,11,9,1.818182,0.672727,1,2,32.5
+A,previous_edition,validation,2019,10,87,ADAC Rallye Deutschland,0,,0,0.0,11,11,2.909091,0.290909,1,1,20.0
+A,previous_edition,validation,2019,11,88,Marmaris Rally of Turkey,0,,0,0.0,10,10,3.2,0.018182,0,0,3.030303
+A,previous_edition,validation,2019,12,89,Wales Rally GB,0,,0,0.0,11,9,4.0,-0.109091,0,1,-12.5
+A,previous_edition,validation,2019,13,90,RACC Rally Catalunya de Espana,0,,0,0.0,11,10,2.909091,0.481818,0,0,27.272727
+A,previous_edition,validation,2020,1,124,88e Rallye Automobile Monte-Carlo,0,,0,0.0,11,10,2.909091,0.390909,0,2,33.333333
+A,previous_edition,validation,2020,2,125,Rally Sweden,0,,0,0.0,10,9,2.8,0.393939,0,1,17.5
+A,previous_edition,validation,2020,3,126,Rally Guanajuato Mexico,0,,0,0.0,9,7,2.222222,0.466667,1,2,50.0
+A,previous_edition,validation,2020,4,146,Rally Estonia,0,,0,0.0,13,9,2.461538,0.56044,0,1,32.5
+A,previous_edition,validation,2020,5,133,Rally Turkey Marmaris,0,,0,0.0,10,7,3.8,-0.139394,0,0,-12.5
+A,previous_edition,validation,2020,6,129,Rally Italia Sardegna,0,,0,0.0,12,9,2.5,0.594406,1,1,32.5
+A,previous_edition,validation,2020,8,148,ACI Rally Monza,0,,0,0.0,11,7,3.272727,0.181818,0,1,12.5
+A,previous_edition,validation,2021,1,150,89e Rallye Automobile Monte-Carlo,0,,0,0.0,9,8,1.333333,0.816667,0,3,61.904762
+A,previous_edition,validation,2021,2,170,Arctic Rally Finland,0,,0,0.0,13,12,3.230769,0.384615,0,1,16.083916
+A,previous_edition,validation,2021,3,152,Rally Croatia,0,,0,0.0,11,9,2.363636,0.354545,0,2,55.0
+A,previous_edition,validation,2021,4,151,Rally de Portugal,0,,0,0.0,11,10,2.909091,0.318182,0,1,9.090909
+A,previous_edition,validation,2021,5,153,Rally Italia Sardegna,0,,0,0.0,11,9,2.181818,0.618182,0,2,25.0
+A,previous_edition,validation,2021,6,154,Safari Rally Kenya,0,,0,0.0,11,9,2.909091,0.372727,1,1,25.0
+A,previous_edition,validation,2021,7,155,Rally Estonia,0,,0,0.0,10,9,2.4,0.357576,0,1,17.5
+A,previous_edition,validation,2021,8,166,Ypres Rally Belgium,0,,0,0.0,10,8,2.4,0.563636,0,1,23.809524
+A,previous_edition,validation,2021,9,174,Acropolis Rally Greece,0,,0,0.0,10,9,2.4,0.539394,0,1,17.5
+A,previous_edition,validation,2021,10,156,Secto Automotive Rally Finland,0,,0,0.0,10,9,2.2,0.430303,0,1,40.0
+A,previous_edition,validation,2021,11,168,Rally de España,0,,0,0.0,12,10,2.333333,0.482517,1,2,57.575758
+A,previous_edition,validation,2021,12,189,ACI Rally Monza,0,,0,0.0,10,10,2.6,0.381818,1,2,21.212121
+A,previous_edition,validation,2022,1,200,Rallye Automobile Monte Carlo,0,,0,0.0,11,8,3.090909,0.136364,0,1,-14.285714
+A,previous_edition,validation,2022,2,201,Rally Sweden,0,,0,0.0,10,8,3.2,0.139394,0,1,14.285714
+A,previous_edition,validation,2022,3,202,Croatia Rally,0,,0,0.0,11,9,2.545455,0.345455,0,2,25.0
+A,previous_edition,validation,2022,4,203,Rally de Portugal,0,,0,0.0,12,11,3.0,0.356643,0,2,10.0
+A,previous_edition,validation,2022,5,204,Rally Italia Sardegna,0,,0,0.0,11,10,3.090909,0.136364,0,0,-3.030303
+A,previous_edition,validation,2022,6,205,Safari Rally Kenya,0,,0,0.0,12,11,4.166667,0.041958,0,1,5.0
+A,previous_edition,validation,2022,7,206,Rally Estonia,0,,0,0.0,11,9,3.090909,0.336364,1,1,40.0
+A,previous_edition,validation,2022,8,207,Rally Finland,0,,0,0.0,12,10,2.833333,0.524476,0,1,9.090909
+A,previous_edition,validation,2022,9,208,Ypres Rally Belgium,0,,0,0.0,10,9,4.0,-0.272727,0,0,-35.0
+A,previous_edition,validation,2022,10,209,Acropolis Rally Greece,0,,0,0.0,12,9,3.333333,0.34965,0,2,17.5
+A,previous_edition,validation,2022,11,210,Rally New Zealand,0,,0,0.0,10,7,2.8,0.309091,1,2,37.5
+A,previous_edition,validation,2022,12,211,WRC RACC Rally Catalunya de España,0,,0,0.0,13,11,2.769231,0.60989,0,1,55.0
+A,previous_edition,validation,2022,13,212,Rally Japan,0,,0,0.0,9,8,2.222222,0.433333,0,2,14.285714
+A,previous_edition,validation,2023,1,353,Rallye Monte Carlo,0,,0,0.0,10,9,0.8,0.939394,1,3,77.5
+A,previous_edition,validation,2023,2,354,Rally Sweden,0,,0,0.0,9,8,2.888889,0.233333,0,1,23.809524
+A,previous_edition,validation,2023,3,355,Guanajuato Rally México,0,,0,0.0,10,9,1.6,0.69697,1,2,62.5
+A,previous_edition,validation,2023,4,356,Croatia Rally,0,,0,0.0,8,8,2.5,0.166667,0,1,4.761905
+A,previous_edition,validation,2023,5,357,Rally de Portugal,0,,0,0.0,8,7,2.25,0.095238,1,2,37.5
+A,previous_edition,validation,2023,6,358,Rally Italia Sardegna,0,,0,0.0,9,7,4.222222,-0.616667,0,0,-25.0
+A,previous_edition,validation,2023,7,359,Safari Rally Kenya,0,,0,0.0,10,8,2.2,0.575758,0,2,42.857143
+A,previous_edition,validation,2023,8,360,Rally Estonia,0,,0,0.0,8,8,2.25,0.333333,1,1,14.285714
+A,previous_edition,validation,2023,9,361,Rally Finland,0,,0,0.0,9,6,4.0,-0.45,0,0,65.714286
+A,previous_edition,validation,2023,10,362,Acropolis Rally Greece,0,,0,0.0,10,9,3.4,-0.090909,0,1,10.0
+A,previous_edition,validation,2023,11,363,Rally Chile,0,,0,0.0,9,7,1.777778,0.633333,1,2,87.5
+A,previous_edition,validation,2023,12,364,Central European Rally,0,,0,0.0,10,9,2.4,0.430303,0,2,32.5
+A,previous_edition,validation,2023,13,365,Rally Japan,0,,0,0.0,9,7,2.888889,0.15,0,0,-50.0
+A,shakedown,validation,2019,1,78,87e Rallye Automobile Monte-Carlo,0,,0,0.0,12,9,3.0,0.342657,0,1,47.5
+A,shakedown,validation,2019,2,79,Rally Sweden,0,,0,0.0,14,14,3.428571,0.437363,0,2,26.153846
+A,shakedown,validation,2019,3,80,Rally Guanajuato Mexico,0,,0,0.0,10,8,3.0,0.054545,0,0,-14.285714
+A,shakedown,validation,2019,4,81,Tour de Corse,0,,0,0.0,14,14,2.285714,0.569231,0,1,50.769231
+A,shakedown,validation,2019,5,82,Rally Argentina,0,,0,0.0,10,8,2.6,0.248485,0,1,4.761905
+A,shakedown,validation,2019,6,83,Rally Chile,0,,0,0.0,11,10,3.818182,0.045455,0,1,9.090909
+A,shakedown,validation,2019,7,84,Rally de Portugal,0,,0,0.0,11,7,2.909091,0.272727,0,1,12.5
+A,shakedown,validation,2019,8,85,Rally Italia Sardegna,0,,0,0.0,12,11,4.166667,-0.020979,0,0,-10.0
+A,shakedown,validation,2019,9,86,Rally Finland,0,,0,0.0,11,9,2.727273,0.409091,1,1,17.5
+A,shakedown,validation,2019,10,87,ADAC Rallye Deutschland,0,,0,0.0,11,11,3.090909,0.272727,0,1,15.0
+A,shakedown,validation,2019,11,88,Marmaris Rally of Turkey,0,,0,0.0,10,10,3.6,-0.078788,0,1,-9.090909
+A,shakedown,validation,2019,12,89,Wales Rally GB,0,,0,0.0,11,9,3.818182,0.081818,0,0,2.5
+A,shakedown,validation,2019,13,90,RACC Rally Catalunya de Espana,0,,0,0.0,11,10,3.454545,0.054545,0,1,-15.151515
+A,shakedown,validation,2020,1,124,88e Rallye Automobile Monte-Carlo,0,,0,0.0,11,10,2.363636,0.572727,0,3,51.515152
+A,shakedown,validation,2020,2,125,Rally Sweden,0,,0,0.0,10,9,3.4,-0.175758,0,1,10.0
+A,shakedown,validation,2020,3,126,Rally Guanajuato Mexico,0,,0,0.0,9,7,2.666667,0.316667,0,1,-12.5
+A,shakedown,validation,2020,4,146,Rally Estonia,0,,0,0.0,13,9,2.769231,0.637363,1,2,55.0
+A,shakedown,validation,2020,5,133,Rally Turkey Marmaris,0,,0,0.0,10,7,2.6,0.490909,0,1,12.5
+A,shakedown,validation,2020,6,129,Rally Italia Sardegna,0,,0,0.0,12,9,2.666667,0.559441,0,1,17.5
+A,shakedown,validation,2020,8,148,ACI Rally Monza,0,,0,0.0,11,7,2.909091,0.118182,0,2,25.0
+A,shakedown,validation,2021,1,150,89e Rallye Automobile Monte-Carlo,0,,0,0.0,9,8,1.333333,0.633333,1,2,90.47619
+A,shakedown,validation,2021,2,170,Arctic Rally Finland,0,,0,0.0,13,12,2.307692,0.642857,1,2,41.258741
+A,shakedown,validation,2021,3,152,Rally Croatia,0,,0,0.0,11,9,1.818182,0.581818,0,2,62.5
+A,shakedown,validation,2021,4,151,Rally de Portugal,0,,0,0.0,11,10,2.727273,0.436364,1,1,21.212121
+A,shakedown,validation,2021,5,153,Rally Italia Sardegna,0,,0,0.0,11,9,2.363636,0.463636,0,1,10.0
+A,shakedown,validation,2021,6,154,Safari Rally Kenya,0,,0,0.0,11,9,3.454545,0.2,1,1,17.5
+A,shakedown,validation,2021,7,155,Rally Estonia,0,,0,0.0,10,9,2.8,0.187879,1,1,32.5
+A,shakedown,validation,2021,8,166,Ypres Rally Belgium,0,,0,0.0,10,8,2.4,0.357576,1,1,23.809524
+A,shakedown,validation,2021,9,174,Acropolis Rally Greece,0,,0,0.0,10,9,1.6,0.672727,1,2,47.5
+A,shakedown,validation,2021,10,156,Secto Automotive Rally Finland,0,,0,0.0,10,9,2.8,0.357576,0,2,25.0
+A,shakedown,validation,2021,11,168,Rally de España,0,,0,0.0,12,10,2.166667,0.671329,0,2,51.515152
+A,shakedown,validation,2021,12,189,ACI Rally Monza,0,,0,0.0,10,10,4.0,-0.321212,0,0,-21.212121
+A,shakedown,validation,2022,1,200,Rallye Automobile Monte Carlo,0,,0,0.0,11,8,2.545455,0.481818,0,2,23.809524
+A,shakedown,validation,2022,2,201,Rally Sweden,0,,0,0.0,10,8,2.0,0.515152,1,2,23.809524
+A,shakedown,validation,2022,3,202,Croatia Rally,0,,0,0.0,11,9,1.636364,0.754545,1,3,47.5
+A,shakedown,validation,2022,4,203,Rally de Portugal,0,,0,0.0,12,11,3.333333,0.342657,0,1,10.0
+A,shakedown,validation,2022,5,204,Rally Italia Sardegna,0,,0,0.0,11,10,4.181818,-0.481818,0,0,-27.272727
+A,shakedown,validation,2022,6,205,Safari Rally Kenya,0,,0,0.0,12,11,3.333333,0.342657,1,1,30.0
+A,shakedown,validation,2022,7,206,Rally Estonia,0,,0,0.0,11,9,2.181818,0.681818,0,1,25.0
+A,shakedown,validation,2022,8,207,Rally Finland,0,,0,0.0,12,10,2.666667,0.594406,0,3,45.454545
+A,shakedown,validation,2022,9,208,Ypres Rally Belgium,0,,0,0.0,10,9,4.0,-0.163636,0,0,-27.5
+A,shakedown,validation,2022,10,209,Acropolis Rally Greece,0,,0,0.0,12,9,1.833333,0.79021,0,2,40.0
+A,shakedown,validation,2022,11,210,Rally New Zealand,0,,0,0.0,10,7,2.0,0.672727,1,1,37.5
+A,shakedown,validation,2022,12,211,WRC RACC Rally Catalunya de España,0,,0,0.0,13,11,3.384615,0.285714,1,1,15.0
+A,shakedown,validation,2022,13,212,Rally Japan,0,,0,0.0,9,8,2.666667,0.183333,0,1,-4.761905
+A,shakedown,validation,2023,1,353,Rallye Monte Carlo,0,,0,0.0,10,9,1.2,0.793939,1,3,77.5
+A,shakedown,validation,2023,2,354,Rally Sweden,0,,0,0.0,9,8,3.333333,-0.083333,0,0,4.761905
+A,shakedown,validation,2023,3,355,Guanajuato Rally México,0,,0,0.0,10,9,2.6,0.272727,0,1,47.5
+A,shakedown,validation,2023,4,356,Croatia Rally,0,,0,0.0,8,8,2.0,0.190476,0,1,23.809524
+A,shakedown,validation,2023,5,357,Rally de Portugal,0,,0,0.0,8,7,2.75,-0.238095,0,1,0.0
+A,shakedown,validation,2023,6,358,Rally Italia Sardegna,0,,0,0.0,9,7,2.444444,0.35,0,2,37.5
+A,shakedown,validation,2023,7,359,Safari Rally Kenya,0,,0,0.0,10,8,2.2,0.612121,0,2,52.380952
+A,shakedown,validation,2023,8,360,Rally Estonia,0,,0,0.0,8,8,1.0,0.809524,1,3,61.904762
+A,shakedown,validation,2023,9,361,Rally Finland,0,,0,0.0,9,6,3.555556,-0.166667,0,1,48.571429
+A,shakedown,validation,2023,10,362,Acropolis Rally Greece,0,,0,0.0,10,9,1.8,0.563636,1,2,40.0
+A,shakedown,validation,2023,11,363,Rally Chile,0,,0,0.0,9,7,3.111111,0.0,0,1,25.0
+A,shakedown,validation,2023,12,364,Central European Rally,0,,0,0.0,10,9,2.0,0.563636,1,3,62.5
+A,shakedown,validation,2023,13,365,Rally Japan,0,,0,0.0,9,7,2.0,0.516667,0,2,12.5

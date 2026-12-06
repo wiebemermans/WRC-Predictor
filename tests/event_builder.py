@@ -9,7 +9,7 @@ it: every car with a time on the stage, its cumulative time plus penalties, posi
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -62,6 +62,7 @@ class EventBuilder:
         car_number: str | None = None,
         final_status: str = "Entry",
         name: tuple[str, str] | None = None,
+        manufacturer: str | None = None,
     ) -> EventBuilder:
         driver_id = entry_id + 100 if driver_id is None else driver_id
         first_name, last_name = (None, f"D{driver_id}") if name is None else name
@@ -77,6 +78,7 @@ class EventBuilder:
                 "group_name": "Rally1" if rc1 else "Rally2",
                 "entry_list_order": entry_list_order,
                 "final_status": final_status,
+                "manufacturer": manufacturer,
             }
         )
         return self
@@ -281,14 +283,16 @@ def event_tables(
     distances: tuple[float, ...] = (8.0, 12.0, 10.0),
     cancel: int | None = None,
     shakedown: bool = True,
+    manufacturers: Mapping[int, str] | None = None,
 ) -> dict[str, pd.DataFrame]:
     """A small event: car 1 is fastest on every stage, then car 2, then car 3.
 
     Stage k (k = 1..len(distances)) is 1 leg, `cancel` is a stage that was cancelled.
+    `manufacturers` optionally names the manufacturer per entry id (missing by default).
     """
     builder = EventBuilder(season=season, event_id=event_id)
     for car in CARS:
-        builder.entry(car, entry_list_order=car)
+        builder.entry(car, entry_list_order=car, manufacturer=(manufacturers or {}).get(car))
     for number, distance in enumerate(distances, start=1):
         status = "Cancelled" if number == cancel else "Completed"
         builder.stage(number, status=status, distance_km=distance)

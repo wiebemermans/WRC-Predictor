@@ -48,7 +48,10 @@ This is the only complete layout of the project, per folder and module. Every ph
   also commits there (events that became final).
 - `output/`: predictions, backtest results, the data exploration and the prediction history,
   deliberately kept in Git. `output/backtests/` (the baseline backtest, written by
-  `wrc backtest`, see [evaluation.md](evaluation.md)) exists since phase 3;
+  `wrc backtest`, see [evaluation.md](evaluation.md); since phase 7 also the feature experiment
+  log `backtest_features.csv` and `backtest_features_events.csv`, written by
+  `wrc backtest --suite features`, see [features.md](features.md#experiment-protocol)) exists since
+  phase 3;
   `output/exploration/` (14 aggregated CSVs, written by `wrc explore`, see
   [exploration.md](exploration.md)) since phase 6; `output/predictions/` (one JSON file per
   prediction plus `latest.json`) and `output/prediction_history.json` are written by the
@@ -71,7 +74,12 @@ This is the only complete layout of the project, per folder and module. Every ph
   `test_exploration_retirements.py`, `test_exploration_road_order.py`,
   `test_exploration_pre_event.py` and `test_exploration_run.py` (all CSVs, the byte-identical
   rerun and the check that no season after 2023 enters items 2-6); `wrc explore` is tested in
-  `test_cli.py`.
+  `test_cli.py`. The phase 7 tests are `test_feature_inputs.py` (the cars table: context,
+  outcomes, loading), `test_features.py` (every feature group by hand, the configuration and the
+  leakage harness with its deliberately leaky builders, see [features.md](features.md#leakage-tests)),
+  `test_models.py` (the predictor contract, the labels, recency weights and Ridge),
+  `test_compare.py` (the paired comparison) and `test_model_selection.py` (the experiment log:
+  label and keep rules, validation-only scoring, byte-identical rerun).
 - `.github/workflows/`: the CI workflow [`ci.yml`](../.github/workflows/ci.yml), see [CI](#ci), and
   the scheduled [`predict.yml`](../.github/workflows/predict.yml), see
   [automation.md](automation.md).
@@ -81,7 +89,7 @@ This is the only complete layout of the project, per folder and module. Every ph
 ### `src/wrc_predictor/`
 
 - `cli.py`: the Typer app behind `wrc`: `wrc version`, `wrc fetch` (`--start`, `--end`, `--force`,
-  `--event ID`), `wrc backtest` (`--suite baselines`), `wrc explore`, `wrc predict --next`,
+  `--event ID`), `wrc backtest` (`--suite baselines|features`), `wrc explore`, `wrc predict --next`,
   `wrc evaluate` and `wrc readme`, see [usage.md](usage.md#commands). Only the CLI reads the
   configuration and the clock; library functions receive explicit arguments.
 - `config.py`: loading and validating `config/config.yaml`, including `paths.output_dir`,
@@ -102,16 +110,27 @@ This is the only complete layout of the project, per folder and module. Every ph
   - `calendar.py`: the calendar, the final-event rule, the prediction window and the next event
     (for the automation), the surfaces and the rally key (the same rally across seasons, for the
     previous-edition baseline).
-  - `store.py`: the parquet store in `data/tables/`.
+  - `store.py`: the parquet store in `data/tables/`, with `stored_event_tables` (the calendar row
+    and the requested tables of every stored event with data, for the backtest and the features).
   - `fetch.py`: orchestration of `wrc fetch`.
-- `features/`: feature engineering for mode A and mode B *(planned, phases 7–8)*.
+- `features/`: feature engineering, see [features.md](features.md). Mode A since phase 7; mode B
+  features follow in phase 8:
+  - `inputs.py`: the cars table: one row per car per event with the mode A frame, the context
+    (manufacturer, surface, era, road order) and the outcomes (`ever_out`, pace); `load_feature_inputs`
+    and `live_cars`.
+  - `build.py`: `FeatureConfig`, `FEATURE_GROUPS`, `build_features` and `with_features`.
+  - `groups.py`: the ten feature groups, one function each, and the leakage rule behind them.
 - `models/`: the predictors; see [evaluation.md](evaluation.md#baselines):
   - `baselines.py`: the `Predictor` contract and the baselines (championship, previous edition,
     shakedown, entry list, current order).
+  - `common.py`: `FeaturePredictor`, the base class of the models that learn from feature columns
+    (labels, recency weights, the championship fallback), see
+    [features.md](features.md#measuring-instrument).
+  - `linear.py`: `RidgeFeaturePredictor`, the measuring instrument of the feature log.
   - `predict.py`: one event's prediction (mode A and mode B payloads) and the files in
     `output/predictions/`, see
     [usage.md](usage.md#prediction-files-outputpredictionsseason-round-stagesjson).
-  - Models and training *(planned, phases 7–8)*.
+  - Further models and training *(planned, phases 7–8)*.
 - `evaluation/`: how a prediction is judged, see [evaluation.md](evaluation.md):
   - `metrics.py`: the metrics and the position score.
   - `replay.py`: the stage cut-off replay (state of the RC1 field after stage k).
@@ -119,6 +138,10 @@ This is the only complete layout of the project, per folder and module. Every ph
   - `frames.py`: the mode A frame (also without labels, for a live event) and the cut-off frame,
     one row per car.
   - `backtest.py`: the walk-forward backtest and its CSV output.
+  - `compare.py`: the paired per-event comparison of backtested models (`paired_differences`).
+  - `model_selection.py`: the mode A feature experiment log (`wrc backtest --suite features`):
+    the experiments, the label and keep rules, validation events only; see
+    [features.md](features.md#experiment-protocol).
   - `history.py`: scoring the saved predictions against the stored results (`wrc evaluate`), see
     [evaluation.md](evaluation.md#live-predictions-and-their-scores).
 - `exploration/`: the data exploration of phase 6 (`wrc explore`), see
