@@ -10,13 +10,14 @@ and modelled on [F1-Predictor](https://github.com/wiebemermans/F1-Predictor).
 CI; API client, raw cache and the compact tables for 2018-2026; metrics, stage cut-off replay,
 baselines and the walk-forward backtest; the automation with baseline predictions; the data
 exploration). Phase 7 (mode A model) is in progress: part 1, the features and the experiment log
-(`wrc backtest --suite features`, validation events only), is built; the model, the tuning and the
-switch of `wrc predict` follow in part 2. Phase 5 is the Monte-Carlo go-live in January, where live
-behaviour during a rally is measured. All `wrc` commands below exist: `version`, `fetch`,
-`backtest`, `explore`, `predict --next`, `evaluate` and `readme`. The scheduled workflow
-`predict.yml` runs `fetch`, `predict --next`, `evaluate` and `readme` every hour on `main`.
-Update this file when a phase
-changes them.
+(`wrc backtest --suite features`, validation events only), is merged; part 2 (the models, the
+tuning with `wrc tune` and the comparison with `wrc backtest --suite models`) is in progress;
+part 3, the switch of `wrc predict` to the model, comes after Rallye Monte-Carlo 2027 and only if
+the model beats the championship baseline on the validation events. Phase 5 is the Monte-Carlo
+go-live in January, where live behaviour during a rally is measured. All `wrc` commands below
+exist: `version`, `fetch`, `backtest`, `tune`, `explore`, `predict --next`, `evaluate` and
+`readme`. The scheduled workflow `predict.yml` runs `fetch`, `predict --next`, `evaluate` and
+`readme` every hour on `main`. Update this file when a phase changes them.
 
 This file is the single source of working rules for LLMs (binding for every tool, not only
 Claude Code).
@@ -36,12 +37,15 @@ Claude Code).
   `docs/exploration.md`.
 - The mode A features (the cars table, the golden rule, the feature groups, the leakage tests, the
   Ridge measuring instrument and the experiment protocol and log): `docs/features.md`.
+- The mode A models, the tuning and its selection rules, the pre-registration (what is committed
+  before the holdout is scored), the comparison with the baselines, the interpretation and the
+  conditions of the live switch: `docs/model.md`.
 - Environment, project layout and quality checks: `docs/development.md` (imported under Layout).
 - The scheduled workflow, the decision logic of `wrc predict --next`, the generated files, manual
   runs and troubleshooting: `docs/automation.md`. Configuration, commands and the JSON contract
   of the prediction files and the prediction history: `docs/usage.md`.
 - The other docs per topic in `docs/` are created by the phases (the roadmap says which phase
-  creates which doc): `model.md`, `testing.md`.
+  creates which doc): `testing.md`.
 
 ## Way of working
 
@@ -71,6 +75,8 @@ uv run wrc fetch                 # API -> data/raw/ (JSON cache) -> compact parq
 uv run wrc fetch --event ID      # one event, always fresh (also a running one)
 uv run wrc backtest              # walk-forward backtest of the baselines -> output/backtests/
 uv run wrc backtest --suite features  # mode A feature log, validation only -> output/backtests/
+uv run wrc tune                  # tune the mode A models, validation only -> output/backtests/
+uv run wrc backtest --suite models  # tuned models on all events, scores the holdout (run once)
 uv run wrc explore               # data exploration -> output/exploration/
 uv run wrc predict --next        # the decision logic of the automation -> output/predictions/
 uv run wrc evaluate              # score saved predictions -> output/prediction_history.json

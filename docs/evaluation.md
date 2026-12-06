@@ -336,6 +336,7 @@ gives no key.
 uv run wrc backtest                    # same as --suite baselines
 uv run wrc backtest --suite baselines
 uv run wrc backtest --suite features   # mode A feature experiment log, validation events only
+uv run wrc backtest --suite models     # the tuned models on all events, holdout included
 ```
 
 The baselines suite needs the committed tables in `data/tables/`, takes about 40 seconds, writes the
@@ -351,6 +352,18 @@ the paired gains) and `backtest_features_events.csv` (every result row, with the
 `backtest_baselines.csv`) to `output/backtests/`. The protocol and the columns are in
 [features.md](features.md#experiment-protocol); the paired per-event comparison it uses is
 `evaluation/compare.py`.
+
+**The `models` suite** (phase 7, part 2) scores the four mode A baselines and the tuned model of each
+family (the `model` section of `config/config.yaml`, chosen by `wrc tune` on the validation events,
+see [model.md](model.md)) on **all scored events, the holdout included**: 98 events, 58 validation
+and 40 holdout. It is run once, only after the tuning run and the chosen configuration are
+committed (the pre-registration, [model.md](model.md#tuning-and-evaluation-protocol)), and its
+holdout scores are only reported, never used to choose. It writes `backtest_models.csv` (the
+columns of `backtest_baselines.csv`, mode A only), `backtest_models_summary.csv` (the summary rows
+of mode A for the periods `validation`, `holdout` and `all`, plus the paired difference to the
+`championship` baseline per period) and `model_interpretation.csv` (feature importances) to
+`output/backtests/`. The baselines and the models come from one backtest, so they are scored on
+exactly the same events; the mode A baseline rows equal those of `backtest_baselines.csv`.
 
 **`backtest_baselines.csv`**: one row per model and event (mode A) or per model, event and cut-off
 (mode B).
@@ -446,8 +459,8 @@ The snapshot of 3 December was affected by the 2026 id break (drivers were match
 Any model has to beat the mode A baselines on the same events (position score above about 27) and,
 in mode B, the current order at the same cut-offs. The model choice and the live switch are decided
 on the validation events only; the holdout is reported, not used to decide (the experiment log of
-[features.md](features.md#experiment-protocol) already follows this, and `model.md` follows in
-phase 7, part 2).
+[features.md](features.md#experiment-protocol) already follows this, and so do the tuning and the
+comparison of the mode A models in [model.md](model.md)).
 
 ## Live predictions and their scores
 

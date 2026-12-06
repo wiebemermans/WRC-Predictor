@@ -44,6 +44,8 @@ arguments.
 | `backtest.first_season` | `2019` | integer, 2018 or later | First season that is scored; earlier seasons are training history only. |
 | `predict.mode_a_model` | `championship` | `championship`, `previous_edition`, `shakedown`, `entry_list` | The baseline that predicts before the first stage. |
 | `predict.mode_b_model` | `current_order` | `current_order` | The baseline that predicts after each completed stage. |
+| `model.tuned` | empty | a mapping from a family (`ridge`, `xgb_regressor`, `xgb_ranker`) to its settings | The tuned model of each family, see [below](#the-model-section). |
+| `model.final` | `null` | `null` or a key of `model.tuned` | The family of the final model. |
 
 The sections `seasons`, `api` and `paths` are described in
 [data_pipeline.md](data_pipeline.md#configuration-configconfigyaml), `backtest` in
@@ -63,6 +65,38 @@ predict:
   mode_b_model: current_order # baseline for the prediction after each completed stage (mode B)
 ```
 
+### The `model` section
+
+The section records the models of phase 7 (mode A), as `wrc tune` selected them on the validation
+events: one entry per family under `tuned`, and the family of the final model in `final`. Both are
+empty by default, so a configuration without the section stays valid; `wrc backtest --suite models`
+needs it and stops with an error if it is empty. `wrc predict --next` does not read it yet (the live
+switch is part 3, see [model.md](model.md#the-live-switch)).
+
+| Field | Default | Allowed values | Meaning |
+|---|---|---|---|
+| `model.tuned.<family>.feature_set` | `all` | `base`, `kept`, `all` | The feature groups, see [model.md](model.md#the-model-specs-and-names). |
+| `model.tuned.<family>.label` | `classified` | `classified`, `all_cars` | The training label. |
+| `model.tuned.<family>.params` | empty | Ridge: `alpha` (a number above 0). XGBoost: `max_depth` and `n_estimators` (integers of at least 1), required, plus any other valid XGBoost parameter except `objective`, `subsample` and `sampling_method` | The model parameters. |
+| `model.tuned.<family>.half_life` | `null` | `null` or a number above 0 | The recency half-life in seasons; `null` is equal weights. |
+| `model.final` | `null` | `null` or one of the families under `tuned` | The family of the final model. |
+
+Every entry is validated by building its `ModelSpec`, and the error names the family. The block is
+not written by hand: `wrc tune` prints it, see [below](#wrc-tune). An example (invented values):
+
+```yaml
+model:
+  final: ridge
+  tuned:
+    ridge: {feature_set: kept, label: classified, params: {alpha: 10.0}, half_life: 2.0}
+    xgb_regressor: {feature_set: kept, label: classified, params: {max_depth: 2, n_estimators: 100}, half_life: null}
+    xgb_ranker: {feature_set: all, label: classified, params: {max_depth: 2, n_estimators: 100}, half_life: null}
+```
+
+The configuration must follow from the recorded tuning run:
+`tests/test_model_choice.py` applies the selection rules of [model.md](model.md#selection-rules) to
+the committed `output/backtests/model_tuning.csv` and compares the result with this section.
+
 ## Commands
 
 General options go before the command: `--config`/`-c` (configuration file) and `--verbose`/`-v`
@@ -75,7 +109,8 @@ configuration, missing data, API failure, invalid file); invalid or missing opti
 |---|---|---|---|
 | `wrc version` | Shows the installed version. | | |
 | `wrc fetch [--start Y] [--end Y] [--force] [--event ID]` | Fetches seasons or one event from the API. See [data_pipeline.md](data_pipeline.md#commands). | the API, `data/raw/` | `data/raw/`, `data/tables/` |
-| `wrc backtest [--suite baselines\|features]` | Walk-forward backtest of the baselines (default), or the mode A feature experiment log. See [below](#wrc-backtest). | `data/tables/` | `output/backtests/` |
+| `wrc backtest [--suite baselines\|features\|models]` | Walk-forward backtest of the baselines (default), the mode A feature experiment log, or the tuned models on all events. See [below](#wrc-backtest). | `data/tables/`, the `model` section (suite `models`) | `output/backtests/` |
+| `wrc tune` | Tunes the mode A models on the validation events and prints the `model:` block for the configuration. See [below](#wrc-tune). | `data/tables/` | `output/backtests/model_tuning.csv` |
 | `wrc explore` | Explores the stored data (phase 6). See [below](#wrc-explore). | `data/tables/` | `output/exploration/` |
 | `wrc predict --next` | Predicts the next rally as far as the live data allows. | `data/tables/`, the API (only in the prediction window), `output/predictions/` | `data/raw/`, `output/predictions/` |
 | `wrc evaluate` | Scores the saved predictions of stored events. | `output/predictions/`, `data/tables/` | `output/prediction_history.json` |
@@ -86,6 +121,7 @@ configuration, missing data, API failure, invalid file); invalid or missing opti
 ```powershell
 uv run wrc backtest                    # same as --suite baselines
 uv run wrc backtest --suite features
+uv run wrc backtest --suite models     # only after the model section is committed
 ```
 
 `--suite baselines` (the default) scores the baselines in mode A and mode B over all scored events
@@ -97,9 +133,45 @@ scored on the validation events only (2019-2023), next to the baselines. It writ
 experiment and event) and prints the main log columns: `experiment`, `label`, `features`, `events`,
 `position_score`, the paired gain to the base and its standard error, the gain over the
 championship baseline and the `decision`. The protocol and the columns are in
-[features.md](features.md#experiment-protocol). Both suites read `backtest.first_season` and the
-paths from the configuration; the output is deterministic (a rerun on the same tables gives identical
-bytes). Exit code 1 if `data/tables/` has no stored events or the backtest cannot run.
+[features.md](features.md#experiment-protocol). `--suite models` scores the baselines and the tuned
+model of each family (`model.tuned`) on all scored events, **the holdout included**, so run it only
+after `wrc tune` and the committed `model` section: the holdout is scored once and only reported
+([model.md](model.md#tuning-and-evaluation-protocol)). It writes `backtest_models.csv` (one row per
+model and event), `backtest_models_summary.csv` (mode A, periods `validation`, `holdout` and `all`,
+with the paired difference to the championship baseline) and `model_interpretation.csv` (the
+importances of the tuned models fitted on all stored events), and prints per model and period the
+`position_score`, the paired gain over the championship baseline with its standard error, the
+`mae` and the `winner_hit`. It stops with exit code 1 if the `model` section is empty. All suites read
+`backtest.first_season` and the paths from the configuration; the output is deterministic (a rerun
+on the same tables gives identical bytes). Exit code 1 if `data/tables/` has no stored events or the
+backtest cannot run.
+
+### `wrc tune`
+
+```powershell
+uv run wrc tune
+```
+
+Tunes the mode A models of phase 7 on the validation events (2019-2023, 58 events) only: the 132
+candidates of the grid (Ridge, XGBoost regressor and XGBoost ranker, each with the feature sets
+`base`, `kept` and `all` and the half-lives none and 2 seasons) and the four baselines, in one
+backtest over the same events, see [model.md](model.md#grid). It takes about 15-20 minutes (an
+estimate; it depends on the machine), has no options and reads `paths.tables_dir`, `paths.output_dir`
+and `backtest.first_season` from the configuration. It writes `output/backtests/model_tuning.csv`
+(columns in [model.md](model.md#tuning-and-evaluation-protocol)) and prints:
+
+- a table with the winner of each family (rule 1 of [model.md](model.md#selection-rules), the
+  simplest model within one standard error of the family best): its position score and its paired
+  gain over the championship baseline with the standard error;
+- per family one line with the family best and its score, and whether the winner is a simpler
+  configuration within one standard error of it (with the difference and the standard error);
+- `Final model: <family> (<name>)` (rule 2);
+- the `model:` block for `config/config.yaml`, ready to paste.
+
+`wrc tune` never edits `config/config.yaml`: paste the printed block into the file yourself. The
+holdout is not scored (the tables of 2024 and later are loaded, but only for the features, which
+read earlier events only, and their rows are dropped before scoring). The output is deterministic.
+Exit code 1 if `data/tables/` has no stored events or the tuning cannot run.
 
 ### `wrc explore`
 
@@ -174,6 +246,9 @@ when there is nothing to write), or if a prediction or history file is unreadabl
 | `output/prediction_history.json` | `wrc evaluate` | The saved predictions against the results. |
 | `output/backtests/backtest_baselines*.csv` | `wrc backtest` | The baseline backtest, see [evaluation.md](evaluation.md). |
 | `output/backtests/backtest_features*.csv` | `wrc backtest --suite features` | The feature experiment log and its result rows, see [features.md](features.md#experiment-protocol). |
+| `output/backtests/model_tuning.csv` | `wrc tune` | The 132 candidates and the four baselines on the validation events, with the winner of each family and the final model marked, see [model.md](model.md#tuning-and-evaluation-protocol). |
+| `output/backtests/backtest_models.csv`, `backtest_models_summary.csv` | `wrc backtest --suite models` | The baselines and the tuned models on all events (result rows, and the mean per period with the paired columns against the championship), see [model.md](model.md#tuning-and-evaluation-protocol). |
+| `output/backtests/model_interpretation.csv` | `wrc backtest --suite models` | Gain share, mean absolute SHAP value and Ridge coefficient per feature of each tuned model fitted on all stored events, see [model.md](model.md#interpretation-of-the-models). |
 | `output/exploration/*.csv` | `wrc explore` | The 14 CSVs of the data exploration, see [exploration.md](exploration.md#the-csv-files). |
 
 All JSON files are UTF-8 with two-space indentation and LF line endings, in a fixed key order,

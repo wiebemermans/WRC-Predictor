@@ -32,7 +32,11 @@ def _write(path: Path, text: str) -> Path:
 def test_committed_config_loads_with_defaults():
     config = load_config(CONFIG_PATH)
 
-    assert config == ProjectConfig()
+    # Every section has its default except the tuned models (which tests/test_model_choice.py
+    # checks against the committed tuning file).
+    assert config.model_copy(update={"model": ModelConfig()}) == ProjectConfig()
+    assert set(config.model.specs()) == {"ridge", "xgb_regressor", "xgb_ranker"}
+    assert config.model.final_spec() is not None
     assert config.seasons == SeasonsConfig(first=2018, last=None)
     assert config.api.base_url == DEFAULT_BASE_URL
     assert config.api.min_interval_seconds == MIN_INTERVAL_SECONDS
