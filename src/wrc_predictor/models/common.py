@@ -25,7 +25,7 @@ so the order of the rows in ``train`` can never change a prediction.
 
 import math
 from collections.abc import Sequence
-from typing import Self
+from typing import Any, Self
 
 import numpy as np
 import pandas as pd
@@ -166,6 +166,10 @@ class FeaturePredictor:
         """One score per row of ``X``; see ``higher_is_better``."""
         raise NotImplementedError
 
+    def _fitted_model(self) -> Any:
+        """The model of the last fit (a sklearn pipeline or an XGBoost booster)."""
+        raise NotImplementedError
+
     def fit(self, train: pd.DataFrame) -> Self:
         self._fallback = ChampionshipBaseline().fit(train)
         self._train = None
@@ -200,6 +204,20 @@ class FeaturePredictor:
         features = rows[self.feature_columns].astype("float64")
         self._fit_model(features, target.to_numpy(dtype="float64"), weights, rows)
         return True
+
+    def fitted_model_for(self, start_date: pd.Timestamp, season: int | None = None) -> Any:
+        """The model trained on the rows that started strictly before ``start_date``.
+
+        This is the fit ``predict`` makes for an event starting on that date (same memo, so a
+        later ``predict`` for it does not train again); ``season`` (default: the year of
+        ``start_date``) only matters for the recency weights. Raises ``ValueError`` when there are
+        no usable rows (the prediction would be the championship fallback, there is no model).
+        """
+        start_date = pd.Timestamp(start_date)
+        season = start_date.year if season is None else int(season)
+        if not self._is_trained_for(start_date, season):
+            raise ValueError(f"No usable training rows before {start_date.date()}: no fitted model")
+        return self._fitted_model()
 
     def predict(self, event: pd.DataFrame) -> pd.Series:
         # `entry_list_order` is the key of the championship fallback.
