@@ -147,6 +147,49 @@ def test_car_context_uses_the_start_list_of_the_first_leg_in_driving_order_only(
     assert context["road_order"].tolist() == [3, 2, 1]
 
 
+@pytest.mark.parametrize("stage_type", ["SuperSpecialStage", "HeadToHeadSuperSpecialStage"])
+def test_car_context_first_leg_without_a_normal_special_stage_has_no_road_order(stage_type):
+    builder = EventBuilder()
+    for entry_id in (1, 2, 3):
+        builder.entry(entry_id)
+    # A Thursday super-special leg starts in another order; leg 2 is published only after leg 1.
+    builder.stage(1, leg=1, stage_type=stage_type).stage(2, leg=1, stage_type=stage_type)
+    builder.stage(3, leg=2).stage(4, leg=2)
+    tables = builder.start_list(1, 3, 2, 1).start_list(2, 1, 2, 3).tables()
+    context = car_context(_event_row(), tables, _cars(1, 2, 3))
+    assert context["road_order"].isna().all()
+    assert str(context["road_order"].dtype) == "Int64"
+
+
+def test_car_context_first_leg_with_one_normal_stage_among_super_specials_uses_its_list():
+    builder = EventBuilder()
+    for entry_id in (1, 2, 3):
+        builder.entry(entry_id)
+    builder.stage(1, stage_type="SuperSpecialStage").stage(2)
+    builder.stage(3, stage_type="HeadToHeadSuperSpecialStage")
+    tables = builder.start_list(1, 3, 2, 1).tables()
+    context = car_context(_event_row(), tables, _cars(1, 2, 3))
+    assert context["road_order"].tolist() == [3, 2, 1]
+
+
+def test_car_context_road_order_depends_on_the_planned_stage_type_not_on_any_status():
+    builder = EventBuilder()
+    for entry_id in (1, 2):
+        builder.entry(entry_id)
+    # The normal stage was cancelled, the super special completed: the plan decides.
+    builder.stage(1, status="Cancelled").stage(2, stage_type="SuperSpecialStage")
+    with_normal = builder.start_list(1, 2, 1).tables()
+    assert car_context(_event_row(), with_normal, _cars(1, 2))["road_order"].tolist() == [2, 1]
+
+    builder = EventBuilder()
+    for entry_id in (1, 2):
+        builder.entry(entry_id)
+    builder.stage(1, status="Cancelled", stage_type="SuperSpecialStage")
+    builder.stage(2, stage_type="PowerStage")
+    only_special = builder.start_list(1, 2, 1).tables()
+    assert car_context(_event_row(), only_special, _cars(1, 2))["road_order"].isna().all()
+
+
 def test_car_context_without_a_start_list_or_stages_has_no_road_order():
     without_list = car_context(_event_row(), _context_builder().tables(), _cars(1, 2))
     assert without_list["road_order"].isna().all()
@@ -201,7 +244,7 @@ def _outcomes_builder() -> EventBuilder:
     """Five normal stages, a Power Stage, a super special and an interrupted stage.
 
     Car 1 is the fastest everywhere, car 2 retires on stage 3, car 3 is out on stage 4 and rejoins
-    for stage 5, car 5 has an incident on stage 2 (12%). Car 4 is a faster Rally2 car.
+    for stage 5, car 5 has an incident on stage 2 (25%). Car 4 is a faster Rally2 car.
     """
     builder = EventBuilder()
     for entry_id in (1, 2, 3, 5):
@@ -213,7 +256,7 @@ def _outcomes_builder() -> EventBuilder:
     builder.stage(8, status="Interrupted")
     for number in range(1, 9):
         builder.time(1, number, MS)
-        builder.time(5, number, MS + 6_000 * {1: 1, 2: 12, 3: 3, 4: 4, 5: 5}.get(number, 9))
+        builder.time(5, number, MS + 6_000 * {1: 1, 2: 25, 3: 3, 4: 4, 5: 5}.get(number, 9))
         builder.time(4, number, MS - 100_000)
     builder.time(2, 1, MS + 6_000).time(2, 2, MS + 12_000)
     builder.time(2, 3, None).time(2, 4, None).time(2, 5, None)
@@ -249,7 +292,7 @@ def test_event_outcomes_clean_car_has_zero_pace_against_the_rc1_field_only():
 def test_event_outcomes_incident_stage_is_dropped_from_the_mean():
     row = _outcomes().loc[5]
     assert row["ever_out"] == 0.0
-    assert row["pace_stages"] == 4  # stage 2 is 12% off the fastest
+    assert row["pace_stages"] == 4  # stage 2 is 25% off the fastest, 21 points above the median 4
     assert row["pace_pct"] == pytest.approx((1 + 3 + 4 + 5) / 4)
 
 
@@ -268,17 +311,61 @@ def test_event_outcomes_fewer_than_three_stages_gives_missing_pace_but_counts_st
     assert pd.isna(row["pace_pct"])
 
 
-def test_event_outcomes_boundary_of_the_incident_cap_and_the_minimum_stages():
+def _paces_builder(**paces_by_car: tuple[float, ...]) -> EventBuilder:
+    """Car 1 is the fastest everywhere; the other cars (`car2=...`) have these paces in percent."""
+    count = len(next(iter(paces_by_car.values())))
+    builder = EventBuilder()
+    builder.entry(1)
+    for number in range(1, count + 1):
+        builder.stage(number).time(1, number, MS)
+    cars = [1]
+    for name, paces in paces_by_car.items():
+        entry_id = int(name.removeprefix("car"))
+        builder.entry(entry_id)
+        cars.append(entry_id)
+        for number, pace in enumerate(paces, start=1):
+            builder.time(entry_id, number, round(MS * (1 + pace / 100)))
+    return builder.classify(*cars)
+
+
+def test_event_outcomes_a_slow_but_steady_car_keeps_its_pace():
+    row = _outcomes(_paces_builder(car2=(12.0, 12.5, 11.5, 12.0, 12.0))).loc[2]
+    assert row["pace_stages"] == 5
+    assert row["pace_pct"] == pytest.approx(12.0)
+
+
+def test_event_outcomes_an_incident_is_measured_against_the_cars_own_median():
+    row = _outcomes(_paces_builder(car2=(1.0, 1.0, 15.0, 1.0, 1.0))).loc[2]
+    assert row["pace_stages"] == 4
+    assert row["pace_pct"] == pytest.approx(1.0)
+
+
+def test_event_outcomes_boundary_of_the_incident_margin():
+    # Median 0: 9.5 points above it counts, 10.5 points above it is an incident.
+    row = _outcomes(_paces_builder(car2=(0.0, 0.0, 0.0, 9.5, 10.5))).loc[2]
+    assert row["pace_stages"] == 4
+    assert row["pace_pct"] == pytest.approx(9.5 / 4)
+
+
+def test_event_outcomes_the_median_only_uses_the_stages_that_qualify():
     builder = EventBuilder()
     builder.entry(1).entry(2)
-    for number in range(1, 5):
-        builder.stage(number).time(1, number, MS)
-    # Car 2: 9.5% (counts), 11% (an incident), 2% and 4%: three stages in the mean.
-    for number, extra in zip(range(1, 5), (57_000, 66_000, 12_000, 24_000), strict=True):
-        builder.time(2, number, MS + extra)
+    paces = (1.0, 1.0, 1.0, 1.0, 1.0, 40.0, 40.0, 40.0)
+    for number, pace in enumerate(paces, start=1):
+        # Stages 6-8 are no normal special stages: they are no pace and do not move the median.
+        stage_type = "SpecialStage" if number <= 5 else "SuperSpecialStage"
+        builder.stage(number, stage_type=stage_type).time(1, number, MS)
+        builder.time(2, number, round(MS * (1 + pace / 100)))
     row = _outcomes(builder.classify(1, 2)).loc[2]
-    assert row["pace_stages"] == 3
-    assert row["pace_pct"] == pytest.approx((9.5 + 2 + 4) / 3)
+    assert row["pace_stages"] == 5
+    assert row["pace_pct"] == pytest.approx(1.0)
+
+
+def test_event_outcomes_fewer_than_three_stages_after_dropping_incidents_gives_missing_pace():
+    # Median 15.5: the two 30% stages are 14.5 points above it and go, two stages are left.
+    row = _outcomes(_paces_builder(car2=(0.0, 1.0, 30.0, 31.0))).loc[2]
+    assert row["pace_stages"] == 2
+    assert pd.isna(row["pace_pct"])
     assert row["ever_out"] == 0.0
 
 

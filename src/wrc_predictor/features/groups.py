@@ -187,7 +187,12 @@ def driver_form(frame: pd.DataFrame, config: FeatureConfig) -> pd.DataFrame:
 
 
 def pace_form(frame: pd.DataFrame, config: FeatureConfig) -> pd.DataFrame:
-    """Recent stage pace of the driver over earlier events; events without a pace are skipped."""
+    """Recent stage pace of the driver over the driver's own earlier events (across seasons).
+
+    The window counts the driver's last w events, not the last w events with a pace: an event
+    without a `pace_pct` (too few clean stages, or no outcome) still takes a place in the window
+    but is skipped in the mean. Missing without any pace in the window.
+    """
     ordered = _by_driver(frame)
     columns = {
         f"driver_pace_mean_{window}": _prior_rolling_mean(
@@ -247,10 +252,12 @@ def road_position(frame: pd.DataFrame, config: FeatureConfig) -> pd.DataFrame:
     """The place in the start list of the first leg (the road order) as a pct among the cars.
 
     Road position matters on gravel, where the first cars sweep the road clean; the gravel column
-    is the pct on gravel events and 0.0 elsewhere, so a linear model can learn that interaction.
+    is the pct on gravel events and 0.0 on every other surface (also an unknown one), so a linear
+    model can learn that interaction. It is missing only on a gravel event without a road
+    position, so a missing position on tarmac does not turn into a missing feature.
     """
     pct = _pct_of_rank(frame["road_order"], frame["event_id"])
-    gravel = pct.where(frame["surface"] == "gravel", 0.0).where(pct.notna())
+    gravel = pct.where(frame["surface"] == "gravel", 0.0)
     return pd.DataFrame(
         {
             "road_position_pct": pct,
@@ -293,8 +300,9 @@ def retirement_rate(frame: pd.DataFrame, config: FeatureConfig) -> pd.DataFrame:
 
     `(outs + k x p) / (n + k)` with k the shrinkage, p the pooled rate over all cars of all
     earlier dates, and outs and n the cars that were out and the cars that have an outcome among
-    the driver's (the manufacturer's, within the era) earlier events. Missing before any outcome
-    exists, and for the team without a manufacturer.
+    the driver's (the manufacturer's, within the era) earlier events. Without any outcome of the
+    driver (n = 0) the rate is p, also with a shrinkage of 0. Missing before any outcome exists
+    (p is undefined), and for the team without a manufacturer.
     """
     shrinkage = config.retirement_shrinkage
     pooled = _pooled_out_rate(frame)
@@ -302,14 +310,18 @@ def retirement_rate(frame: pd.DataFrame, config: FeatureConfig) -> pd.DataFrame:
     ordered = _by_driver(frame)
     outs, cars = _prior_sum_count(ordered["ever_out"], ordered["driver_key"])
     prior = ordered["_date_index"].map(pooled)
-    driver_rate = (outs + shrinkage * prior) / (cars + shrinkage)
+    driver_rate = ((outs + shrinkage * prior) / (cars + shrinkage)).where(
+        cars + shrinkage > 0, prior
+    )
 
     team = _team_events(frame, outs=("ever_out", "sum"), cars=("ever_out", "count"))
     keys = _team_keys(team)
     team_outs = _prior_total(team["outs"], keys)
     team_cars = _prior_total(team["cars"].astype("float64"), keys)
     team_prior = team["_date_index"].map(pooled)
-    team["team_out_rate_shrunk"] = (team_outs + shrinkage * team_prior) / (team_cars + shrinkage)
+    team["team_out_rate_shrunk"] = (
+        (team_outs + shrinkage * team_prior) / (team_cars + shrinkage)
+    ).where(team_cars + shrinkage > 0, team_prior)
 
     result = _map_to_cars(frame, team, ["team_out_rate_shrunk"])
     result.insert(0, "driver_out_rate_shrunk", driver_rate.reindex(frame.index))

@@ -287,6 +287,7 @@ def _with(frame, **columns):
         (lambda e: _with(e, driver_key=[None, "b", "c", "d", "e"]), "missing"),
         (lambda e: e.drop(columns=["driver_id"]), "lacks required columns"),
         (lambda e: e.drop(columns=["start_date"]), "lacks required columns"),
+        (lambda e: e.drop(columns=["entry_list_order"]), "entry_list_order"),
     ],
 )
 def test_invalid_event_raises(make_invalid, message, train, event):
@@ -585,6 +586,9 @@ def test_bad_half_life_raises(half_life):
         (["a", "classified_rank"], "classified_rank"),
         (["final_rank"], "final_rank"),
         (["points"], "points"),
+        (["ever_out"], "ever_out"),
+        (["a", "pace_pct"], "pace_pct"),
+        (["pace_stages"], "pace_stages"),
         (["driver_id"], "driver_id"),
         (["driver_key"], "driver_key"),
         (["event_id", "season"], "event_id"),

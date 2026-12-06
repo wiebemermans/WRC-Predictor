@@ -17,7 +17,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from wrc_predictor.evaluation.frames import PRE_EVENT_FRAME_COLUMNS
+from wrc_predictor.evaluation.frames import LABEL_COLUMNS, PRE_EVENT_FRAME_COLUMNS
 
 from .groups import (
     championship,
@@ -52,7 +52,9 @@ BASE_GROUP = "championship"
 
 REQUIRED_COLUMNS = (*PRE_EVENT_FRAME_COLUMNS, *CONTEXT_COLUMNS)
 
-# Columns that may be absent or partly missing: missing means unknown (the live event).
+# Columns that may be partly missing: missing means unknown (the live event). The label columns
+# may also be absent altogether, but only all of them together (see `_validate_input`); the
+# outcome columns may be absent one by one.
 _LABELS_AND_OUTCOMES = ("classified", "classified_rank", "points", *OUTCOME_COLUMNS)
 
 
@@ -144,6 +146,11 @@ def _validate_input(cars: pd.DataFrame) -> None:
     missing = [column for column in REQUIRED_COLUMNS if column not in cars.columns]
     if missing:
         raise ValueError(f"Cars table lacks required columns: {missing}")
+    absent_labels = [column for column in LABEL_COLUMNS if column not in cars.columns]
+    if absent_labels and len(absent_labels) < len(LABEL_COLUMNS):
+        raise ValueError(
+            f"Cars table has some label columns but lacks {absent_labels}: give all of them or none"
+        )
     if cars.empty:
         raise ValueError("Cannot build features on empty data")
     incomplete = [
@@ -212,8 +219,9 @@ def _prepare(cars: pd.DataFrame) -> pd.DataFrame:
 def build_features(cars: pd.DataFrame, config: FeatureConfig | None = None) -> pd.DataFrame:
     """The feature table: only `feature_columns(config)`, float64, same index and order as `cars`.
 
-    `cars` needs the pre-event frame columns and the context columns; the label and outcome
-    columns may be absent or partly missing, which means unknown (the live event). Missing values
+    `cars` needs the pre-event frame columns and the context columns; the label columns are all
+    present or all absent (a partial set raises), and the label and outcome columns may be partly
+    missing, which means unknown (the live event). Missing values
     in the result stay NaN; counts are 0 without history. The input is not modified. Use
     `with_features` for the cars plus their features.
     """

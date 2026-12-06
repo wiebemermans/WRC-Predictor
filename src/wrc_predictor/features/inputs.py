@@ -4,13 +4,21 @@ A row holds the mode A frame columns of `evaluation.frames` (ids, pre-event colu
 plus two kinds of extra column:
 
 - context (`CONTEXT_COLUMNS`), known before the first stage: the car's manufacturer, the event's
-  surface and regulation era, and the car's place in the start list of the first leg;
+  surface and regulation era, and the car's place in the start list of the first leg (the road
+  order, see below);
 - outcomes (`OUTCOME_COLUMNS`), which describe the end of the event like the labels do: whether
   the car was ever out of the rally, and its mean stage pace. They are labels: a feature of an
   event may only read them for earlier events.
 
 The live event has no labels and no outcomes; its rows hold only the pre-event frame columns and
 the context.
+
+**Road order.** The start list of the first leg is the road order of the rally only when that leg
+has a normal special stage (`SpecialStage`) in the stage plan. A leg that holds only super
+specials (the Thursday-night opening of some rallies) starts in another order, roughly the reverse
+of the seeding, and says nothing about who opens the road on the gravel stages; the start list of
+the next leg is published only after that leg, so it cannot be used before the first stage. Such an
+event has no road order at all. Only the stage types of the plan decide this, never a stage status.
 
 **Pace.** `pace_pct` is the mean over a car's stages of `100 * (elapsed / fastest - 1)`: how much
 slower than the fastest RC1 car it was on that stage. `fastest` is the fastest `Default` time among
@@ -23,10 +31,15 @@ only counts when it says something about the car's pace:
   assessed or penalty time;
 - the car had not missed an earlier stage: after a retirement and rejoin the car runs with damage
   or on another day's plan, and its penalty times are not pace;
-- the stage pace is at most `PACE_INCIDENT_PCT`: a puncture or an off is not pace.
+- the stage is not an incident of the car: a puncture or an off is not pace. An incident is
+  measured against the car's own pace, not against the field: a stage more than
+  `PACE_INCIDENT_PCT` points slower than the car's median stage pace in this event (over the
+  stages that pass the rules above) is dropped. A slow but steady car (a privateer 12% off the
+  fastest on every stage) keeps its real pace; a factory car with one 15% stage among 1% stages
+  loses that stage.
 
-With fewer than `MIN_PACE_STAGES` such stages the pace is missing; `pace_stages` says how many
-stages the mean holds.
+`pace_pct` is the mean of the remaining stages. With fewer than `MIN_PACE_STAGES` of them the pace
+is missing; `pace_stages` says how many stages the mean holds.
 """
 
 from __future__ import annotations
@@ -47,8 +60,9 @@ CONTEXT_COLUMNS = ("manufacturer", "surface", "era", "road_order")
 OUTCOME_COLUMNS = ("ever_out", "pace_pct", "pace_stages")
 CAR_COLUMNS = (*MODE_A_COLUMNS, *CONTEXT_COLUMNS, *OUTCOME_COLUMNS)
 
-# A stage with a pace further than this from the fastest car is an incident, not pace; fewer
-# stages than `MIN_PACE_STAGES` make the mean too noisy to report.
+# A stage this many points slower than the car's own median stage pace in the event is an
+# incident (puncture, off), not pace; fewer stages than `MIN_PACE_STAGES` (after dropping the
+# incidents) make the mean too noisy to report.
 PACE_INCIDENT_PCT = 10.0
 MIN_PACE_STAGES = 3
 # Only normal special stages count for the pace: not PowerStage, SuperSpecialStage and
@@ -113,9 +127,11 @@ def car_context(
     Everything is known before the first stage: the manufacturer from `entries`, the surface from
     the event row (missing if the calendar has none), the era of the season, and the road order:
     the place in the start list of the leg of the first stage in driving order, renumbered 1..m
-    among the cars of `car_set` (missing for a car that is not on that list, and for all cars
-    without stages or without a start list). Only the stage plan (leg ids and order) is read from
-    `stages`, never a status or a time, so the context is the same at any stage cut-off.
+    among the cars of `car_set`. It is missing for a car that is not on that list, and for all cars
+    without stages, without a start list, or when that first leg has no normal special stage (a
+    super-special opening starts in a different order, see the module docstring). Only the stage
+    plan (leg ids, order and types) is read from `stages`, never a status or a time, so the context
+    is the same at any stage cut-off.
     """
     entries = tables["entries"].set_index("entry_id")
     unknown = car_set.difference(entries.index)
@@ -137,11 +153,19 @@ def car_context(
 
 
 def _road_order(tables: Mapping[str, pd.DataFrame], car_set: pd.Index) -> pd.Series:
-    """The start order on the first leg, renumbered among `car_set`; missing where unknown."""
+    """The start order on the first leg, renumbered among `car_set`; missing where unknown.
+
+    Unknown for everybody when there are no stages or when the first leg has no `SpecialStage`.
+    """
     stages = tables["stages"]
+    unknown = pd.Series(pd.NA, index=car_set, dtype="Int64")
     if stages.empty:
-        return pd.Series(pd.NA, index=car_set, dtype="Int64")
-    leg_id = ordered_stages(stages)["leg_id"].iloc[0]
+        return unknown
+    ordered = ordered_stages(stages)
+    leg_id = ordered["leg_id"].iloc[0]
+    first_leg = ordered[ordered["leg_id"] == leg_id]
+    if not (first_leg["stage_type"] == NORMAL_STAGE_TYPE).any():
+        return unknown
     starts = tables["start_lists"]
     starts = starts[
         (starts["leg_id"] == leg_id)
@@ -158,8 +182,8 @@ def event_outcomes(tables: Mapping[str, pd.DataFrame], replay: Replay) -> pd.Dat
 
     `ever_out` is 1.0 if the car missed a stage in the state after the last stage with times (it
     retired, with or without a later rejoin), else 0.0. `pace_pct` and `pace_stages` are defined
-    in the module docstring. Both describe the end of the event, so they are labels. Sorted by
-    entry id.
+    in the module docstring (incidents are relative to the car's own median pace). Both describe
+    the end of the event, so they are labels. Sorted by entry id.
     """
     car_set = replay.car_set
     info = replay.stages[["stage_id", "stage_index", "status", "stage_type"]]
@@ -189,8 +213,9 @@ def event_outcomes(tables: Mapping[str, pd.DataFrame], replay: Replay) -> pd.Dat
         & (times["stage_status"] == "Completed")
         & (times["stage_type"] == NORMAL_STAGE_TYPE)
         & (times["stage_index"] < times["entry_id"].map(first_missed))
-        & (times["pace"] <= PACE_INCIDENT_PCT)
     ]
+    median = counted.groupby("entry_id")["pace"].transform("median")
+    counted = counted[counted["pace"] <= median + PACE_INCIDENT_PCT]
     pace = counted.groupby("entry_id")["pace"].agg(["mean", "count"]).reindex(car_set)
     pace_stages = pace["count"].fillna(0).astype("int64")
 

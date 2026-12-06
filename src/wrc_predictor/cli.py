@@ -1,6 +1,7 @@
 """Command line interface of the WRC predictor.
 
-`wrc fetch` fetches the data, `wrc backtest` scores the baselines on history, `wrc explore` writes
+`wrc fetch` fetches the data, `wrc backtest` runs a backtest suite on history (`baselines` by
+default, or `features`, the feature experiment log on the validation events), `wrc explore` writes
 the data exploration, `wrc predict --next` predicts the next rally as far as the live data allows,
 `wrc evaluate` scores the saved predictions against the stored results and `wrc readme` updates the
 two automatic blocks in README.md. The last three are what the scheduled workflow runs. Every

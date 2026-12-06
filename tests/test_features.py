@@ -429,6 +429,11 @@ def test_build_rejects_invalid_input(cars: pd.DataFrame) -> None:
         build_features(cars.drop(columns=["best_shakedown_ms"]))
     with pytest.raises(ValueError, match="empty data"):
         build_features(cars.iloc[:0])
+    for column in ("classified", "classified_rank", "final_rank", "points"):
+        with pytest.raises(ValueError, match=f"lacks .*{column}"):
+            build_features(cars.drop(columns=[column]))
+    with pytest.raises(ValueError, match=r"lacks \['classified', 'classified_rank', 'points'\]"):
+        build_features(cars.drop(columns=[*LABEL_AND_OUTCOME_COLUMNS]).assign(final_rank=1))
     with pytest.raises(ValueError, match="missing values"):
         build_features(cars.assign(start_date=cars["start_date"].mask(cars.index == 3)))
     duplicate_entry = pd.concat([cars, cars.iloc[[0]]], ignore_index=True)
@@ -750,6 +755,9 @@ def test_road_position_pct_gravel_and_missing() -> None:
             per={"a": {"road": 1}, "b": {"road": 2}},
         ),
         rows(5, "2021-05-10", {"a": 1, "b": 2}),
+        rows(6, "2021-06-10", {"a": 1, "b": 2}, surface="tarmac"),
+        rows(7, "2021-07-10", {"a": 1, "b": 2}, surface=None),
+        rows(8, "2021-08-10", {"a": 1, "b": 2}, surface="tarmac", per={"a": {"road": 1}}),
     )
     config = FeatureConfig(groups=("road_position",))
     first = features_of(table, 1, config)
@@ -770,7 +778,18 @@ def test_road_position_pct_gravel_and_missing() -> None:
     fifth = features_of(table, 5, config)  # nobody has a road order
     assert fifth["road_position_pct"].isna().all()
     assert fifth["road_missing"].tolist() == [1.0, 1.0]
-    assert fifth["road_position_gravel"].isna().all()
+    assert fifth["road_position_gravel"].isna().all()  # gravel without a road position: unknown
+    # Not gravel (tarmac or an unknown surface): 0.0 also without a road position.
+    sixth = features_of(table, 6, config)
+    assert sixth["road_position_pct"].isna().all()
+    assert sixth["road_position_gravel"].tolist() == [0.0, 0.0]
+    seventh = features_of(table, 7, config)
+    assert seventh["road_position_pct"].isna().all()
+    assert seventh["road_position_gravel"].tolist() == [0.0, 0.0]
+    eighth = features_of(table, 8, config)  # one car with a road order on tarmac, one without
+    assert eighth.loc["a", "road_position_pct"] == 0.0
+    assert np.isnan(eighth.loc["b", "road_position_pct"])
+    assert eighth["road_position_gravel"].tolist() == [0.0, 0.0]
 
 
 def test_shakedown_rank_ties_and_gap_cap() -> None:
@@ -843,6 +862,24 @@ def test_retirement_rate_shrinks_towards_the_pooled_rate() -> None:
     assert third.loc["b", "driver_out_rate_shrunk"] == pytest.approx(2.5 / 12)
     assert third.loc["a", "team_out_rate_shrunk"] == pytest.approx((1 + 2.5) / 12)
     assert third.loc["b", "team_out_rate_shrunk"] == pytest.approx(2.5 / 12)
+
+
+def test_retirement_rate_without_history_is_the_pooled_rate_even_without_shrinkage() -> None:
+    # k = 0 and no earlier outcome of the driver (or of the team): 0 / 0 is replaced by the pooled
+    # rate. Driver c debuts for Ford in event 2; the pooled rate before it is 1 out of 2 cars.
+    table = make_cars(
+        rows(1, "2021-01-10", {"a": 1, "b": 2}, per={"a": {"out": 1.0}}),
+        rows(2, "2021-02-10", {"a": 1, "b": 2, "c": 3}, per={"c": {"mfr": "Ford"}}),
+    )
+    features = features_of(
+        table, 2, FeatureConfig(groups=("retirement_rate",), retirement_shrinkage=0.0)
+    )
+    assert features.loc["c", "driver_out_rate_shrunk"] == pytest.approx(0.5)
+    assert features.loc["c", "team_out_rate_shrunk"] == pytest.approx(0.5)
+    # With history the rate is the driver's own (the team's own) rate.
+    assert features.loc["a", "driver_out_rate_shrunk"] == pytest.approx(1.0)
+    assert features.loc["b", "driver_out_rate_shrunk"] == pytest.approx(0.0)
+    assert features.loc["a", "team_out_rate_shrunk"] == pytest.approx(0.5)  # Toyota: a out, b not
 
 
 def test_retirement_rate_team_pools_cars_and_resets_per_era() -> None:

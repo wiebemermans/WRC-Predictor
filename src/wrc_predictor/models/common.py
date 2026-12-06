@@ -31,6 +31,7 @@ import numpy as np
 import pandas as pd
 
 from wrc_predictor.evaluation.frames import ID_COLUMNS, LABEL_COLUMNS
+from wrc_predictor.features.inputs import OUTCOME_COLUMNS
 from wrc_predictor.models.baselines import (
     _IDENTITY_COLUMNS,
     ChampionshipBaseline,
@@ -46,14 +47,19 @@ _LABEL_INPUTS = {
     "classified": ("classified", "classified_rank"),
     "all_cars": ("final_rank",),
 }
-# Identifiers and labels are never an input. `entry_list_order` is in `ID_COLUMNS` too, but it is
-# information published before the event, not an identifier.
-_RESERVED = frozenset(LABEL_COLUMNS) | (frozenset(ID_COLUMNS) - {"entry_list_order"})
+# Identifiers, labels and outcomes (`ever_out`, `pace_pct`, `pace_stages`: they describe the end of
+# the event like the labels) are never an input. `entry_list_order` is in `ID_COLUMNS` too, but it
+# is information published before the event, not an identifier.
+_RESERVED = (
+    frozenset(LABEL_COLUMNS)
+    | frozenset(OUTCOME_COLUMNS)
+    | (frozenset(ID_COLUMNS) - {"entry_list_order"})
+)
 _SORT_COLUMNS = ["start_date", "event_id", "driver_id"]
 
 
 def check_feature_columns(feature_columns: Sequence[str]) -> list[str]:
-    """Return the feature columns as a list; empty, duplicate, label and id names are invalid."""
+    """The feature columns as a list; empty, duplicate, label, outcome and id names are invalid."""
     columns = list(feature_columns)
     if not columns:
         raise ValueError("Give at least one feature column")
@@ -61,7 +67,7 @@ def check_feature_columns(feature_columns: Sequence[str]) -> list[str]:
         raise ValueError("Feature columns must be unique")
     reserved = sorted(_RESERVED.intersection(columns))
     if reserved:
-        raise ValueError(f"Label and id columns cannot be features: {reserved}")
+        raise ValueError(f"Label, outcome and id columns cannot be features: {reserved}")
     return columns
 
 
@@ -196,7 +202,8 @@ class FeaturePredictor:
         return True
 
     def predict(self, event: pd.DataFrame) -> pd.Series:
-        _validate_event(event, (*_IDENTITY_COLUMNS, *self.feature_columns))
+        # `entry_list_order` is the key of the championship fallback.
+        _validate_event(event, (*_IDENTITY_COLUMNS, "entry_list_order", *self.feature_columns))
         frame = event.reset_index(drop=True)
         if not self._is_trained_for(frame["start_date"].iloc[0], int(frame["season"].iloc[0])):
             return self._fallback.predict(event)
