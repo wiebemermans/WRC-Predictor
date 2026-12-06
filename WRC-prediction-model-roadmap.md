@@ -273,9 +273,10 @@ does differently.
 
 **Goal:** a pre-event model that tries to beat the mode A baselines.
 
-- [ ] Features one group at a time, each measured in the backtest: driver form, team form (per era), form per surface, event history (with shrinkage), championship position, road position, shakedown rank (with missing values), retirement rate
-- [ ] Leakage test: changing the result of event N does not change its features
-- [ ] Experiment log (feature, backtest score, conclusion) in `output/backtests/backtest_features.csv`
+- [x] Features one group at a time, each measured in the backtest: driver form, team form (per era), form per surface, event history (with shrinkage), championship position, road position, shakedown rank (with missing values), retirement rate
+  - Decided (6 December 2026): the experiment log scores the 58 validation events (2019-2023) only, so the holdout stays unseen; groups are added one at a time to the championship base, with Ridge (alpha 1) as the measuring instrument and the position score as the selection metric; both labels (classified-only and all cars) are measured and the better goes on; a group is kept when it raises the validation position score at all (> 0), a lenient screen because the tuning (part 2) still compares the base, the kept and all feature sets; feature settings live in code (`FeatureConfig`), not in `config.yaml`. The road-order and pace definitions were amended after a leakage review: the first leg's start list counts only when that leg has a normal special stage, and a stage is a pace incident when it is more than 10 points slower than the car's own median stage pace. Method and groups: `docs/features.md`.
+- [x] Leakage test: changing the result of event N does not change its features
+- [x] Experiment log (feature, backtest score, conclusion) in `output/backtests/backtest_features.csv`
 - [ ] Ridge first, then XGBoost regressor and ranker; small, conservative parameters (~1,100 rows)
 - [ ] Tune on validation events (≤ 2023), report on the holdout (≥ 2024); no `subsample`
 - [ ] Consider weighting recent seasons more (WRC27 is a new era)

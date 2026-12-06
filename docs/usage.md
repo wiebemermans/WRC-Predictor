@@ -75,11 +75,31 @@ configuration, missing data, API failure, invalid file); invalid or missing opti
 |---|---|---|---|
 | `wrc version` | Shows the installed version. | | |
 | `wrc fetch [--start Y] [--end Y] [--force] [--event ID]` | Fetches seasons or one event from the API. See [data_pipeline.md](data_pipeline.md#commands). | the API, `data/raw/` | `data/raw/`, `data/tables/` |
-| `wrc backtest [--suite baselines]` | Walk-forward backtest of the baselines. See [evaluation.md](evaluation.md#walk-forward-backtest). | `data/tables/` | `output/backtests/` |
+| `wrc backtest [--suite baselines\|features]` | Walk-forward backtest of the baselines (default), or the mode A feature experiment log. See [below](#wrc-backtest). | `data/tables/` | `output/backtests/` |
 | `wrc explore` | Explores the stored data (phase 6). See [below](#wrc-explore). | `data/tables/` | `output/exploration/` |
 | `wrc predict --next` | Predicts the next rally as far as the live data allows. | `data/tables/`, the API (only in the prediction window), `output/predictions/` | `data/raw/`, `output/predictions/` |
 | `wrc evaluate` | Scores the saved predictions of stored events. | `output/predictions/`, `data/tables/` | `output/prediction_history.json` |
 | `wrc readme` | Updates the two automatic blocks in `README.md`. | `output/predictions/`, `output/prediction_history.json` | `README.md` |
+
+### `wrc backtest`
+
+```powershell
+uv run wrc backtest                    # same as --suite baselines
+uv run wrc backtest --suite features
+```
+
+`--suite baselines` (the default) scores the baselines in mode A and mode B over all scored events
+and writes `backtest_baselines.csv` and `backtest_baselines_summary.csv`, see
+[evaluation.md](evaluation.md#walk-forward-backtest). `--suite features` runs the mode A feature
+experiment log of phase 7: Ridge on feature groups added one at a time to the championship base,
+scored on the validation events only (2019-2023), next to the baselines. It writes
+`backtest_features.csv` (one row per experiment) and `backtest_features_events.csv` (one row per
+experiment and event) and prints the main log columns: `experiment`, `label`, `features`, `events`,
+`position_score`, the paired gain to the base and its standard error, the gain over the
+championship baseline and the `decision`. The protocol and the columns are in
+[features.md](features.md#experiment-protocol). Both suites read `backtest.first_season` and the
+paths from the configuration; the output is deterministic (a rerun on the same tables gives identical
+bytes). Exit code 1 if `data/tables/` has no stored events or the backtest cannot run.
 
 ### `wrc explore`
 
@@ -152,7 +172,8 @@ when there is nothing to write), or if a prediction or history file is unreadabl
 | `output/predictions/{season}-{round}-{stages}.json` | `wrc predict --next` | One prediction, see below. |
 | `output/predictions/latest.json` | `wrc predict --next` | Byte copy of the chronologically latest prediction file. |
 | `output/prediction_history.json` | `wrc evaluate` | The saved predictions against the results. |
-| `output/backtests/*.csv` | `wrc backtest` | The baseline backtest, see [evaluation.md](evaluation.md). |
+| `output/backtests/backtest_baselines*.csv` | `wrc backtest` | The baseline backtest, see [evaluation.md](evaluation.md). |
+| `output/backtests/backtest_features*.csv` | `wrc backtest --suite features` | The feature experiment log and its result rows, see [features.md](features.md#experiment-protocol). |
 | `output/exploration/*.csv` | `wrc explore` | The 14 CSVs of the data exploration, see [exploration.md](exploration.md#the-csv-files). |
 
 All JSON files are UTF-8 with two-space indentation and LF line endings, in a fixed key order,

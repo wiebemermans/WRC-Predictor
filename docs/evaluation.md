@@ -44,15 +44,17 @@ same event:
 Who is running, retired or rejoined at cut-off k is derived from the stage times up to k. The
 rules for features that come later (`shift(1)` before rolling or expanding statistics per driver;
 team features aggregated per (team, event) before shifting) are in
-[CLAUDE.md](../CLAUDE.md#domain-rules-that-are-easy-to-get-wrong) and apply from phase 7.
+[CLAUDE.md](../CLAUDE.md#domain-rules-that-are-easy-to-get-wrong) and apply from phase 7; they are
+worked out in [features.md](features.md#golden-rule).
 
-**Three levels of leakage protection**, each guarded by tests:
+**Four levels of leakage protection**, each guarded by tests:
 
 | Level | Protection | Guarded by |
 |---|---|---|
 | Replay | `Replay.state_after(k)` reads only stages up to k. The tests change, add and delete every row after stage k and check that the state at k stays the same. | `tests/test_replay.py` |
 | Frames and predictors | The frames are sorted by `entry_id`, never by a label. A predictor must give the same ranks when the label columns are absent, must not modify its input and ignores train rows that do not start strictly before the event. | `tests/test_frames.py`, `tests/test_baselines.py` |
 | Backtest | A fresh predictor per event is fitted on earlier events only, and `predict` gets the frame without its label columns. Every predictor of a mode is scored on the same events and cut-offs. | `tests/test_backtest.py` |
+| Features | A feature of event E reads E's own pre-event columns and the labels and outcomes of events with a strictly earlier `start_date`. The tests scramble or remove the labels of E, drop the later events and add same-day events, and check that deliberately leaky builders fail. See [features.md](features.md#leakage-tests). | `tests/test_features.py`, `tests/test_feature_inputs.py` |
 
 ## Car set and target
 
@@ -333,12 +335,22 @@ gives no key.
 ```powershell
 uv run wrc backtest                    # same as --suite baselines
 uv run wrc backtest --suite baselines
+uv run wrc backtest --suite features   # mode A feature experiment log, validation events only
 ```
 
-It needs the committed tables in `data/tables/`, takes about 40 seconds, writes the two files below
-to `output/backtests/` and prints the summary per period (without the `all` period). The settings
-are `backtest.first_season` (default 2019, not earlier than 2018) and `paths.output_dir` (default
-`output`) in `config/config.yaml`.
+The baselines suite needs the committed tables in `data/tables/`, takes about 40 seconds, writes the
+two files below to `output/backtests/` and prints the summary per period (without the `all`
+period). The settings are `backtest.first_season` (default 2019, not earlier than 2018) and
+`paths.output_dir` (default `output`) in `config/config.yaml`.
+
+**The `features` suite** (phase 7) scores Ridge experiments on the feature groups of
+[features.md](features.md), next to the baselines, in mode A only and **on the validation events
+only** (58 events, 2019-2023): the holdout stays unseen, because the choice of the features is a
+model choice. It writes `backtest_features.csv` (the experiment log, one row per experiment with
+the paired gains) and `backtest_features_events.csv` (every result row, with the columns of
+`backtest_baselines.csv`) to `output/backtests/`. The protocol and the columns are in
+[features.md](features.md#experiment-protocol); the paired per-event comparison it uses is
+`evaluation/compare.py`.
 
 **`backtest_baselines.csv`**: one row per model and event (mode A) or per model, event and cut-off
 (mode B).
@@ -432,7 +444,10 @@ The snapshot of 3 December was affected by the 2026 id break (drivers were match
   stage (for example 91.2 against 93.7 after 75%). The numbers do not say why.
 
 Any model has to beat the mode A baselines on the same events (position score above about 27) and,
-in mode B, the current order at the same cut-offs, on the holdout as well as on validation.
+in mode B, the current order at the same cut-offs. The model choice and the live switch are decided
+on the validation events only; the holdout is reported, not used to decide (the experiment log of
+[features.md](features.md#experiment-protocol) already follows this, and `model.md` follows in
+phase 7, part 2).
 
 ## Live predictions and their scores
 
