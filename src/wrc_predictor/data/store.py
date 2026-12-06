@@ -7,7 +7,7 @@ zstd-compressed, written atomically and pass through ``conform`` before writing 
 Write an event's tables first and the calendar (with ``has_data``) last.
 """
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 
 import pandas as pd
@@ -100,3 +100,36 @@ def load_table(tables_dir: Path, table: str, seasons: Iterable[int] | None = Non
     if not frames:
         return empty(table)
     return conform(pd.concat(frames, ignore_index=True), table)
+
+
+def stored_event_tables(
+    tables_dir: Path, tables: Sequence[str], optional: Sequence[str] = ()
+) -> list[tuple[dict[str, object], dict[str, pd.DataFrame]]]:
+    """The calendar row and the requested tables of every stored event with data, in date order.
+
+    Events are the calendar rows with `has_data`, sorted by (`start_date`, `event_id`). Each table
+    is loaded once for all events. A table that is missing for an event raises a `ValueError`
+    (an event with data but without, say, results would be scored wrongly), except the `optional`
+    ones, which become an empty table (the shakedown is missing for 2021 Monte-Carlo and 2023
+    Acropolis). No stored event gives an empty list: the calendar of a new
+    season can exist before any of its events is stored.
+    """
+    calendar = load_table(tables_dir, "events")
+    calendar = calendar[calendar["has_data"].fillna(False).astype(bool)]
+    if calendar.empty:
+        return []
+    calendar = calendar.sort_values(["start_date", "event_id"], kind="stable")
+    by_event = {
+        table: dict(tuple(load_table(tables_dir, table).groupby("event_id"))) for table in tables
+    }
+    events = []
+    for row in calendar.to_dict("records"):
+        event_id = int(row["event_id"])
+        loaded = {table: by_event[table].get(event_id) for table in tables}
+        missing = [t for t, df in loaded.items() if df is None and t not in optional]
+        if missing:
+            raise ValueError(f"{row['season']} {row['name']} (event {event_id}) has no {missing}")
+        events.append(
+            (row, {table: empty(table) if df is None else df for table, df in loaded.items()})
+        )
+    return events

@@ -208,3 +208,69 @@ def test_written_bytes_are_deterministic(tmp_path):
         one = store.event_table_path(first, table, 2026, 7).read_bytes()
         two = store.event_table_path(second, table, 2026, 7).read_bytes()
         assert one == two
+
+
+def _calendar(event_ids, starts, has_data) -> pd.DataFrame:
+    return _sample("events", rows=len(event_ids)).assign(
+        event_id=event_ids, start_date=pd.to_datetime(starts), has_data=has_data
+    )
+
+
+def test_stored_event_tables_sorts_by_date_then_id_and_keeps_only_events_with_data(tmp_path):
+    calendar = _calendar(
+        [9, 7, 8, 11, 10, 12],
+        ["2026-08-01", "2026-07-01", "2026-06-01", "2026-09-01", "2026-09-01", "2026-10-01"],
+        [True, True, False, True, True, None],
+    )
+    store.write_calendar(tmp_path, 2026, calendar)
+    for event_id in (7, 9, 10, 11):
+        store.write_event_tables(tmp_path, 2026, event_id, _event(2026, event_id))
+    wanted = ("entries", "stages")
+    loaded = store.stored_event_tables(tmp_path, wanted)
+    assert [int(row["event_id"]) for row, _ in loaded] == [7, 9, 10, 11]
+    assert [row["start_date"] for row, _ in loaded][:2] == [
+        pd.Timestamp("2026-07-01"),
+        pd.Timestamp("2026-08-01"),
+    ]
+    for row, tables in loaded:
+        assert list(tables) == list(wanted)
+        for table in wanted:
+            assert set(tables[table]["event_id"]) == {row["event_id"]}
+            assert _dtypes(tables[table]) == dict(TABLES[table].columns)
+
+
+def test_stored_event_tables_missing_required_table_raises_with_event_label(tmp_path):
+    store.write_calendar(tmp_path, 2026, _calendar([7], ["2026-07-01"], [True]))
+    store.write_event_tables(tmp_path, 2026, 7, {**_event(), "results": empty("results")})
+    with pytest.raises(ValueError, match=r"2026 text0 \(event 7\) has no \['results'\]"):
+        store.stored_event_tables(tmp_path, ("entries", "results"))
+    # The same table is fine when it is optional, and tables that are not requested are not read.
+    loaded = store.stored_event_tables(tmp_path, ("entries", "results"), optional=("results",))
+    assert loaded[0][1]["results"].empty
+    assert len(store.stored_event_tables(tmp_path, ("entries",))) == 1
+
+
+def test_stored_event_tables_missing_optional_table_is_empty_with_its_schema(tmp_path):
+    store.write_calendar(
+        tmp_path, 2026, _calendar([7, 8], ["2026-07-01", "2026-08-01"], [True, True])
+    )
+    store.write_event_tables(
+        tmp_path, 2026, 7, {**_event(2026, 7), "shakedown": empty("shakedown")}
+    )
+    store.write_event_tables(tmp_path, 2026, 8, _event(2026, 8))
+    first, second = (
+        tables
+        for _, tables in store.stored_event_tables(
+            tmp_path, ("entries", "shakedown"), optional=("shakedown",)
+        )
+    )
+    pd.testing.assert_frame_equal(first["shakedown"], empty("shakedown"))
+    assert _dtypes(first["shakedown"]) == dict(TABLES["shakedown"].columns)
+    assert len(second["shakedown"]) == 2
+
+
+def test_stored_event_tables_without_a_stored_event_is_empty_even_without_tables(tmp_path):
+    store.write_calendar(
+        tmp_path, 2026, _calendar([7, 8], ["2026-07-01", "2026-08-01"], [False, None])
+    )
+    assert store.stored_event_tables(tmp_path, ("entries",)) == []

@@ -16,8 +16,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from wrc_predictor.data.schema import empty
-from wrc_predictor.data.store import load_table
+from wrc_predictor.data.store import stored_event_tables
 from wrc_predictor.evaluation.frames import (
     CUTOFF_FRAME_COLUMNS,
     LABEL_COLUMNS,
@@ -94,25 +93,9 @@ def load_event_frames(tables_dir: Path, *, cutoffs: bool = True) -> list[EventFr
     much faster. No stored event gives an empty list: the calendar of a new season can exist
     before any of its events is stored.
     """
-    calendar = load_table(tables_dir, "events")
-    calendar = calendar[calendar["has_data"].fillna(False).astype(bool)]
-    if calendar.empty:
-        return []
-    calendar = calendar.sort_values(["start_date", "event_id"], kind="stable")
-    by_event = {
-        table: dict(tuple(load_table(tables_dir, table).groupby("event_id")))
-        for table in EVENT_TABLES_USED
-    }
     events = []
-    for row in calendar.to_dict("records"):
+    for row, tables in stored_event_tables(tables_dir, EVENT_TABLES_USED, OPTIONAL_TABLES):
         event_id = int(row["event_id"])
-        tables = {table: by_event[table].get(event_id) for table in EVENT_TABLES_USED}
-        # Only the shakedown may be missing (2021 Monte-Carlo, 2023 Acropolis); an event with data
-        # but without, say, results would be scored wrongly, so it fails instead.
-        missing = [t for t, df in tables.items() if df is None and t not in OPTIONAL_TABLES]
-        if missing:
-            raise ValueError(f"{row['season']} {row['name']} (event {event_id}) has no {missing}")
-        tables = {table: empty(table) if df is None else df for table, df in tables.items()}
         try:
             replay = Replay(tables)
             mode_a = event_frame(row, tables, replay)
