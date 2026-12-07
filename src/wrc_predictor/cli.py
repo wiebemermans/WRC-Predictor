@@ -376,7 +376,7 @@ def predict(
                 config.paths.tables_path(),
                 config.paths.output_path(),
                 now=_now(),
-                mode_a_model=config.predict.mode_a_model,
+                mode_a_model=config.mode_a_predictor(),
                 mode_b_model=config.predict.mode_b_model,
             )
     except (PredictionError, FileNotFoundError) as error:

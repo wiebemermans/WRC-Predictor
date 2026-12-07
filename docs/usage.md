@@ -44,7 +44,7 @@ arguments.
 | `paths.tables_dir` | `data/tables` | path | Compact parquet tables (in Git). |
 | `paths.output_dir` | `output` | path | Predictions, prediction history and backtest results (in Git). |
 | `backtest.first_season` | `2019` | integer, 2018 or later | First season that is scored; earlier seasons are training history only. |
-| `predict.mode_a_model` | `championship` | `championship`, `previous_edition`, `shakedown`, `entry_list` | The baseline that predicts before the first stage. |
+| `predict.mode_a_model` | `championship` | `championship`, `previous_edition`, `shakedown`, `entry_list`, `model` | The baseline that predicts before the first stage, or `model`: the final model of the `model` section. |
 | `predict.mode_b_model` | `current_order` | `current_order` | The baseline that predicts after each completed stage. |
 | `model.tuned` | empty | a mapping from a family (`ridge`, `xgb_regressor`, `xgb_ranker`) to its settings | The tuned model of each family, see [below](#the-model-section). |
 | `model.final` | `null` | `null` or a key of `model.tuned` | The family of the final model. |
@@ -52,19 +52,23 @@ arguments.
 How `wrc fetch` uses `seasons`, `api` and `paths` is in
 [data_pipeline.md](data_pipeline.md#commands), `backtest` in
 [evaluation.md](evaluation.md#walk-forward-backtest). The `predict` section chooses the model that
-`wrc predict --next` uses. Both values must be a key of the baselines of that mode
-(`MODE_A_BASELINES`, `MODE_B_BASELINES` in `models/baselines.py`); the error message lists the
-allowed names. The defaults are the best baselines of the backtest: `championship` has the best
-position score of the mode A baselines in validation and holdout, and `current_order` is the only
-mode B baseline ([evaluation.md](evaluation.md#baseline-scores)). Part 3 of phase 7 lets
-`mode_a_model` select the model after Rallye Monte-Carlo 2027 ([model.md](model.md#the-live-switch));
-phase 8 does the same for mode B. The model name is in every prediction file (`model.name`), so
-history stays traceable. The choice is part of the decisions of 3 December 2026 in the
-[roadmap](../WRC-prediction-model-roadmap.md).
+`wrc predict --next` uses. `mode_b_model` must be a key of the mode B baselines
+(`MODE_B_BASELINES` in `models/baselines.py`); `mode_a_model` a key of the mode A baselines
+(`MODE_A_BASELINES`) or `model`: then mode A runs the final model, the spec of `model.final` (see
+[The `model` section](#the-model-section)), and a configuration with `mode_a_model: model` and an
+empty `model.final` is invalid. The error message lists the allowed names. The defaults are the
+best baselines of the backtest: `championship` has the best position score of the mode A baselines
+in validation and holdout, and `current_order` is the only mode B baseline
+([evaluation.md](evaluation.md#baseline-scores)). The model name is in every prediction file
+(`model.name`, with `model.kind` `baseline` or `model`), so history stays traceable. Mode A
+switches to `model` after Rallye Monte-Carlo 2027 ([model.md](model.md#part-3-the-checklist));
+until then the file says `championship`. Phase 8 does the same for mode B.
 
 ```yaml
 predict:
-  mode_a_model: championship # baseline for the prediction before the first stage (mode A)
+  # mode A, before the first stage: a baseline, or `model` for model.final below (the live switch,
+  # after Rallye Monte-Carlo 2027; docs/model.md, "Part 3: the checklist")
+  mode_a_model: championship
   mode_b_model: current_order # baseline for the prediction after each completed stage (mode B)
 ```
 
@@ -73,8 +77,9 @@ predict:
 The section records the models of phase 7 (mode A), as `wrc tune` selected them on the validation
 events: one entry per family under `tuned`, and the family of the final model in `final`. Both are
 empty by default, so a configuration without the section stays valid; `wrc backtest --suite models`
-needs it and stops with an error if it is empty. `wrc predict --next` does not read it yet (the live
-switch is part 3, see [model.md](model.md#the-live-switch)).
+needs it and stops with an error if it is empty. `wrc predict --next` reads it only with
+`predict.mode_a_model: model`: then mode A runs `model.final` (the live switch, part 3, see
+[model.md](model.md#the-live-switch)).
 
 | Field | Default | Allowed values | Meaning |
 |---|---|---|---|
@@ -191,8 +196,14 @@ most one prediction file per run and prints one line. Exit code 0 for "Nothing t
 written prediction (`Mode A written: <path>`, `Mode B written after SS5 (5 stages completed):
 <path>`); exit code 1 if there is no calendar of the current year (`run wrc fetch first`), an entry
 list without an RC1 entry, a prediction file of another event under the same name, an unreadable
-prediction file, or an API or data error. The new file is also copied to `latest.json` when it is
-the chronologically latest.
+prediction file, a mode A that fails (`mode A failed: ...`), with the model an earlier final event
+that is not stored (`no mode A from the model while earlier events that are final are not stored`),
+or an API or data error. The new file is also copied to `latest.json` when it is the
+chronologically latest.
+
+With `predict.mode_a_model: model`, mode A refits the final model on every run (no model file
+is stored), exactly as the backtest does for that event; see
+[automation.md](automation.md#mode-a-before-the-first-stage).
 
 A run in the prediction window asks the API for every response (nothing from the cache) and does
 not store tables. A local run therefore also writes to `data/raw/`; do `git pull` first
@@ -263,7 +274,7 @@ form count as predictions (`latest.json` does not).
 | `mode` | string | `"A"` (before the first stage) or `"B"` (after a completed stage). |
 | `stages_completed` | int | Stages completed (with RC1 times) when the prediction was made; `0` in mode A. |
 | `cutoff` | object or `null` | `null` in mode A; in mode B the stage the prediction follows (below). |
-| `model` | object | `name`: the baseline (`championship`, `current_order`, ...); `kind`: `"baseline"`. |
+| `model` | object | `name`: the baseline (`championship`, `current_order`, ...) or the model (`ridge_a100_kept_h2`, the name of its spec); `kind`: `"baseline"` or `"model"` (mode A only). |
 | `inputs` | object | What the prediction was built from (below). |
 | `predictions` | list | One row per predicted car, sorted by `predicted_position` (below). |
 
@@ -402,6 +413,9 @@ Floats are rounded to 6 decimals.
 `predictions` (int) and the means of `mae`, `spearman`, `winner_hit`, `podium_overlap` and
 `position_score` over the predictions of that mode. A mean skips the predictions without a value
 (`spearman` and `position_score` can be missing) and is `null` when there is no value at all.
+The means are per mode, not per model: once mode A switches from the championship baseline to the
+model (after Rallye Monte-Carlo 2027), `summary.mode_a` mixes both. Every entry of `predictions`
+keeps its model name (`model`), so the scores can be split by model afterwards.
 
 Each entry of `events`:
 
