@@ -115,6 +115,21 @@ No cut-off yet, so the prediction before the first stage.
   missing mode A is skipped with a warning (`no mode A before the first completed stage;
   skipped`): a stage result is known by then, so it would no longer be a prediction before the
   rally.
+- **What predicts.** `predict.mode_a_model` in `config/config.yaml`: a baseline, or `model` for the
+  final model of the `model` section (from Rallye Monte-Carlo 2027 on, see
+  [model.md](model.md#part-3-the-checklist)). The model is refitted on every run, on the cars of all
+  stored events that started earlier, with the same feature code as the backtest, so the live
+  prediction equals the backtest prediction of the event when the first leg's start list holds
+  exactly the cars that start (the backtest takes the cars from the stage times, and the share and
+  rank features are relative to the field). A one-off check on 7 December 2026 found the same order
+  for all 40 stored events of 2024-2026; the tests check it on synthetic events. The file says
+  `"kind": "model"` and the spec's name, for example `ridge_a100_kept_h2`.
+- **History guard (model only).** A shorter history would give features that differ from the
+  backtest. So while any event that started before this one is final but not stored (no `has_data`
+  in a calendar of any season), mode A from the model is refused: the run fails with
+  `no mode A from the model while earlier events that are final are not stored: ...`, and the next
+  run tries again. In the workflow that only happens when `wrc fetch` failed. A frozen mode A is
+  not affected; the baselines only warn (`The standings are stale`).
 
 ### Mode B: after a completed stage
 
@@ -128,8 +143,11 @@ No cut-off yet, so the prediction before the first stage.
   row that is not `DNS` on the first stage with times, as in the backtest (see
   [evaluation.md](evaluation.md#car-set-and-target)). So the cars that really started, not the
   start list; a car listed in mode A that did not start is gone.
-- The history for the model (cut-off frames of all stored events, with labels) is built on every
-  mode B run: about 50 s on the full data. A mode A run builds only the mode A frames: about 15 s.
+- The history for the mode B baseline (cut-off frames of all stored events, with labels) is built
+  on every mode B run: about 50 s on the full data. A mode A run builds the cars table of the stored
+  events (the mode A frames plus context and outcomes, `load_feature_inputs`, for the baselines
+  too), which takes about 1.7 times as long as the mode A frames alone did (7-11 s locally);
+  fitting the model adds under a second.
 
 ### The messages and exit codes
 
@@ -150,6 +168,8 @@ The CLI prints `decision.message` on stdout; the log (INFO and up) goes to stder
 | `... has entries but no RC1 entry: the RC1 detection probably needs an update (WRC27 cars?)` | See [Troubleshooting](#troubleshooting). | 1 |
 | `{file} belongs to event X, not event Y: the calendar was probably renumbered` | A prediction file of another event has this name. Nothing is overwritten. | 1 |
 | `{file} is not valid JSON ...` | A saved prediction file is unreadable. | 1 |
+| ``...: no mode A from the model while earlier events that are final are not stored: ... Run `wrc fetch`.`` | The history guard of the model, see [Mode A](#mode-a-before-the-first-stage). | 1 |
+| `...: mode A failed: ...` | Building mode A failed on the data of the stored events or the live event (a new data quirk). See [Troubleshooting](#troubleshooting). | 1 |
 | `WRC API not reachable or failing: ...`, a data-quality or API-shape error | The fetch failed. | 1 |
 | `--next is required ...` | The option is missing. | 2 |
 
@@ -351,6 +371,8 @@ the code against the real API format, not the live timing of a rally, which is s
 | Red run at "Fetch data" | The API is temporarily unreachable or limits the number of requests (the client retries 429, 5xx and transport errors up to five times), or an event breaks a data-quality rule. Read the log of the step. The other steps still ran. Start the run again (`gh run rerun`). |
 | Red run at "Predict" with `No calendar for {year}` | `data/tables/events/{year}.parquet` is missing: `wrc fetch` failed, or the API does not list the season yet (at New Year). Fix the fetch and run again. |
 | Red run at "Predict" with `has entries but no RC1 entry` | The entry list is there but no entry is RC1. Probably the group or class names of the WRC27 cars of 2027 differ. Look at `data/raw/events/{id}/rallies/{rallyId}/entries.json` (the artifact) and update the RC1 detection in `data/parse.py`, with a test. Until then there are no predictions for that rally. |
+| Red run at "Predict" with `no mode A from the model while earlier events that are final are not stored` | The model's history guard: the named events are final but not in `data/tables/`, usually because `wrc fetch` failed (see the "Fetch data" step). Fix the fetch, or store the event with `wrc fetch --event ID`; the next run then writes mode A. If that is only possible after the first stage has started, mode A is written once as long as no stage is completed, otherwise that rally has no mode A. |
+| Red run at "Predict" with `mode A failed: ...` | Building mode A failed on the data (the cars table of the stored events, or the live event's entries, start list or shakedown); the rest of the message says what, and the traceback is in the log of the step. One case the model refuses and the baselines accept: two live entries with the same driver name (`driver_key`), which the features cannot tell apart. Fix the parsing or the feature code with a test and merge; reproduce locally with `uv run wrc predict --next` after `git pull`, or from the raw responses in the artifact. Mode B is not affected. |
 | Red run at "Predict" with `belongs to event X, not event Y` | The calendar was renumbered: a file of an earlier event has the name of this round. Nothing was overwritten. Check the calendar; then rename or remove the old file by hand, on a branch, and merge. |
 | Red run at "Score saved predictions" | `wrc evaluate` failed: a saved prediction has an unknown `schema_version` or is not valid JSON, or the tables of a scored event are missing. The message names the file. |
 | Red run at "Update README ..." | `README.md` does not have exactly one block between `<!-- prediction:start -->` and `<!-- prediction:end -->` and one between `<!-- score:start -->` and `<!-- score:end -->`, or they overlap, for example after a manual edit. The prediction and the history are still committed. Restore the markers; the next run fills the blocks again. |

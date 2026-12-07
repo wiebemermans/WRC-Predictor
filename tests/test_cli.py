@@ -932,6 +932,54 @@ def test_predict_next_uses_the_models_of_the_config(tmp_path, monkeypatch):
     assert models == [("entry_list", "current_order")]
 
 
+def test_predict_next_passes_the_final_model_when_the_config_asks_for_it(tmp_path, monkeypatch):
+    path = tmp_path / "config.yaml"
+    ridge = {
+        "feature_set": "kept",
+        "label": "classified",
+        "params": {"alpha": 100.0},
+        "half_life": 2.0,
+    }
+    path.write_text(
+        yaml.safe_dump(
+            {
+                "predict": {"mode_a_model": "model", "mode_b_model": "current_order"},
+                "model": {"final": "ridge", "tuned": {"ridge": ridge}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    models = []
+    monkeypatch.setattr(
+        cli,
+        "predict_next",
+        lambda *args, mode_a_model, mode_b_model, **kwargs: (
+            models.append((mode_a_model, mode_b_model)) or Decision("nothing", "ok")
+        ),
+    )
+
+    assert runner.invoke(app, ["--config", str(path), "predict", "--next"]).exit_code == 0
+
+    assert models == [
+        (ModelSpec("ridge", "kept", params={"alpha": 100.0}, half_life=2.0), "current_order")
+    ]
+    assert models[0][0].name == "ridge_a100_kept_h2"
+
+
+def test_predict_next_with_the_model_keyword_but_no_final_model_exits_1(
+    tmp_path, monkeypatch, caplog
+):
+    path = tmp_path / "config.yaml"
+    path.write_text(yaml.safe_dump({"predict": {"mode_a_model": "model"}}), encoding="utf-8")
+    monkeypatch.setattr(cli, "predict_next", raise_error(AssertionError("not called")))
+
+    with caplog.at_level(logging.ERROR):
+        result = runner.invoke(app, ["--config", str(path), "predict", "--next"])
+
+    assert result.exit_code == 1
+    assert "model.final is empty" in caplog.text
+
+
 @pytest.mark.parametrize(
     ("error", "message"),
     [

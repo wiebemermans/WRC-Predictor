@@ -5,10 +5,28 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
-from event_builder import EventBuilder, changed_after, event_tables, leakage_event
+from event_builder import (
+    EventBuilder,
+    changed_after,
+    event_tables,
+    leakage_event,
+    write_synthetic_tables,
+)
 
-from wrc_predictor.evaluation.frames import cutoff_frame, event_frame
+from wrc_predictor.data.schema import empty
+from wrc_predictor.data.store import stored_event_tables
+from wrc_predictor.evaluation.backtest import load_event_frames
+from wrc_predictor.evaluation.frames import LABEL_COLUMNS, cutoff_frame, event_frame
+from wrc_predictor.evaluation.model_selection import feature_event_frames
 from wrc_predictor.evaluation.replay import Replay
+from wrc_predictor.features.build import FEATURE_GROUPS, FeatureConfig
+from wrc_predictor.features.inputs import (
+    CAR_COLUMNS,
+    FEATURE_OPTIONAL_TABLES,
+    FEATURE_TABLES,
+    load_feature_inputs,
+)
+from wrc_predictor.models.baselines import MODE_A_BASELINES
 from wrc_predictor.models.predict import (
     LATEST_NAME,
     PREDICTIONS_DIR_NAME,
@@ -23,6 +41,7 @@ from wrc_predictor.models.predict import (
     update_latest,
     write_prediction,
 )
+from wrc_predictor.models.specs import ModelSpec
 
 
 def touch(folder: Path, *names: str) -> None:
@@ -442,6 +461,170 @@ def test_mode_a_ignores_stage_data_of_an_event_that_has_started(tables):
     assert payload == expected
 
 
+# --- predict_mode_a with a model
+
+SPEC = ModelSpec("ridge", "kept", params={"alpha": 100.0}, half_life=2.0)
+SPEC_NAME = "ridge_a100_kept_h2"
+
+
+def test_model_spec_name_is_the_documented_final_model():
+    assert SPEC.name == SPEC_NAME
+
+
+def test_model_without_history_is_the_championship_with_a_model_block(tables):
+    expected = predict_mode_a(EVENT, tables, NO_HISTORY, "championship", now=NOW)
+
+    payload = predict_mode_a(EVENT, tables, NO_HISTORY, SPEC, now=NOW)
+
+    assert payload["model"] == {"name": SPEC_NAME, "kind": "model"}
+    assert payload == {**expected, "model": {"name": SPEC_NAME, "kind": "model"}}
+    check_json_types(payload)
+    assert json.loads(json.dumps(payload)) == payload
+
+
+def test_model_with_an_empty_typed_history_is_the_championship(tables):
+    expected = predict_mode_a(EVENT, tables, NO_HISTORY, SPEC, now=NOW)
+    typed = pd.DataFrame(columns=list(CAR_COLUMNS))
+
+    payload = predict_mode_a(EVENT, tables, typed, SPEC, now=NOW)
+
+    assert payload == expected
+    assert payload["inputs"]["history_events"] == 0
+
+
+def test_model_history_needs_the_cars_table_columns(tables):
+    mode_a_frame = hist_frame(1, "2022-03-01", (3, 2, 1))
+
+    with pytest.raises(ValueError, match="lacks the cars-table columns"):
+        predict_mode_a(EVENT, tables, mode_a_frame, SPEC, now=NOW)
+
+
+def test_model_does_not_modify_the_history(tmp_path: Path):
+    write_synthetic_tables(tmp_path)
+    event, tables = live_event(tmp_path)
+    history = load_feature_inputs(tmp_path).cars
+    before = history.copy()
+
+    predict_mode_a(event, tables, history, SPEC, now=NOW)
+
+    pd.testing.assert_frame_equal(history, before)
+
+
+def live_event(tables_dir: Path, event_id: int = 4):
+    """A stored event as the event to predict: its calendar row and its tables (default: last)."""
+    stored = stored_event_tables(tables_dir, FEATURE_TABLES, FEATURE_OPTIONAL_TABLES)
+    return next((row, tables) for row, tables in stored if row["event_id"] == event_id)
+
+
+def backtest_ranks(tables_dir: Path, event: dict) -> tuple[dict[int, float], object]:
+    """The backtest's way: features on every stored event, fit on earlier events, predict."""
+    config = FeatureConfig(groups=tuple(FEATURE_GROUPS))
+    frames = feature_event_frames(load_feature_inputs(tables_dir), config)
+    live = next(frame for frame in frames if frame.event_id == event["event_id"])
+    earlier = pd.concat(
+        [frame.mode_a for frame in frames if frame.start_date < live.start_date],
+        ignore_index=True,
+    )
+    predictor = SPEC.predictor().fit(earlier)
+    frame = live.mode_a.drop(columns=list(LABEL_COLUMNS))
+    ranks = predictor.predict(frame)
+    expected = dict(zip(frame["entry_id"], ranks.reindex(frame.index).tolist(), strict=True))
+    return expected, predictor
+
+
+def predicted_positions(payload: dict) -> dict[int, float]:
+    return {row["entry_id"]: row["predicted_position"] for row in payload["predictions"]}
+
+
+@pytest.mark.parametrize("event_id", [2, 3, 4])
+def test_model_prediction_equals_the_backtest_path(tmp_path: Path, event_id: int):
+    write_synthetic_tables(tmp_path)
+    event, tables = live_event(tmp_path, event_id)
+    cars = load_feature_inputs(tmp_path).cars
+    assert cars["event_id"].nunique() == 4  # the history also holds the event itself and later ones
+
+    payload = predict_mode_a(event, tables, cars, SPEC, now=NOW)
+
+    expected, predictor = backtest_ranks(tmp_path, event)
+    assert predicted_positions(payload) == expected
+    # The model really fitted: the prediction is not the championship fallback.
+    predictor.fitted_model_for(event["start_date"], event["season"])
+    assert payload["model"] == {"name": SPEC_NAME, "kind": "model"}
+    assert payload["inputs"]["history_events"] == event_id - 1  # the ids follow the dates
+    check_json_types(payload)
+
+
+def test_model_prediction_is_not_the_championship_order_once_it_has_history(tmp_path: Path):
+    write_synthetic_tables(tmp_path)
+    event, tables = live_event(tmp_path, 3)  # the championship leads with car 1, the model not
+    cars = load_feature_inputs(tmp_path).cars
+
+    model = predict_mode_a(event, tables, cars, SPEC, now=NOW)
+    championship = predict_mode_a(event, tables, cars, "championship", now=NOW)
+
+    assert [row["entry_id"] for row in model["predictions"]] == [2, 1, 3]
+    assert [row["entry_id"] for row in championship["predictions"]] == [1, 3, 2]
+    assert model["inputs"]["history_events"] == 2
+
+
+def test_model_prediction_ignores_the_event_itself_and_later_events(tmp_path: Path):
+    write_synthetic_tables(tmp_path)
+    cars = load_feature_inputs(tmp_path).cars
+    for event_id in (2, 3, 4):
+        event, tables = live_event(tmp_path, event_id)
+        earlier = cars[cars["start_date"] < pd.Timestamp(event["start_date"])]
+        assert 0 < len(earlier) < len(cars)
+
+        with_all = predict_mode_a(event, tables, cars, SPEC, now=NOW)
+        with_earlier = predict_mode_a(event, tables, earlier, SPEC, now=NOW)
+
+        assert with_all == with_earlier
+
+
+def test_model_ignores_stage_data_of_an_event_that_has_started(tmp_path: Path):
+    write_synthetic_tables(tmp_path)
+    event, tables = live_event(tmp_path)
+    cars = load_feature_inputs(tmp_path).cars
+    before_start = {
+        **tables,
+        **{name: empty(name) for name in ("stage_times", "stage_results", "results")},
+    }
+    assert not tables["stage_times"].empty
+
+    expected = predict_mode_a(event, before_start, cars, SPEC, now=NOW)
+
+    assert predict_mode_a(event, tables, cars, SPEC, now=NOW) == expected
+
+
+def test_model_never_reads_labels(tmp_path: Path):
+    write_synthetic_tables(tmp_path)
+    event, tables = live_event(tmp_path)
+    cars = load_feature_inputs(tmp_path).cars
+    expected = predict_mode_a(event, tables, cars, SPEC, now=NOW)
+    entries = tables["entries"].copy()
+    entries["final_status"] = "Retired"
+    entries.loc[entries["entry_id"] == 2, "final_status"] = "NonStarter"
+    results = EventBuilder(season=2023, event_id=4).classify(2).tables()["results"]
+    changed = {**tables, "entries": entries, "results": results}
+
+    assert predict_mode_a(event, changed, cars, SPEC, now=NOW) == expected
+
+
+@pytest.mark.parametrize("name", sorted(MODE_A_BASELINES))
+def test_baselines_read_the_cars_table_like_the_mode_a_frames(tmp_path: Path, name: str):
+    write_synthetic_tables(tmp_path)
+    event, tables = live_event(tmp_path)
+    frames = load_event_frames(tmp_path, cutoffs=False)
+    mode_a = pd.concat([item.mode_a for item in frames], ignore_index=True)
+
+    from_frames = predict_mode_a(event, tables, mode_a, name, now=NOW)
+    from_cars = predict_mode_a(event, tables, load_feature_inputs(tmp_path).cars, name, now=NOW)
+
+    assert from_cars == from_frames
+    assert from_cars["model"] == {"name": name, "kind": "baseline"}
+    assert from_cars["inputs"]["history_events"] == 3
+
+
 # --- predict_mode_b
 
 
@@ -720,6 +903,16 @@ def test_format_prediction_mode_a(tables):
     assert len(lines) == 5
     # The columns line up.
     assert lines[2].index("Elfyn") == lines[1].index("Driver")
+
+
+def test_format_prediction_names_a_model(tables):
+    payload = predict_mode_a(EVENT, tables, NO_HISTORY, SPEC, now=NOW)
+
+    heading = format_prediction(payload).splitlines()[0]
+
+    assert heading == (
+        f"Rally Two (2022, round 2), mode A, before the first stage, model {SPEC_NAME}"
+    )
 
 
 def test_format_prediction_mode_b_has_position_now_and_gap(three_stages):

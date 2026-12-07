@@ -524,9 +524,10 @@ the log as well. These are in-sample descriptions of one fit each, not causes.
 
 ## The live switch
 
-`wrc predict --next` uses the championship baseline for mode A (`predict.mode_a_model`, which must
-be a baseline today). Whether the final model replaces it is decided by one rule, fixed here before
-the holdout is scored (decision of the project owner, 6 December 2026):
+`wrc predict --next` uses the championship baseline for mode A (`predict.mode_a_model:
+championship`; since the part 3 code it also accepts `model`, the final model). Whether the final
+model replaces it is decided by one rule, fixed here before the holdout is scored (decision of the
+project owner, 6 December 2026):
 
 - **The bar.** The final model's mean validation position score must be above the championship
   baseline's on the same 58 events. It is decided on validation only; the holdout result and the
@@ -536,7 +537,9 @@ the holdout is scored (decision of the project owner, 6 December 2026):
   (part 3), never in the pull request that adds the models. The go-live at Monte-Carlo is where the
   live behaviour of the pipeline is measured (phase 5), with the baseline predictions unchanged.
 - **Status (7 December 2026).** The bar is met (33.0 against 27.0 on validation), so the switch
-  will happen. Parts 1 and 2 are merged (#9, #10, #11); part 3 is **open**. Until it is merged,
+  will happen. Parts 1 and 2 are merged (#9, #10, #11); part 3 is **open**: its code and tests are
+  written on the branch `feat/mode-a-live-model` (a draft pull request, merged only after
+  Monte-Carlo, decision of 7 December 2026), the switch itself is not made. Until then
   `wrc predict` keeps using the championship baseline, also at Monte-Carlo.
 
 ### Part 3: the checklist
@@ -562,37 +565,55 @@ predicted by the model. Branch `feat/mode-a-live-model`.
   in part 3: the model is refitted on all earlier events on every run anyway, and a new tuning is
   a new decision with its own protocol.
 
-**Code:**
+**Code** (done 7 December 2026 on `feat/mode-a-live-model`):
 
-- [ ] `models/predict.py::predict_mode_a` accepts a `ModelSpec` next to a baseline name. For a
+- [x] `models/predict.py::predict_mode_a` accepts a `ModelSpec` next to a baseline name. For a
   model it builds the cars of the stored events (`features.inputs.load_feature_inputs(...).cars`)
-  plus the live event (`live_cars(event, tables, mode_a_car_set(tables))`), runs
-  `features.build.with_features` on the concatenation, fits the predictor on the rows of the other
-  events and predicts the live event's rows without labels. Same code path as the backtest, so a
-  live prediction equals the backtest prediction of the same event.
-- [ ] `live.py::_mode_a_history` returns those cars (a superset of the mode A frames, so the
-  baselines keep working).
-- [ ] **History guard** (from the leakage review): refuse, or warn loudly in the run log, when a
-  calendar event that is final and earlier than the live event is not stored (`has_data` false).
-  A silently shorter history gives features that differ from the backtest.
-- [ ] `config.py`: `predict.mode_a_model` also accepts `model`, which means `model.final`; it is
-  an error when `model.final` is empty. The CLI resolves it to the `ModelSpec` before calling
-  `predict_next`.
-- [ ] The prediction file: `"model": {"name": "ridge_a100_kept_h2", "kind": "model"}` instead of
+  that started before the event plus the live event
+  (`live_cars(event, tables, mode_a_car_set(tables))`), runs `features.build.with_features` on the
+  concatenation (the spec's feature groups; the groups do not depend on each other), fits the
+  predictor on the earlier rows and predicts the live event's rows without labels (`_model_inputs`).
+  Same code path as the backtest, so a live prediction equals the backtest prediction of the same
+  event when the first leg's start list holds exactly the cars that start (the share and rank
+  features are relative to the field). Checked on the stored data: the same order for all 40
+  events of 2024-2026.
+- [x] `live.py::_mode_a_history` returns those cars (a superset of the mode A frames, so the
+  baselines keep working, with byte-identical payloads).
+- [x] **History guard** (from the leakage review): with the model, mode A is refused
+  (`PredictionError`, a red run; decision of 7 December 2026) while an event that started before
+  the live event is final but not stored: `has_data` missing in a calendar of any season.
+  `has_data` false means listed without data (a cancelled event) and is no gap. A silently
+  shorter history would give features that differ from the backtest. The baselines keep the
+  warning about stale standings; a frozen mode A is not checked again. Any `ValueError` while
+  building mode A becomes a `PredictionError` (`mode A failed: ...`), so the run ends with a clear
+  message.
+- [x] `config.py`: `predict.mode_a_model` also accepts `model`, which means `model.final`; it is
+  an error when `model.final` is empty. The CLI resolves it to the `ModelSpec`
+  (`ProjectConfig.mode_a_predictor`) before calling `predict_next`.
+- [x] The prediction file: `"model": {"name": "ridge_a100_kept_h2", "kind": "model"}` instead of
   `kind: "baseline"` (`_payload` in `models/predict.py`); the README block and `format_prediction`
   print the kind, so their text follows.
-- [ ] Keep the run time in mind: loading the feature inputs takes about 7 s and the Ridge fit about
-  a second, against the 20-minute limit of `predict.yml`. No new step in the workflow.
+- [x] Keep the run time in mind: loading the feature inputs takes about 11 s on the stored data
+  and the prediction (features and Ridge fit) under a second, against the 20-minute limit of
+  `predict.yml`. No new step in the workflow.
 
-**Tests:**
+**Tests** (done 7 December 2026):
 
-- [ ] A golden payload with `kind: "model"`; the baseline payloads stay byte-identical.
-- [ ] Parity: on synthetic events, the rank that `predict_mode_a` gives the last event equals the
-  rank of that event in the backtest with the same spec.
-- [ ] An empty history (no stored event) gives the championship order, as the fallback promises.
-- [ ] The history guard: a final but unstored earlier event is refused or logged.
-- [ ] `tests/test_config.py` (the allowed names and messages), `tests/test_predict.py` and
-  `tests/test_live.py` updated; `tests/test_workflows.py` should need no change.
+- [x] The payload with `kind: "model"` (without history: the championship payload with the model
+  block of the spec); the baseline payloads are byte-identical whether the history is the cars
+  table or the mode A frames, for every mode A baseline.
+- [x] Parity: on synthetic events, the ranks that `predict_mode_a` gives an event equal the ranks
+  of that event in the backtest path with the same spec (all feature groups, fitted on earlier
+  events), for three events, one of them where the model's order differs from the championship's;
+  the model must really have fitted. Also: the event's own rows and later events in the history,
+  its labels and its stage data change nothing.
+- [x] An empty history (no stored event) gives the championship order, as the fallback promises.
+- [x] The history guard: a final but unstored earlier event (also in a previous season) is refused,
+  `has_data` false and later events are not, a baseline only warns, a frozen mode A is not checked.
+  A `ValueError` while building mode A is a `PredictionError`, with the traceback in the log.
+- [x] `tests/test_config.py` (the allowed names and messages), `tests/test_predict.py`,
+  `tests/test_live.py`, `tests/test_cli.py` and `tests/test_readme.py` updated;
+  `tests/test_workflows.py` needed no change.
 
 **Then switch and document:**
 
