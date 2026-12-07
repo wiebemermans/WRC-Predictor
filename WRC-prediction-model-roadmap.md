@@ -246,6 +246,7 @@ does differently.
 - [ ] Fix what differs; if updates turn out to arrive only per day, mode B updates per leg instead of per stage
 - [ ] Monte-Carlo predictions scored and in the README
 - [ ] **Documentation updated:** live behaviour in `docs/data_pipeline.md`, fixes in `docs/automation.md`.
+- [ ] **Next, right after this phase:** phase 7 part 3, the switch of mode A in `wrc predict` from the championship baseline to the model `ridge_a100_kept_h2`. The full checklist is in [`docs/model.md`, "Part 3: the checklist"](docs/model.md#part-3-the-checklist).
 
 **Done when:** mode A and mode B predictions of Monte-Carlo are committed by the bot and scored.
 
@@ -282,7 +283,7 @@ does differently.
   - Decided (6 December 2026): the selection metric is the validation position score with the one-standard-error rule (the simplest configuration within one paired standard error of the best, per family and for the final family), fixed before any tuning result was seen; the choice was committed and pushed before the holdout was scored once. Result: final model `ridge_a100_kept_h2`, position score 33.0 on validation and 33.1 on the holdout against 27.0 and 26.8 for the championship baseline (holdout +6.4, SE 2.9). See `docs/model.md`.
 - [x] Consider weighting recent seasons more (WRC27 is a new era): a half-life of 2 seasons was a tuning option and is in the final model
 - [ ] Replace the mode A baseline in `wrc predict` by the chosen model
-  - Decided (6 December 2026): part 3, a separate pull request after Rallye Monte-Carlo 2027 (21-24 January), because the bar is met (the final model's validation position score is above the championship baseline's). The live feature path must refuse or warn loudly when an earlier final event is not stored.
+  - Decided (6 December 2026): part 3, a separate pull request after Rallye Monte-Carlo 2027 (21-24 January), because the bar is met (the final model's validation position score is above the championship baseline's). Open; the checklist (preconditions, code, tests, switch, docs) is in [`docs/model.md`, "Part 3: the checklist"](docs/model.md#part-3-the-checklist).
 - [x] **Documentation updated:** features in `docs/features.md`, models, tuning and comparison with the baselines in `docs/model.md`.
 
 **Done when:** a fair comparison with the baselines exists. Not better yet? That is normal; back to the features.
