@@ -248,6 +248,12 @@ def test_predict_models_are_read_from_a_file(tmp_path):
 
 # --- model section -----------------------------------------------------------------------------
 
+
+def _tuned(params, feature_set="all", label="classified", half_life=None):
+    """A complete `model.tuned.<family>` entry (every field is required)."""
+    return {"feature_set": feature_set, "label": label, "params": params, "half_life": half_life}
+
+
 MODEL_EXAMPLE = {
     "final": "xgb_ranker",
     "tuned": {
@@ -257,11 +263,8 @@ MODEL_EXAMPLE = {
             "params": {"alpha": 10.0},
             "half_life": 2.0,
         },
-        "xgb_regressor": {"feature_set": "all", "params": {"max_depth": 2, "n_estimators": 100}},
-        "xgb_ranker": {
-            "feature_set": "kept",
-            "params": {"max_depth": 3, "n_estimators": 50, "learning_rate": 0.1},
-        },
+        "xgb_regressor": _tuned({"max_depth": 2, "n_estimators": 100}, "all"),
+        "xgb_ranker": _tuned({"max_depth": 3, "n_estimators": 50, "learning_rate": 0.1}, "kept"),
     },
 }
 
@@ -295,17 +298,27 @@ def test_valid_model_section_builds_the_specs():
     assert config.final_spec().name == "xgb_ranker_d3_n50_learning_rate0.1_kept"
 
 
-def test_tuned_model_defaults_and_spec():
-    tuned = TunedModel(params={"alpha": 1.0})
+def test_tuned_model_spec():
+    tuned = TunedModel(feature_set="all", label="classified", params={"alpha": 1.0}, half_life=None)
 
-    assert (tuned.feature_set, tuned.label, tuned.half_life) == ("all", "classified", None)
     assert tuned.spec("ridge") == ModelSpec("ridge", params={"alpha": 1.0})
     with pytest.raises(ValueError, match="needs the parameters"):
-        TunedModel().spec("ridge")
+        TunedModel(feature_set="all", label="classified", params={}, half_life=None).spec("ridge")
+
+
+@pytest.mark.parametrize("field", ["feature_set", "label", "params", "half_life"])
+def test_a_tuned_model_must_give_every_field(field):
+    entry = _tuned({"alpha": 1.0})
+    del entry[field]
+
+    with pytest.raises(ConfigError, match=rf"model\.tuned\.ridge\.{field}"):
+        parse_config({"model": {"tuned": {"ridge": entry}}})
+    with pytest.raises(ValueError, match=field):
+        TunedModel(**entry)
 
 
 def test_final_is_optional_and_may_be_any_tuned_family():
-    only_tuned = {"tuned": {"ridge": {"params": {"alpha": 1.0}}}}
+    only_tuned = {"tuned": {"ridge": _tuned({"alpha": 1.0})}}
 
     assert parse_config({"model": only_tuned}).model.final_spec() is None
     final = parse_config({"model": {**only_tuned, "final": "ridge"}}).model.final_spec()
@@ -324,43 +337,42 @@ def test_final_is_optional_and_may_be_any_tuned_family():
             r"model: final \('xgb_ndcg'\) must be one of the tuned families",
         ),
         (
-            {"tuned": {"xgb_ndcg": {"params": {"max_depth": 1, "n_estimators": 1}}}},
+            {"tuned": {"xgb_ndcg": _tuned({"max_depth": 1, "n_estimators": 1})}},
             r"model\.tuned: Unknown model family 'xgb_ndcg', choose from \['ridge', ",
         ),
         (
-            {"tuned": {"ridge": {"feature_set": "some", "params": {"alpha": 1.0}}}},
+            {"tuned": {"ridge": _tuned({"alpha": 1.0}, feature_set="some")}},
             r"model\.tuned: ridge: Unknown feature set 'some'",
         ),
         (
-            {"tuned": {"ridge": {"label": "points", "params": {"alpha": 1.0}}}},
+            {"tuned": {"ridge": _tuned({"alpha": 1.0}, label="points")}},
             r"model\.tuned: ridge: Unknown label 'points'",
         ),
         (
-            {"tuned": {"ridge": {"params": {"alpha": 1.0}, "half_life": 0}}},
+            {"tuned": {"ridge": _tuned({"alpha": 1.0}, half_life=0)}},
             r"model\.tuned: ridge: half_life must be None or a finite number above 0",
         ),
-        ({"tuned": {"ridge": {}}}, r"model\.tuned: ridge: Model ridge needs the parameters"),
         (
-            {"tuned": {"ridge": {"params": {"alpha": 1.0, "beta": 1}}}},
+            {"tuned": {"ridge": _tuned({})}},
+            r"model\.tuned: ridge: Model ridge needs the parameters",
+        ),
+        (
+            {"tuned": {"ridge": _tuned({"alpha": 1.0, "beta": 1})}},
             r"model\.tuned: ridge: Unknown parameter for ridge",
         ),
         (
-            {"tuned": {"xgb_ranker": {"params": {"max_depth": 1}}}},
+            {"tuned": {"xgb_ranker": _tuned({"max_depth": 1})}},
             r"model\.tuned: xgb_ranker: Model xgb_ranker needs the parameters \['n_estimators'\]",
         ),
         (
-            {
-                "tuned": {
-                    "xgb_ranker": {"params": {"max_depth": 1, "n_estimators": 1, "subsample": 1}}
-                }
-            },
+            {"tuned": {"xgb_ranker": _tuned({"max_depth": 1, "n_estimators": 1, "subsample": 1})}},
             r"model\.tuned: xgb_ranker: Parameter subsample is not allowed",
         ),
         (
-            {"tuned": {"ridge": {"params": {"alpha": 1.0}, "seed": 1}}},
+            {"tuned": {"ridge": {**_tuned({"alpha": 1.0}), "seed": 1}}},
             r"Unknown key 'seed' in model\.tuned\.ridge",
         ),
-        ({"tuned": {"ridge": {"params": {"alpha": 1.0}}}, "best": "ridge"}, "Unknown key 'best'"),
+        ({"tuned": {"ridge": _tuned({"alpha": 1.0})}, "best": "ridge"}, "Unknown key 'best'"),
         ({"final": 3}, r"model\.final: "),
         ({"tuned": ["ridge"]}, r"model\.tuned: "),
     ],

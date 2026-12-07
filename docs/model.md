@@ -116,8 +116,9 @@ give different predictions on another machine or in GitHub Actions. F1-Predictor
 its own feature table (`subsample = 0.8` moved the predicted finish by up to 2.9 positions between
 runs with 1, 3 and 20 threads, while column sampling and full rows gave the same outcome at every
 thread count); the WRC project does not repeat the measurement, it simply does not use row
-sampling. A spec that sets `subsample`, `sampling_method` or `objective` is rejected with a
-`ValueError` that gives the reason; an unknown parameter name (a typo) and a value that is not a
+sampling. A spec that sets `subsample`, `sampling_method`, `objective`, `early_stopping_rounds` (there is
+no validation set), `booster` (only the tree booster: gain and TreeSHAP need trees) or `device`
+(CPU only) is rejected with a `ValueError` that gives the reason; an unknown parameter name (a typo) and a value that is not a
 single number or word are rejected too.
 
 **Why the XGBoost parameter names are a static list.** `config.py` validates the `model:` section
@@ -474,8 +475,11 @@ These are historical backtest scores, not a promise for 2027: a new regulation e
 
 ## Interpretation of the models
 
-Each tuned model fitted on all 111 stored events (the fit a live prediction of the next event
-would make); the source is `output/backtests/model_interpretation.csv`, and how to read its columns
+Each tuned model fitted on all 111 stored events, with the recency weights relative to the season
+of the latest stored event. This is close to, but not exactly, the fit of the next live prediction:
+that one weighs relative to the season of the event it predicts (after a season finale, the next
+season), which scales all weights (for Ridge a slightly different effective regularisation). The
+source is `output/backtests/model_interpretation.csv`, and how to read its columns
 is in [Reading `model_interpretation.csv`](#reading-model_interpretationcsv).
 
 **The final model** (`ridge_a100_kept_h2`): standardised coefficients. The label is `result_pct`
@@ -559,9 +563,10 @@ tuned models fitted on all stored events; the numbers and what they say are unde
 The columns, whatever the numbers are:
 
 - It has one row per model and feature, with the columns `model`, `feature`, `gain_share`,
-  `mean_abs_shap` and `coefficient`. Each tuned model is fitted on **all stored events**, which is
-  the fit a live prediction of the next event would make (the start date is the day after the latest
-  stored event, in that event's season, for the recency weights).
+  `mean_abs_shap` and `coefficient`. Each tuned model is fitted on **all stored events**, with the
+  recency weights relative to the season of the latest stored event (the start date is the day
+  after that event). This is close to, but not exactly, the fit of the next live prediction, which
+  weighs relative to the season of the event it predicts.
 - **`gain_share`** (XGBoost): the part of the total gain of all splits that comes from splits on this
   feature; 0 for every feature if the model has no split. **`mean_abs_shap`** (XGBoost): the mean
   absolute exact TreeSHAP value (`pred_contribs` of XGBoost itself, no extra dependency) over all

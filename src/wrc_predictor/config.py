@@ -27,7 +27,7 @@ from pydantic import (
 
 from wrc_predictor.data.client import DEFAULT_BASE_URL, MIN_INTERVAL_SECONDS
 from wrc_predictor.models.baselines import MODE_A_BASELINES, MODE_B_BASELINES
-from wrc_predictor.models.specs import MODEL_FAMILIES, TUNING_LABEL, ModelSpec
+from wrc_predictor.models.specs import MODEL_FAMILIES, ModelSpec
 from wrc_predictor.paths import CONFIG_PATH, ROOT
 
 FIRST_SEASON = 2018
@@ -154,10 +154,11 @@ def _known_model(value: str, allowed: Mapping[str, object], name: str) -> str:
 class TunedModel(_Section):
     """One tuned model of a family: what `wrc tune` selected (see `ModelSpec`)."""
 
-    feature_set: str = "all"
-    label: str = TUNING_LABEL
-    params: dict[str, Any] = Field(default_factory=dict)
-    half_life: float | None = None
+    # No defaults: a hand-edited entry that forgets a field must fail, not run another model.
+    feature_set: str
+    label: str
+    params: dict[str, Any]
+    half_life: float | None  # required: write `null` for equal weights
 
     def spec(self, family: str) -> ModelSpec:
         return ModelSpec(

@@ -74,7 +74,6 @@ from wrc_predictor.features.inputs import FeatureInputs, load_feature_inputs
 from wrc_predictor.models.baselines import MODE_A_BASELINES, Predictor
 from wrc_predictor.models.common import LABELS
 from wrc_predictor.models.interpret import IMPORTANCE_COLUMNS, feature_importance
-from wrc_predictor.models.linear import RidgeFeaturePredictor
 from wrc_predictor.models.specs import (
     FEATURE_SETS,
     MODEL_FAMILIES,
@@ -258,6 +257,8 @@ def kept_groups(results: pd.DataFrame) -> tuple[str, ...]:
 
 
 def _ridge(config: FeatureConfig, experiment: _Experiment) -> PredictorFactory:
+    from wrc_predictor.models.linear import RidgeFeaturePredictor  # scikit-learn: imported lazily
+
     columns = [column for group in experiment.groups for column in group_columns(group, config)]
 
     def factory() -> Predictor:
@@ -767,8 +768,11 @@ def _interpretation(
 ) -> pd.DataFrame:
     """The importances of every model fitted on all stored events.
 
-    This is the fit a live prediction of the next event would make: the start date is pinned to
-    the day after the latest stored event, in that event's season.
+    Each model is fitted on all stored events, with the recency weights relative to the season of
+    the latest stored event (the start date is pinned to the day after that event). This is close
+    to, but not exactly, the fit of the next live prediction: that one weighs relative to the
+    season of the event it predicts (after a season finale, the next season), which scales all
+    weights (for Ridge a slightly different effective regularisation).
     """
     data = pd.concat([event.mode_a for event in events], ignore_index=True)
     last = max(events, key=lambda event: (event.start_date, event.event_id))
@@ -796,7 +800,9 @@ def run_model_backtest(
     committed. Returns the result rows (`RESULT_COLUMNS`) and the summary (mode A, validation,
     holdout and all events, plus the paired columns against the championship) and writes them to
     `backtest_models.csv` and `backtest_models_summary.csv`. `model_interpretation.csv` holds the
-    feature importances of the models fitted on all stored events.
+    feature importances of each model fitted on all stored events, with the recency weights
+    relative to the season of the latest stored event (close to, not exactly, the fit of the next
+    live prediction).
     """
     if not models:
         raise ValueError("Give at least one model to compare")

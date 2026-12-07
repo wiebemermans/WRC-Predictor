@@ -5,11 +5,12 @@ A ``ModelSpec`` is the unit the tuning compares, the configuration (`config/conf
 setting, used as the model name in every result file) and supplies fresh predictors per fold.
 
 The model classes are resolved lazily: ``wrc_predictor.config`` imports this module, and
-scikit-learn and XGBoost (each takes a second or more to import) are only imported when a predictor
-is built, never when a spec is validated and so never at ``wrc`` start-up, whatever the
-configuration holds. The parameters are therefore validated here without the model classes: the
-XGBoost parameters against a static list (``XGB_PARAMETER_NAMES``) that a test compares with the
-installed XGBoost.
+scikit-learn and XGBoost (each takes a second or more to import) are never imported by validating a
+spec, by loading the configuration or by importing ``wrc_predictor.cli``, whatever the
+configuration holds. The model modules (``models.linear``, ``models.boosting``) are only imported
+when a predictor is built or a backtest runs. The parameters are therefore validated here without
+the model classes: the XGBoost parameters against a static list (``XGB_PARAMETER_NAMES``) that a
+test compares with the installed XGBoost.
 """
 
 import math
@@ -25,7 +26,7 @@ from wrc_predictor.models.common import FeaturePredictor, check_half_life, check
 MODEL_FAMILIES = ("ridge", "xgb_regressor", "xgb_ranker")
 
 # The parameters a spec of the family must give. The boosting families accept every other valid
-# XGBoost parameter on top (see `boosting.check_xgb_params`); Ridge accepts nothing else.
+# XGBoost parameter on top (see `check_xgb_params` below); Ridge accepts nothing else.
 FAMILY_PARAMS: dict[str, frozenset[str]] = {
     "ridge": frozenset({"alpha"}),
     "xgb_regressor": frozenset({"max_depth", "n_estimators"}),
@@ -97,6 +98,9 @@ FORBIDDEN_XGB_PARAMS = {
     "objective": "the objective is fixed per model family",
     "subsample": "row sampling depends on the number of threads and is not reproducible",
     "sampling_method": "row sampling depends on the number of threads and is not reproducible",
+    "early_stopping_rounds": "early stopping needs a validation set and the models have none",
+    "booster": "only the default tree booster is supported: gain and TreeSHAP need trees",
+    "device": "the models run on the CPU only, which keeps them reproducible",
 }
 
 _NAME_ABBREVIATIONS = {"alpha": "a", "max_depth": "d", "n_estimators": "n"}
