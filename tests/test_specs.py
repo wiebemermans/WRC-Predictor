@@ -133,6 +133,18 @@ def test_equality_and_hash_follow_the_settings():
             "Parameter sampling_method is not allowed",
         ),
         (
+            {"family": "xgb_regressor", "params": {**XGB, "early_stopping_rounds": 5}},
+            "Parameter early_stopping_rounds is not allowed: .*validation set",
+        ),
+        (
+            {"family": "xgb_regressor", "params": {**XGB, "booster": "gblinear"}},
+            "Parameter booster is not allowed: .*tree booster",
+        ),
+        (
+            {"family": "xgb_ranker", "params": {**XGB, "device": "cuda"}},
+            "Parameter device is not allowed: .*CPU",
+        ),
+        (
             {"family": "xgb_regressor", "params": {**XGB, "objective": "rank:ndcg"}},
             "Parameter objective is not allowed",
         ),
@@ -274,6 +286,13 @@ def test_importing_the_cli_never_imports_xgboost():
     assert _run(code) == "False"
 
 
+def test_importing_the_cli_never_imports_scikit_learn():
+    # scikit-learn takes seconds to import and every `wrc` command, also the hourly ones of the
+    # scheduled workflow, imports the CLI.
+    code = "import sys\nimport wrc_predictor.cli\nprint('sklearn' in sys.modules)"
+    assert _run(code) == "False"
+
+
 def test_validating_a_ridge_spec_never_imports_scikit_learn():
     # scikit-learn takes seconds to import; every `wrc` command validates the model section.
     code = (
@@ -306,9 +325,11 @@ def test_loading_a_config_with_all_three_families_never_imports_xgboost(tmp_path
         "model:\n"
         "  final: xgb_ranker\n"
         "  tuned:\n"
-        "    ridge: {feature_set: kept, params: {alpha: 10.0}, half_life: 2.0}\n"
-        "    xgb_regressor: {params: {max_depth: 2, n_estimators: 100}}\n"
-        "    xgb_ranker: {feature_set: base, params: {max_depth: 1, n_estimators: 50}}\n",
+        "    ridge: {feature_set: kept, label: classified, params: {alpha: 10.0}, half_life: 2.0}\n"
+        "    xgb_regressor: {feature_set: all, label: classified,\n"
+        "      params: {max_depth: 2, n_estimators: 100}, half_life: null}\n"
+        "    xgb_ranker: {feature_set: base, label: classified,\n"
+        "      params: {max_depth: 1, n_estimators: 50}, half_life: null}\n",
         encoding="utf-8",
     )
     code = (

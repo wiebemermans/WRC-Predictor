@@ -669,12 +669,15 @@ def models_config(tmp_path: Path) -> str:
                     "tuned": {
                         "ridge": {
                             "feature_set": "kept",
+                            "label": "classified",
                             "params": {"alpha": 10.0},
                             "half_life": 2.0,
                         },
                         "xgb_ranker": {
                             "feature_set": "base",
+                            "label": "classified",
                             "params": {"max_depth": 1, "n_estimators": 3},
+                            "half_life": None,
                         },
                     },
                 },

@@ -75,13 +75,15 @@ switch is part 3, see [model.md](model.md#the-live-switch)).
 
 | Field | Default | Allowed values | Meaning |
 |---|---|---|---|
-| `model.tuned.<family>.feature_set` | `all` | `base`, `kept`, `all` | The feature groups, see [model.md](model.md#the-model-specs-and-names). |
-| `model.tuned.<family>.label` | `classified` | `classified`, `all_cars` | The training label. |
-| `model.tuned.<family>.params` | empty | Ridge: `alpha` (a number above 0). XGBoost: `max_depth` and `n_estimators` (integers of at least 1), required, plus any other valid XGBoost parameter except `objective`, `subsample` and `sampling_method` | The model parameters. |
-| `model.tuned.<family>.half_life` | `null` | `null` or a number above 0 | The recency half-life in seasons; `null` is equal weights. |
+| `model.tuned.<family>.feature_set` | required | `base`, `kept`, `all` | The feature groups, see [model.md](model.md#the-model-specs-and-names). |
+| `model.tuned.<family>.label` | required | `classified`, `all_cars` | The training label. |
+| `model.tuned.<family>.params` | required | Ridge: `alpha` (a number above 0). XGBoost: `max_depth` and `n_estimators` (integers of at least 1), required, plus any other valid XGBoost parameter except `objective`, `subsample`, `sampling_method`, `early_stopping_rounds`, `booster` and `device` | The model parameters. |
+| `model.tuned.<family>.half_life` | required | `null` or a number above 0 | The recency half-life in seasons; `null` is equal weights (written out, never left out). |
 | `model.final` | `null` | `null` or one of the families under `tuned` | The family of the final model. |
 
-Every entry is validated by building its `ModelSpec`, and the error names the family. The block is
+All four fields of an entry are required, so a hand-edited entry that forgets one fails at load time
+instead of silently running another configuration. Every entry is validated by building its
+`ModelSpec`, and the error names the family. The block is
 not written by hand: `wrc tune` prints it, see [below](#wrc-tune). An example (invented values):
 
 ```yaml

@@ -12,7 +12,9 @@ Missing feature values (NaN) are not imputed: XGBoost learns per split which sid
 
 Reproducibility: the defaults have no ``subsample`` (row sampling in XGBoost depends on the number
 of threads, so the same code would give different predictions per machine) and use one thread.
-Column sampling (``colsample_bytree``) has no such problem. Parameters that would break this, or
+Column sampling (``colsample_bytree``) has no such problem. Only the default tree booster is used
+(gain and TreeSHAP need trees), on the CPU, without early stopping (there is no validation set).
+Parameters that would break this, or
 that are fixed per family, are rejected with the reason instead of being ignored.
 """
 

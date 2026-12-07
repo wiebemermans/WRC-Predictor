@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 import pandas as pd
-from sklearn.pipeline import Pipeline
 
 from wrc_predictor.models.common import FeaturePredictor
 
@@ -52,6 +51,8 @@ def feature_importance(
         if "start_date" not in data.columns:
             raise ValueError("Give start_date or a start_date column in data")
         start_date = data["start_date"].max()
+    from sklearn.pipeline import Pipeline  # imported lazily: scikit-learn is slow to import
+
     model = predictor.fitted_model_for(start_date, season)
     nan = np.full(len(columns), np.nan)
     if isinstance(model, Pipeline):
