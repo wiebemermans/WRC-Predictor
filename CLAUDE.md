@@ -14,7 +14,8 @@ experiment log (`wrc backtest --suite features`, validation events only), the mo
 (`wrc tune`) and the comparison on the holdout (`wrc backtest --suite models`); the final model is
 `ridge_a100_kept_h2` (`docs/model.md`). Part 3, the switch of `wrc predict` to that model, comes
 after Rallye Monte-Carlo 2027 (the bar, the validation position score above the championship
-baseline's, is met); until then `wrc predict` uses the baselines. Phase 5 is the Monte-Carlo
+baseline's, is met); until then `wrc predict` uses the baselines. Its checklist is in
+`docs/model.md` ("Part 3: the checklist"); do it right after phase 5. Phase 5 is the Monte-Carlo
 go-live in January, where live behaviour during a rally is measured. All `wrc` commands below
 exist: `version`, `fetch`, `backtest`, `tune`, `explore`, `predict --next`, `evaluate` and
 `readme`. The scheduled workflow `predict.yml` runs `fetch`, `predict --next`, `evaluate` and

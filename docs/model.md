@@ -535,9 +535,76 @@ the holdout is scored (decision of the project owner, 6 December 2026):
 - **The timing.** Only after Rallye Monte-Carlo 2027 (21-24 January), as a separate pull request
   (part 3), never in the pull request that adds the models. The go-live at Monte-Carlo is where the
   live behaviour of the pipeline is measured (phase 5), with the baseline predictions unchanged.
-- **What part 3 changes.** The prediction function and the `predict` configuration, which accept only
-  baselines today, and the `model` block of the prediction file (`kind` is `baseline` now). Part 2
-  does not touch `predict`.
+- **Status (7 December 2026).** The bar is met (33.0 against 27.0 on validation), so the switch
+  will happen. Parts 1 and 2 are merged (#9, #10, #11); part 3 is **open**. Until it is merged,
+  `wrc predict` keeps using the championship baseline, also at Monte-Carlo.
+
+### Part 3: the checklist
+
+The work of part 3, so that nothing has to be rediscovered. It is the last open box of phase 7 in
+the [roadmap](../WRC-prediction-model-roadmap.md). The code can be written before Monte-Carlo, but
+the pull request is merged only after it.
+
+**When.** After Rallye Monte-Carlo 2027 is final and stored, and after the phase 5 checks (the live
+API behaviour) are done; ideally before the second rally of 2027, so that every later rally is
+predicted by the model. Branch `feat/mode-a-live-model`.
+
+**Before starting, check:**
+
+- [ ] The Monte-Carlo go-live (phase 5) worked on the baselines, and its fixes are merged.
+- [ ] The 2027 drivers match their 2026 rows by `driver_key` (the API renumbers people every
+  season); otherwise the championship and form features of round 2 are wrong.
+- [ ] The 2027 entries have a `manufacturer`, and RC1 detection works for the WRC27 cars. The era
+  is `wrc27` from 2027 (`features/inputs.py::ERAS`), so the team features start without history:
+  that is intended, not a bug.
+- [ ] `config/config.yaml` still holds the pre-registered model (`model.final: ridge`,
+  `ridge_a100_kept_h2`) and `tests/test_model_choice.py` passes. Do **not** retune with 2027 data
+  in part 3: the model is refitted on all earlier events on every run anyway, and a new tuning is
+  a new decision with its own protocol.
+
+**Code:**
+
+- [ ] `models/predict.py::predict_mode_a` accepts a `ModelSpec` next to a baseline name. For a
+  model it builds the cars of the stored events (`features.inputs.load_feature_inputs(...).cars`)
+  plus the live event (`live_cars(event, tables, mode_a_car_set(tables))`), runs
+  `features.build.with_features` on the concatenation, fits the predictor on the rows of the other
+  events and predicts the live event's rows without labels. Same code path as the backtest, so a
+  live prediction equals the backtest prediction of the same event.
+- [ ] `live.py::_mode_a_history` returns those cars (a superset of the mode A frames, so the
+  baselines keep working).
+- [ ] **History guard** (from the leakage review): refuse, or warn loudly in the run log, when a
+  calendar event that is final and earlier than the live event is not stored (`has_data` false).
+  A silently shorter history gives features that differ from the backtest.
+- [ ] `config.py`: `predict.mode_a_model` also accepts `model`, which means `model.final`; it is
+  an error when `model.final` is empty. The CLI resolves it to the `ModelSpec` before calling
+  `predict_next`.
+- [ ] The prediction file: `"model": {"name": "ridge_a100_kept_h2", "kind": "model"}` instead of
+  `kind: "baseline"` (`_payload` in `models/predict.py`); the README block and `format_prediction`
+  print the kind, so their text follows.
+- [ ] Keep the run time in mind: loading the feature inputs takes about 7 s and the Ridge fit about
+  a second, against the 20-minute limit of `predict.yml`. No new step in the workflow.
+
+**Tests:**
+
+- [ ] A golden payload with `kind: "model"`; the baseline payloads stay byte-identical.
+- [ ] Parity: on synthetic events, the rank that `predict_mode_a` gives the last event equals the
+  rank of that event in the backtest with the same spec.
+- [ ] An empty history (no stored event) gives the championship order, as the fallback promises.
+- [ ] The history guard: a final but unstored earlier event is refused or logged.
+- [ ] `tests/test_config.py` (the allowed names and messages), `tests/test_predict.py` and
+  `tests/test_live.py` updated; `tests/test_workflows.py` should need no change.
+
+**Then switch and document:**
+
+- [ ] Set `predict.mode_a_model: model` in `config/config.yaml`.
+- [ ] `docs/usage.md` (the `model` block of a prediction file, `kind: "model"`, the allowed values
+  of `mode_a_model`), `docs/automation.md` (what mode A runs, the run time), the README text,
+  this section (status: done, with the date and the first rally on the model), the CLAUDE.md
+  status, and tick the box in the roadmap.
+- [ ] Note for the scores: `wrc evaluate` averages the mode A scores per mode, not per model
+  (`evaluation/history.py`), so the 2027 average mixes the Monte-Carlo baseline prediction with the
+  model's. Every prediction file keeps its model name, so this can be split later; mention it in the
+  README or `docs/usage.md` when the switch is made.
 
 ## Final model and storage
 
