@@ -290,7 +290,8 @@ conflict otherwise. A local `wrc predict --next` also writes to your own `data/r
 - **Delayed or dropped runs.** GitHub guarantees no exact start time for scheduled workflows; under
   load they slip or are dropped without a trace in the list of runs. The next run catches up, but
   with only the newest cut-off: a missed stage has no mode B file. That is why the workflow runs
-  every hour, and why you can start it by hand.
+  every hour, and why you can start it by hand. In practice far fewer runs start than scheduled;
+  see [Sparse scheduled runs: open decision](#sparse-scheduled-runs-open-decision).
 - **Default branch only.** Scheduled workflows run only from the workflow file on the default
   branch (`main`). `predict.yml` does nothing until it is merged.
 - **Disabled after 60 days.** In a public repository GitHub disables scheduled workflows after 60
@@ -313,6 +314,46 @@ conflict otherwise. A local `wrc predict --next` also writes to your own `data/r
 - **A missing mode A is a warning, not an error.** If the entry list appears only after the first
   stage has started and a stage is already completed, there is no mode A for that rally and the
   run stays green. Look for `no mode A before the first completed stage; skipped` in the log.
+
+### Sparse scheduled runs: open decision
+
+**Observed (7 December 2026).** The cron asks for a run every hour (`17 * * * *`), but between 4
+and 7 December GitHub started only 9 scheduled runs, about three a day, around 02:30, 11:30 and
+20:30 UTC, and never at minute 17. That was a quiet week without a rally; GitHub may schedule
+differently at other times, but nothing guarantees it.
+
+**Why it matters.** A run writes at most one prediction file, and a mode B file only for the newest
+completed stage. With 8-9 hours between runs, most stages of a rally day get no mode B prediction.
+Mode A is safe: the window opens 00:00 UTC on the day before the start date, so several runs fall
+before the first stage.
+
+**The options** (none chosen yet; decide before Rallye Monte-Carlo, 21-24 January 2027). None of
+them needs a machine of your own that is always on.
+
+- **A. The workflow restarts itself during a rally.** While the next event's prediction window is
+  open, each run waits about 15 minutes at the end and then starts the next run with
+  `gh workflow run predict.yml`. A `workflow_dispatch` started with the built-in `GITHUB_TOKEN` is
+  the documented exception that does create a new run, so no secret or outside service is needed.
+  The hourly cron stays as the starter: the first scheduled run in the window starts the chain, and
+  restarts it if it breaks. Outside the window nothing changes.
+  - Changes: `actions: write` in `permissions`; a final step that waits and dispatches; the 20-minute
+    `timeout-minutes` raised to cover the wait; `wrc predict --next` has to tell the workflow
+    whether the window is open (a small CLI change); `tests/test_workflows.py` updated.
+  - Risk: a chain that keeps restarting itself. The window bounds it (about 5 days per rally), and
+    the cron covers a chain that stops. Minutes are free in a public repository.
+- **B. A free online cron service** (for example cron-job.org) calls the GitHub API every 15 minutes
+  to start `predict.yml` (`workflow_dispatch`). No code change.
+  - Needs a fine-grained token (this repository only, Actions write) stored with a third party; give
+    it an expiry date.
+  - Outside rally weekends it causes about 96 idle runs of a minute a day, unless the job is paused
+    between rallies.
+- **C. Accept the gaps for Monte-Carlo.** Start extra runs by hand during the weekend (on GitHub,
+  also from a phone browser: Actions, Prediction, Run workflow) and measure the real run rate as
+  part of phase 5, then decide. The cost is a thin first rally: few mode B cut-offs to score.
+
+Preferred so far: A (no machine, no token, everything versioned and tested in the repository).
+When a choice is made, replace this section with what was done and update
+[Schedule](#schedule) and [Permissions and secrets](#permissions-and-secrets) if they change.
 
 ## Dry runs
 

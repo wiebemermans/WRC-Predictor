@@ -241,6 +241,7 @@ the workflow runs green on `main`.
 does differently.
 
 - [ ] Before the rally: check the final 2027 sporting regulations (road order, a possible qualifying stage) and the 2027 entry list (does RC1 detection still work with WRC27 cars?), and that the 2027 drivers still match 2026 by `driver_key` (the API renumbers people per season; the championship baseline of round 1 depends on it)
+- [ ] Before the rally: decide how to get more runs during a rally. GitHub started only about three of the 24 hourly scheduled runs a day in December 2026, which leaves most stages without a mode B prediction; the options (the workflow restarts itself, an online cron service, or accept the gaps) are in [`docs/automation.md`](docs/automation.md#sparse-scheduled-runs-open-decision)
 - [ ] Follow the first runs; start manually if scheduled runs are dropped
 - [ ] Measure from the logs: when start lists are published, how fast a stage appears after the last car, whether times are provisional first
 - [ ] Fix what differs; if updates turn out to arrive only per day, mode B updates per leg instead of per stage

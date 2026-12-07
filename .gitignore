@@ -34,3 +34,6 @@ PLAN.md
 
 # CodeGraph index
 .codegraph/
+
+# VSCode settings
+.vscode/
