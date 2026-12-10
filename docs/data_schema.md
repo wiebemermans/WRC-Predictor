@@ -1,5 +1,10 @@
 # Data schema: `data/tables/`
 
+The columns, dtypes, keys and meaning of the ten parquet tables, which columns are labels (final
+state) and the known values per column. Read it when you use a table or a column in code or need
+to know whether a column may be used as a feature. How the data gets there and its quirks:
+[data_pipeline.md](data_pipeline.md).
+
 The pipeline stores ten tables of finished events as parquet in `data/tables/`: the calendar
 (`events`) and nine tables per event. The schema of every table lives in
 `src/wrc_predictor/data/schema.py` and is enforced before every write and after every load
@@ -245,39 +250,27 @@ up to the event's `shakedownCount`. The best run of a car is chosen by the featu
 
 ## Labels
 
-These columns describe the end of the event. They are **never a feature for the same event**.
+These columns describe the end of the event. They are **never a feature for the same event**. The
+replay and leakage rules built on them (who is running at cut-off k, the stage order, the penalty
+times) are in [evaluation.md](evaluation.md#prediction-moments-and-data-contract) and
+[evaluation.md](evaluation.md#stage-cut-off-replay).
 
 - `entries.final_status`: `Entry`, `Retired`, `Rejoined`, `NonStarter` and more describe the end of
-  the event. When replaying to cut-off k, derive who runs, retired or rejoined from the stage times
-  up to k.
+  the event.
 - The whole `results` table: the final classification.
 - `events.has_data`: says whether the event has been fetched, so it is bookkeeping, not rally data.
 - `stages.status`: the final state of each stage. Whether a stage was cancelled or interrupted is
-  only known afterwards. For mode A, the total distance of the rally must therefore not drop stages
-  that were cancelled later.
+  only known afterwards, so for mode A the planned distance of the rally still includes stages that
+  were cancelled later.
+- The membership of `stage_results`: it is fetched after the rally, drops cars that retire for good
+  and keeps cars that will rejoin, and its lines after stage k can already include penalties applied
+  later.
+- Rally2 and Assessed penalty times in `stage_times` are entered once a car rejoins, so in final
+  data they describe the future (recognised by the replay).
 
-## Leakage notes
-
-- **Mode B at cut-off k uses stages 1..k only.** Running, retired and rejoined cars are derived from
-  `stage_times` of those stages, not from `entries.final_status` or `results`.
-- **`stage_results` is fetched after the rally.** The lines after stage k can already include
-  penalties that were applied after stage k. Rebuild the standing after stage k from the
-  `stage_times` of stages 1..k where this matters.
-- **Start lists by leg.** The start list of leg d may be used only from the end of leg d-1, because
-  it is set by the standings of the previous day.
-- **The car set is the RC1 cars that started**: those with a stage-time row that is not `DNS` on
-  the first stage that has times, not the entry list, which still contains non-starters. See [Car set and
-  target](./evaluation.md#car-set-and-target).
-- **Stage order is `(leg_order, number)`.** The stage `number` alone is not chronological (2020
-  Rally Sweden) and stage ids are not ordered at all.
-- **Penalty times for Rally2 restarts are entered afterwards.** A car that drops out and rejoins
-  gets a time for every stage it missed (fastest time plus 7 or 10 minutes, source `Rally2` or
-  `Assessed`), entered once it rejoins. In the final data they describe the future; see
-  [Stage cut-off replay](./evaluation.md#stage-cut-off-replay) for how they are recognised.
-- **`stage_results` drops cars that retire for good and keeps cars that will rejoin.** Its
-  membership is final-state information.
-- **Entry list order.** `entries.entry_list_order` is 0 for every 2018 entry (missing); otherwise
-  it looks like the organiser's seeding and is published before the event.
+Not a label: `entries.entry_list_order` (0 for every 2018 entry, treated as missing; otherwise the
+organiser's seeding, published before the event), and the start list of a leg, which may be used
+only from the end of the previous leg (it is set by the previous day's standings).
 
 ## Known values per column
 
@@ -319,16 +312,16 @@ metric that uses them.
 
 ## From API response to table
 
+The traps of the data itself and how each is handled are listed in
+[data_pipeline.md](data_pipeline.md#data-quirks-and-how-each-is-handled); the parsing rules in short:
+
 - **Pydantic models** (`data/models.py`) describe only what the pipeline uses. Unknown fields are
   ignored; every field that the API can null or omit is optional. A response with an unexpected
   shape raises an error that names the endpoint.
 - **Plain-text statuses.** Status, source and type fields stay plain strings, so a value that was
   never seen before does not break a run.
-- **Only the integer `*Ms` durations are used.** The ISO and .NET duration strings and all `*Local`
-  datetimes are unreliable and are not read.
-- **UTC times without offset become timezone-aware.** The API sends UTC instants without an offset;
-  the models mark them as UTC. Dates (`startDate`, `finishDate`, `legDate`) stay calendar dates.
-- **Names are repaired in the tables only.** Double-encoded UTF-8 is repaired for names, teams,
-  vehicle models, locations and stage names; the raw cache stays untouched.
-- **`class_name` joins the class names** of an entry with `", "`, so a car with several classes
-  gets one text. `group_name` is the group name as delivered.
+- **Only the integer `*Ms` durations are used**, and UTC times without offset become
+  timezone-aware (the API sends UTC instants without an offset). Dates (`startDate`, `finishDate`,
+  `legDate`) stay calendar dates; ISO and .NET duration strings and `*Local` datetimes are not read.
+- **Names are repaired in the tables only** (double-encoded UTF-8); the raw cache stays untouched.
+- **`class_name` joins the class names** of an entry with `", "`; `group_name` is as delivered.

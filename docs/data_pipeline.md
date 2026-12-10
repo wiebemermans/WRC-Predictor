@@ -1,5 +1,11 @@
 # Data pipeline
 
+How data gets from the WRC API into `data/raw/` and `data/tables/`: the rules for using the API,
+the endpoints, the raw cache, the `wrc fetch` commands, the storage and why the tables are in Git,
+the data quirks and how each is handled, and the live behaviour of the API. Read it before touching
+the client, the parsing or the fetch, or when a number in the tables looks odd (the quirks list).
+Table columns are in [data_schema.md](data_schema.md).
+
 ## Source and rules for using the API
 
 Rally data comes from the undocumented JSON API behind wrc.com. It needs no key and has no
@@ -197,18 +203,10 @@ logged as a warning.
 
 ### Configuration (`config/config.yaml`)
 
-Only the CLI reads the configuration (`--config PATH` for another file); library functions receive
-explicit arguments. Every section and field is optional, unknown keys are rejected, and an empty
-file is an error.
-
-| Field | Default | Meaning |
-|---|---|---|
-| `seasons.first` | `2018` | First season fetched by default. Cannot be earlier than 2018. |
-| `seasons.last` | `null` | Last season fetched by default; `null` is the current calendar year. At least `first`. |
-| `api.base_url` | the host above | Base URL of the API. Must start with `https://`. |
-| `api.min_interval_seconds` | `0.5` | Pause between request starts. Cannot be below 0.5. |
-| `paths.raw_dir` | `data/raw` | Raw JSON cache (not in Git), relative to the repository root. |
-| `paths.tables_dir` | `data/tables` | Compact parquet tables, relative to the repository root. |
+The fields that matter here are `seasons.first`, `seasons.last`, `api.base_url`,
+`api.min_interval_seconds` (never below 0.5) and `paths.raw_dir` / `paths.tables_dir`; all fields,
+defaults and allowed values are in
+[usage.md](usage.md#configuration-configconfigyaml).
 
 ## Storage of the tables
 
@@ -383,13 +381,11 @@ that are not in `KNOWN_VALUES`, and completed stages without stage times.
 
 ## Calendar check
 
-The calendar comes from `season-detail.json` and was checked against the official calendar. The API
-lists 13 rounds for 2026 and that is correct: Rally Saudi Arabia (planned 11–14 November 2026) was
-cancelled in September 2026 and not replaced, so Rally Italia Sardegna (1–4 October) was the final
-round. 2019 Australia and 2020 Ypres are listed but empty because they were cancelled.
-
-The code resolves the WRC season ids from `seasons.json` (name "World Rally Championship"; the list
-also contains ERC seasons). For reference:
+The calendar comes from `season-detail.json` and was checked against the official calendar (2026
+has 13 rounds, Rally Saudi Arabia was cancelled; details in the
+[archive](archive/data-pipeline-history.md#calendar-check-december-2026)). The code resolves the WRC
+season ids from `seasons.json` (name "World Rally Championship"; the list also contains ERC
+seasons). For reference:
 
 | Year | 2018 | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | 2027 |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -397,63 +393,54 @@ also contains ERC seasons). For reference:
 
 ## Live behaviour
 
-Not measured yet: no real rally has been followed with the automation (phase 5, Rallye Monte-Carlo
-2027). What exists is the code path and the logging to measure it.
+This doc owns what is known and unknown about the API during a rally. Not measured yet: no real
+rally has been followed with the automation (phase 5, Rallye Monte-Carlo 2027). What exists is the
+code path and the logging to measure it.
 
 **The live path.** `wrc predict --next` (`live.py`) fetches the next event with `fetch_event` once
-its prediction window is open, which is from 00:00 UTC on the day before its start date until the
-event is final. Outside the window it makes no API request. A fetch in the window is always fresh
-(no `fresh_after`, so no cached response is used), a stage whose first car is due after the moment
-of the fetch is not requested, and nothing is stored in `data/tables/`: the event is only stored by
-`wrc fetch` once it is final. The raw responses are written to `data/raw/` like any other
-response. A run asks for about 10 requests before the first stage (the event, entries, itinerary,
-results, stages, one start list per leg and the shakedown) and for 3 more per stage that has
-started (stage times, results after the stage and split times), so about a minute of pauses late in
-a long rally. The decision logic is in [automation.md](automation.md#how-wrc-predict---next-decides).
+its prediction window is open (from 00:00 UTC on the day before its start date until the event is
+final); outside the window it makes no API request. A fetch in the window is always fresh (no
+`fresh_after`), a stage whose first car is due after the moment of the fetch is not requested, and
+nothing is stored in `data/tables/`: `wrc fetch` stores the event once it is final. Raw responses
+are written to `data/raw/` as usual. A run asks for about 10 requests before the first stage (the
+event, entries, itinerary, results, stages, one start list per leg and the shakedown) and 3 more per
+stage that has started (stage times, results after the stage, split times): about a minute of pauses
+late in a long rally. The decision logic is in
+[automation.md](automation.md#how-wrc-predict---next-decides).
 
-**What each run logs** (INFO, a few lines, the input for phase 5):
+**What each run logs** (INFO, the input for phase 5):
 
 - the event, season, round, event id and the window;
 - per stage that has started (its first car is due, or it has rows): the code, the status, the
-  number of RC1 times and the `x-results-fetched` header of that stage's `results.json` response
-  (`-` if absent);
+  number of RC1 times and the `x-results-fetched` header of that stage's `results.json` (`-` if
+  absent);
 - per leg the start list: `publishedStatus` and the number of cars, or `missing`;
 - the shakedown: the number of runs and of RC1 cars with a run;
-- the live entry statuses of the RC1 cars with counts. These are only logged, never used: they are
-  final-state fields, see [CLAUDE.md](../CLAUDE.md#domain-rules-that-are-easy-to-get-wrong);
+- the live entry statuses of the RC1 cars with counts. Only logged, never used: they are final-state
+  fields, see [data_schema.md](data_schema.md#labels);
 - every warning of the fetch (legs without a start list, no shakedown, ...).
 
-**The raw responses artifact.** The workflow uploads `data/raw/events/` of every run as the
-artifact `raw-api-responses-<attempt>` (30 days). `data/raw/` is not in Git, so without it the real
-responses of a rally weekend would be lost. Each response has a `.meta.json` with `fetched_at`
-and `x-results-fetched`, so the snapshots show what the API returned at each hour. How to download
-it: [automation.md](automation.md#what-the-workflow-does).
+**The raw responses artifact.** The workflow uploads `data/raw/events/` of every run as the artifact
+`raw-api-responses-<attempt>` (30 days), because `data/raw/` is not in Git. Each response has a
+`.meta.json` with `fetched_at` and `x-results-fetched`, so the snapshots show what the API returned at
+each hour. How to download it: [automation.md](automation.md#what-the-workflow-does).
 
-**What is known.** Each response is fetched upstream and cached for 30 seconds
-(`x-results-fetched` shows when), and the data model has live statuses.
+**Known.** Each response is fetched upstream and cached for 30 seconds (`x-results-fetched` shows
+when), and the data model has live statuses.
 
-**What is not known**, and measured in phase 5 from the logs and the artifacts: how soon after the
-last car a stage appears; whether times are provisional and change afterwards (a stage is probably
+**Not known**, to be measured in phase 5 from the logs and the artifacts: how soon after the last car
+a stage appears; whether times are provisional and change afterwards (a stage is probably
 `Completed` only when the whole field has finished it, which may be an hour or two after the RC1
 cars); when `publishedStatus` of a start list changes; when the shakedown times appear; whether
-updates arrive per stage or only per leg (then mode B updates per leg, see the roadmap); and
-whether the 2027 entry list is still detected as RC1 with the WRC27 cars.
+updates arrive per stage or only per leg (then mode B updates per leg, see the roadmap); and whether
+the 2027 entry list is still detected as RC1 with the WRC27 cars.
 
 ## The 2018–2026 backfill
 
-The history was fetched on 2–3 December 2026 with `uv run wrc fetch --start 2018 --end 2026`, in
-two runs (the first was paused after 2019 Finland and resumed the next day without losing work).
-
-| | |
-|---|---|
-| Calendar | 113 rounds in 9 seasons (2025 has 14 rounds, including Rally Saudi Arabia) |
-| Stored | 111 events with all nine tables |
-| Listed without data | 2: 2019 Rally Australia and 2020 Ypres Rally (cancelled) |
-| Failures | none; 2018 Portugal is stored without the split times of three stages (see above) |
-| Requests | about 7,300 in total (474 of them in a first probe of seven events), roughly 1.5 hours |
-| `data/raw/` | about 210 MB of JSON (not in Git) |
-| `data/tables/` | 1,008 parquet files, 13.4 MB; the largest file is 50 kB |
-| Rows | 6,590 entries, 4,898 results, 2,063 stages, 109,471 stage times, 104,195 overall-after-stage rows, 387,233 split times, 21,029 start-list rows, 13,095 shakedown runs |
+Coverage: 113 rounds in 9 seasons, 111 events stored with all nine tables, 2 cancelled rounds
+listed without data (2019 Australia, 2020 Ypres), no failures; about 7,300 requests and 1.5 hours
+on 2–3 December 2026. Counts, sizes and rows per table:
+[archive/data-pipeline-history.md](archive/data-pipeline-history.md#the-20182026-backfill).
 
 ## Tests
 

@@ -1,11 +1,11 @@
 # Evaluation
 
-This document defines how a prediction is judged, before any model exists: what is predicted and
-when, which data may be used, how the target and the metrics are defined, how the state of a rally
-after stage k is rebuilt (the stage cut-off replay), what the baselines are, how the walk-forward
-backtest runs, and how the baselines score. Everything in it is implemented in
-`src/wrc_predictor/evaluation/` and `src/wrc_predictor/models/baselines.py`; the numbers are from
-the 2018–2026 data as of 3 December 2026.
+How a prediction is judged, before any model exists: what is predicted and when, which data may be
+used, the target and the metrics, the stage cut-off replay (the state of a rally after stage k), the
+baselines, the walk-forward backtest, and how live predictions are scored. Read it before changing
+a metric, the replay, a baseline or the backtest, or when you compare scores. Everything in it is
+implemented in `src/wrc_predictor/evaluation/` and `src/wrc_predictor/models/baselines.py`; counts
+are from the 2018–2026 data as of 4 December 2026.
 
 At a glance:
 
@@ -63,12 +63,9 @@ stage-time row there that is not `DNS`. This leaves out non-starters and cars th
 start. "Started", not "has a time": a car that went out on that stage and rejoined later only gets
 its (penalty) time there once it rejoins, while a car that went out for good has none; both
 started. The 2018–2026 data has no RC1 car that started later than the first stage with times, so
-the set is the same for mode A and for every cut-off. Live mode A cannot know who starts: it
-predicts the RC1 cars on the start list of the first stage's leg, which are exactly the starters in
-103 of the 104 events that have that start list (2023 Chile is the exception: one listed car did
-not start SS1). The RC1 entry list would match in only 92 of 111 events (non-starters), and 7
-events lack the first leg's start list, where all RC1 entries are used. That difference is not
-measured by the backtest, see [Live predictions and their scores](#live-predictions-and-their-scores).
+the set is the same for mode A and for every cut-off. Live mode A cannot know who starts and uses
+the start list of the first leg instead, so the live and backtest car sets can differ; see
+[Live predictions and their scores](#live-predictions-and-their-scores).
 
 **Target** (`evaluation/target.py`, `final_order`). One row per car of the car set, sorted by
 `entry_id`:
@@ -399,68 +396,21 @@ change in a score then shows up as a diff.
 
 ## Baseline scores
 
-Snapshot of 4 December 2026 (data 2018–2026, 111 events with data, 98 scored). They come from
-`output/backtests/backtest_baselines_summary.csv` and change when the data or the code changes:
-rerun `uv run wrc backtest` and read the file for the current values. `Winner` is `winner_hit` as
-a percentage; `Podium` is `podium_overlap` (0 to 3).
-The snapshot of 3 December was affected by the 2026 id break (drivers were matched by
-`driver_id`, which the API renumbered for 2026); only the 2026 rows of `championship` and
-`previous_edition` changed.
+Snapshot of 4 December 2026 (111 events with data, 98 scored), from
+`output/backtests/backtest_baselines_summary.csv`; rerun `uv run wrc backtest` for current values.
+The full tables (mode A per model and period, mode B per distance group) and their reading are in
+[archive/evaluation-history.md](archive/evaluation-history.md#baseline-scores-snapshot-of-4-december-2026).
 
-**Mode A, mean per event.**
-
-| Model | Period | Events | MAE | Spearman | Winner | Podium | Position score |
-|---|---|---|---|---|---|---|---|
-| championship | validation | 58 | 2.617 | 0.389 | 29.3% | 1.50 | 27.0 |
-| championship | holdout | 40 | 2.480 | 0.394 | 10.0% | 1.30 | 26.8 |
-| previous_edition | validation | 58 | 2.790 | 0.317 | 27.6% | 1.28 | 22.4 |
-| previous_edition | holdout | 40 | 2.500 | 0.366 | 17.5% | 1.45 | 25.9 |
-| shakedown | validation | 58 | 2.704 | 0.332 | 31.0% | 1.36 | 24.7 |
-| shakedown | holdout | 40 | 2.683 | 0.292 | 20.0% | 1.25 | 22.0 |
-| entry_list | validation | 58 | 2.713 | 0.357 | 24.1% | 1.48 | 24.4 |
-| entry_list | holdout | 40 | 2.494 | 0.406 | 12.5% | 1.30 | 25.9 |
-
-**Mode B, `current_order`, mean per cut-off.** Validation 2019–2023, holdout 2024–2026.
-
-| Group | Period | Events | Cut-offs | MAE | Spearman | Winner | Podium | Position score |
-|---|---|---|---|---|---|---|---|---|
-| 0-25% | validation | 58 | 247 | 2.235 | 0.508 | 30.0% | 1.71 | 39.8 |
-| 0-25% | holdout | 40 | 178 | 2.239 | 0.469 | 30.3% | 1.61 | 38.6 |
-| 25-50% | validation | 58 | 249 | 1.488 | 0.728 | 56.2% | 2.15 | 61.6 |
-| 25-50% | holdout | 40 | 180 | 1.776 | 0.611 | 41.1% | 1.96 | 57.6 |
-| 50-75% | validation | 58 | 231 | 0.921 | 0.851 | 75.8% | 2.47 | 78.1 |
-| 50-75% | holdout | 40 | 162 | 1.196 | 0.766 | 63.0% | 2.40 | 77.9 |
-| 75-100% | validation | 57 | 260 | 0.354 | 0.956 | 91.9% | 2.80 | 93.7 |
-| 75-100% | holdout | 40 | 184 | 0.627 | 0.882 | 84.2% | 2.68 | 91.2 |
-| final stage | validation | 58 | 58 | 0.022 | 0.999 | 100.0% | 3.00 | 99.6 |
-| final stage | holdout | 40 | 40 | 0.077 | 0.986 | 100.0% | 3.00 | 100.0 |
-| all cut-offs | validation | 58 | 1,045 | 1.176 | 0.775 | 65.6% | 2.32 | 70.2 |
-| all cut-offs | holdout | 40 | 744 | 1.385 | 0.698 | 57.1% | 2.20 | 68.1 |
-
-(One validation event has no cut-off in the 75-100% group, hence 57 events.)
-
-**What the numbers show.**
-
-- In mode A, the championship standing has the best position score in both periods (27.0
-  validation, 26.8 holdout) and the best MAE in both. All four baselines are far from a perfect
-  order: the position score is 22 to 27 on a scale where 0 is random and 100 is perfect.
-- The shakedown baseline picks the winner most often in validation (31.0%) and in the holdout
-  (20.0%, 8 of 40), but it has the lowest position score and Spearman of the four in the holdout
-  (22.0 and 0.292). Winner hits are noisy at these sample sizes: the championship baseline falls
-  from 29.3% in validation to 10.0% in the holdout (4 of 40).
-- Mode B is already ahead of every mode A baseline in the first quarter of the distance: the
-  current order has a position score of 39.8 (validation) and 38.6 (holdout), against 22 to 27
-  for the mode A baselines. It rises with the distance driven: 78 after 50-75%, above 90 after
-  75% in both periods (93.7 and 91.2), and at the last cut-off the winner is correct in every
-  rally.
-- The current order scores lower in the holdout than in validation in every group except the final
-  stage (for example 91.2 against 93.7 after 75%). The numbers do not say why.
-
-Any model has to beat the mode A baselines on the same events (position score above about 27) and,
-in mode B, the current order at the same cut-offs. The model choice and the live switch are decided
-on the validation events only; the holdout is reported, not used to decide (the experiment log of
-[features.md](features.md#experiment-protocol) already follows this, and so do the tuning and the
-comparison of the mode A models in [model.md](model.md)).
+- Mode A: the championship standing has the best position score in both periods (27.0 validation,
+  26.8 holdout); the other three baselines score 22 to 27. Winner hits are noisy at these sample
+  sizes (championship 29.3% in validation, 10.0% in the holdout).
+- Mode B, `current_order`: position score 39.8 (validation) and 38.6 (holdout) in the first quarter
+  of the distance, 78 after 50-75%, above 90 after 75%, and the winner is right at the last cut-off
+  in every rally. It scores lower in the holdout than in validation in every group but the last.
+- Any model has to beat the mode A baselines on the same events (position score above about 27) and,
+  in mode B, the current order at the same cut-offs. Model choice and the live switch are decided on
+  the validation events only; the holdout is reported, not used to decide (see
+  [features.md](features.md#experiment-protocol) and [model.md](model.md)).
 
 ## Live predictions and their scores
 
@@ -469,22 +419,10 @@ makes real predictions during a rally (`wrc predict --next`, see [automation.md]
 saves them in `output/predictions/` and scores them with `wrc evaluate` once the event is stored.
 The JSON of both is in [usage.md](usage.md#prediction-files-outputpredictionsseason-round-stagesjson).
 
-**Live mode A: the car set.** The cars are the RC1 entries that are on the start list of the leg of
-the first stage in driving order. Without stages, or without start-list rows for that leg (7 events
-in 2018-2026), it is every RC1 entry. A start list without any RC1 entry is logged and treated as
-missing. The prediction can still contain a car that does not start (2023 Chile: one); entries
-that are not on the start list (non-starters) are left out. It is recomputed until the first
-stage's planned start and then frozen, see [automation.md](automation.md#mode-a-before-the-first-stage).
-
-**Live mode B: the cut-off.** The cut-off is the last stage in driving order whose status is
-`Completed` or `Interrupted` and that has at least one RC1 time. A stage that is still running is
-never the cut-off, so cars that have not driven it yet are not taken for retired; earlier stages
-count whatever their status. Before the replay, the stage-time and stage-result rows of every stage
-after the cut-off are dropped, so a half-driven later stage cannot change the state. The car set is
-that of the replay (the RC1 cars that started the first stage with times), and the frame is the
-same cut-off frame as in the backtest, so `stages_completed`, `distance_share` and the state
-columns mean the same. The final-state fields (`entries.final_status`, `results`, the membership
-of `stage_results`) are never read. Only the newest cut-off is predicted per run ([automation.md](automation.md#mode-b-after-a-completed-stage)).
+**Live car set and cut-off.** Live mode A predicts the RC1 cars on the start list of the first
+stage's leg; live mode B uses the newest completed stage as cut-off and the replay's car set. Both
+rules live in [automation.md](automation.md#how-wrc-predict---next-decides) (the live cut-off, mode A,
+mode B); the backtest's car set is [Car set and target](#car-set-and-target).
 
 **How `wrc evaluate` scores a saved prediction.** An event is scored as soon as it is stored in
 `data/tables/` (`has_data` in the calendar, set by `wrc fetch` once the event is final). The labels
