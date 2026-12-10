@@ -1,51 +1,29 @@
 # The mode A model
 
-This page describes the models that predict the classified final order of the RC1 cars before the
-first stage (mode A, phase 7, part 2): which variants there are, how the hyperparameters, the
-feature set and the final model were chosen, how they score against the baselines, how to read the
-interpretation, and when the model may replace the baseline in the live prediction. The features
-are in [features.md](features.md), the backtest and the metric rules in
-[evaluation.md](evaluation.md). Mode B models follow in phase 8.
+The mode A models (phase 7, part 2): the variants, the hyperparameters, how the feature set and the
+final model were chosen (tuning protocol, grid, selection rules), the comparison with the baselines
+and when the model may replace the baseline live. Read it when you change or retune a model, or need
+the score summary. The features are in [features.md](features.md), the backtest and the metric rules
+in [evaluation.md](evaluation.md), the configuration fields in [usage.md](usage.md#the-model-section).
+Mode B models follow in phase 8.
 
 ## Summary
 
-The scores are in one place, in [Comparison with the baselines](#comparison-with-the-baselines);
-below is what follows from them.
-
 - **Final model: `ridge_a100_kept_h2`**: Ridge (alpha 100) on the 13 `kept` features, with a
-  recency half-life of 2 seasons, chosen on the validation events by the
+  recency half-life of 2 seasons, chosen on the 58 validation events by the
   [one-standard-error rule](#selection-rules) out of 132 configurations.
 - **It beats the championship baseline on both periods.** Position score 33.0 against 27.0 on
-  validation and 33.1 against 26.8 on the holdout (+6.4, standard error 2.9, better in 22 of 40
-  events and worse in 10); over all 98 events +6.1 with a standard error of 1.75. That is the size
-  of gain the [noise floor](exploration.md#4-mode-a-signals-and-the-noise-floor-signals_summarycsv-noise_floorcsv)
-  asked for.
-- **The whole order improves, not the winner pick**: the MAE falls by 0.11 positions in both
-  periods, but over all events the model picks the winner as often as the baseline (21.4%).
+  validation and 33.1 against 26.8 on the holdout (+6.4, standard error 2.9); over all 98 events
+  +6.1 with a standard error of 1.75, the size of gain the
+  [noise floor](exploration.md#4-mode-a-signals-and-the-noise-floor-signals_summarycsv-noise_floorcsv)
+  asked for. The whole order improves (MAE 0.11 lower), the winner pick does not (21.4% for both).
+  The scores are in [Comparison with the baselines](#comparison-with-the-baselines).
 - **Simple models win.** Ridge is the strongest family; for the trees more depth and more trees are
-  worse. The XGBoost regressor scores higher than the final model on the holdout (34.2), after
-  being behind on validation; the final model stays as pre-registered.
-- **The live switch**: the bar (validation above the championship baseline) is met, so the model
-  replaces the baseline in `wrc predict` in part 3, after Rallye Monte-Carlo 2027.
-
-What is fixed before any result is known (decisions of the project owner, 6 December 2026):
-
-- Three model families are tuned: Ridge, an XGBoost regressor and an XGBoost ranker
-  (`rank:pairwise`). Every family is a `ModelSpec` with a feature set, the label `classified`, its
-  parameters and an optional recency half-life.
-- **The selection metric is the mean validation position score** ([evaluation.md](evaluation.md#metrics)),
-  for the hyperparameters, the feature set, the half-life and the final model. Among the
-  configurations that are statistically indistinguishable from the best (within one paired
-  standard error) the simplest is chosen (the [one-standard-error rule](#selection-rules)).
-- **Tuning and every choice use the 58 validation events (2019-2023) only.** The selection rules and
-  the chosen configuration are committed before the holdout (2024-2026, 40 events) is scored. The
-  holdout is then scored once, by `wrc backtest --suite models`, and only reported.
-- **The live switch** (`wrc predict` using the model instead of the championship baseline) happens
-  only if the final model's validation position score is above the championship baseline's, decided
-  on validation only, and only after Rallye Monte-Carlo 2027, as a separate change (part 3). See
-  [The live switch](#the-live-switch).
-- **No saved model.** The model is refitted on every prediction run, as the baselines are, so
-  nothing binary has to reach the scheduled workflow.
+  worse. The XGBoost regressor scores higher on the holdout (34.2) but the final model stays as
+  pre-registered.
+- **Live:** the bar is met, so the model replaces the baseline in `wrc predict` in part 3, after
+  Rallye Monte-Carlo 2027 ([The live switch](#the-live-switch)). No model is saved: it is refitted on
+  every prediction run.
 
 ## Model variants
 
@@ -88,11 +66,10 @@ What is fixed before any result is known (decisions of the project owner, 6 Dece
 ## The labels
 
 The tuning uses the label `classified`: `result_pct = (classified_rank - 1) / (k - 1)` for the k
-classified RC1 cars of an earlier event, lower is better; cars that were not classified and events
-with fewer than two classified cars carry no label and are not trained on. The second label,
-`all_cars`, and the way both are built are in [features.md](features.md#measuring-instrument).
-`classified` was chosen in the feature experiment log by the label rule, and it is the label that
-matches the position score; it stays fixed in the tuning (`TUNING_LABEL`).
+classified RC1 cars of an earlier event, lower is better. Both labels (`classified` and `all_cars`)
+and how they are built are in [features.md](features.md#measuring-instrument). `classified` was chosen
+in the feature experiment log by the label rule, it is the label that matches the position score, and
+it stays fixed in the tuning (`TUNING_LABEL`).
 
 ## Hyperparameters
 
@@ -143,7 +120,7 @@ zero-argument callable for `run_backtest`).
 | `family` | `ridge`, `xgb_regressor` or `xgb_ranker` (`MODEL_FAMILIES`, in this order). |
 | `feature_set` | `base`, `kept` or `all`, see below. Default `all`. |
 | `label` | `classified` or `all_cars`. Default `classified` (`TUNING_LABEL`). |
-| `params` | Ridge: `alpha` only. XGBoost: `max_depth` and `n_estimators` (integers of at least 1), plus any other valid parameter. Stored as an immutable mapping sorted by name. |
+| `params` | Ridge: `alpha` only. XGBoost: `max_depth` and `n_estimators` (integers of at least 1), plus any other valid parameter (the allowed values are in [usage.md](usage.md#the-model-section)). Stored as an immutable mapping sorted by name. |
 | `half_life` | The recency half-life in seasons, or `None` for equal weights. |
 
 **Names.** `.name` is the family, then the parameters (`alpha` as `a`, `max_depth` as `d`,
@@ -348,179 +325,74 @@ file equal `paired_differences` of a direct backtest.
 
 ## Tuning result
 
-Run of 6 December 2026 (`wrc tune`, 15 minutes), 58 validation events, the 132 candidates and the
-four baselines. The source is `output/backtests/model_tuning.csv`. The selection rules were
-committed (and the one-standard-error rule decided) before this run; the result is committed
-together with the `model:` section of `config/config.yaml`, before any holdout score exists.
-
-**The family winners (rule 1) and the final family (rule 2).** Δ is the paired mean difference of
-the position score per event, with the standard error in brackets.
-
-| Family | Family best (position score) | Winner, the simplest within one SE | Position score | Δ vs family best (SE) | Δ vs championship (SE) | MAE | Winner | Podium |
-|---|---|---|---:|---:|---:|---:|---:|---:|
-| Ridge | `ridge_a0.1_kept_h2` (34.1) | **`ridge_a100_kept_h2`** | 33.0 | −1.0 (1.3) | +6.0 (2.2) | 2.503 | 24.1% | 1.55 |
-| XGBoost regressor | `xgb_regressor_d2_n100_kept_h2` (32.1) | `xgb_regressor_d1_n50_kept` | 30.3 | −1.8 (2.3) | +3.3 (2.3) | 2.502 | 25.9% | 1.38 |
-| XGBoost ranker | `xgb_ranker_d1_n100_kept_h2` (31.4) | `xgb_ranker_d1_n50_base_h2` | 29.5 | −1.9 (2.1) | +2.4 (1.8) | 2.471 | 27.6% | 1.52 |
-| championship (baseline) | | | 27.0 | | – | 2.617 | 29.3% | 1.50 |
-
-**Final model: `ridge_a100_kept_h2`** (Ridge, alpha 100, the 13 kept features, a recency half-life
-of 2 seasons). Rule 2: the Ridge winner is the best of the three winners (the regressor is 2.7
-behind it with a standard error of 1.8, the ranker 3.6 with 2.4), and Ridge is also the simplest
-family, so it is the final family whatever the other two are. Its validation position score (33.0)
-is above the championship baseline's (27.0), so the bar of the [live switch](#the-live-switch) is
-met on validation; better in 32 events, worse in 15.
-
-**How the rule chose.** In every family the winner is a simpler configuration than the family best
-and within one standard error of it; 10 Ridge, 10 regressor and 6 ranker configurations were
-candidates. For Ridge, the 13-column `kept` set is the smallest set within one standard error (no
-`base` configuration is), and among those the strongest regularisation (alpha 100) wins; without the
-half-life no alpha-100 `kept` configuration is within one standard error. For the regressor the
-shallowest and smallest model (depth 1, 50 trees) on `kept` is within one standard error of the best
-(depth 2, 100 trees), and for the ranker even the 3-column `base` set is.
-
-**Patterns in the tuning** (mean position score over the configurations of a family):
-
-- **Ridge is the strongest family.** Its 24 configurations have a median of 32.2 (29.6 to 34.1),
-  against 28.4 for the regressor (23.9 to 32.1) and 26.7 for the ranker (23.1 to 31.4).
-- **The kept set is the best feature set in every family** (Ridge 33.4, regressor 29.8, ranker 27.5),
-  `all` second and `base` last. The groups that the experiment log dropped do not help a tree model
-  either.
-- **More capacity is worse for the trees.** By depth the regressor averages 29.0 (depth 1), 28.6
-  (2) and 27.4 (3), the ranker 29.0, 26.8 and 25.2; by the number of trees 50 is best for both and
-  300 worst. With about 1,100 rows and a noisy label, trees overfit quickly, as in F1-Predictor. The
-  winners are on the small edge of the grid (depth 1, 50 trees); the grid was not extended, because
-  a further search on the same 58 events would mostly fit noise.
-- **The half-life helps Ridge and the ranker a little** (Ridge 32.0 against 31.6, ranker 27.5
-  against 26.5) and not the regressor (28.3 against 28.4).
-- **Regularisation matters little for Ridge** (alpha 0.1 to 100: 31.4 to 32.3 on average).
-- **Winner picks.** The models order the field better (MAE 2.47 to 2.50 against 2.62) but do not
-  pick the winner more often: the final Ridge picks it in 24.1% of the events, the championship
-  baseline in 29.3%. One event is 1.7 percentage points, so the difference is 3 events.
+Run of 6 December 2026 (`wrc tune`, 15 minutes): 58 validation events, the 132 candidates and the
+four baselines. Source: `output/backtests/model_tuning.csv`; the selection rules were committed
+before the run and the result together with the `model:` section of `config/config.yaml`, before any
+holdout score existed. The winners of rule 1 are `ridge_a100_kept_h2` (position score 33.0),
+`xgb_regressor_d1_n50_kept` (30.3) and `xgb_ranker_d1_n50_base_h2` (29.5), against 27.0 for the
+championship baseline. By rule 2 the Ridge winner is the final model: the best of the three and also
+the simplest family (better than the baseline in 32 events, worse in 15), so the bar of the
+[live switch](#the-live-switch) is met on validation. Patterns: Ridge is the strongest family, `kept`
+is the best feature set in every family, more depth and more trees are worse for the trees (the
+winners are on the small edge of the grid, which was not extended), the half-life helps Ridge and the
+ranker a little, and the models order the field better (MAE 2.47 to 2.50 against 2.62) without
+picking the winner more often. The table and the patterns are in the
+[archive](archive/model-history.md#tuning-result-run-of-6-december-2026).
 
 ## Comparison with the baselines
 
-Here are the scores of the tuned models against the baselines; the other documents link here instead
-of repeating them. Run of 6 December 2026 (`wrc backtest --suite models`, 75 seconds), on the stored
-2018-2026 tables: 98 scored events, 58 validation (2019-2023) and 40 holdout (2024-2026). It was run
-once, after the [pre-registration](#tuning-and-evaluation-protocol) had been committed and pushed.
-The source is `output/backtests/backtest_models_summary.csv`. All models and baselines come from one
-`run_backtest` call, so they are scored on exactly the same events; the baseline rows equal those of
-`backtest_baselines.csv`, and the validation rows of the tuned models equal their rows in
-`model_tuning.csv`.
+This section owns the score summary; other documents link here instead of repeating it. Run of
+6 December 2026 (`wrc backtest --suite models`, 75 seconds) on the stored 2018-2026 tables: 98 scored
+events, 58 validation (2019-2023) and 40 holdout (2024-2026). It was run once, after the
+[pre-registration](#tuning-and-evaluation-protocol) had been committed and pushed. Source:
+`output/backtests/backtest_models_summary.csv` (per event: `backtest_models.csv`). All models and
+baselines come from one `run_backtest` call, so they are scored on exactly the same events. Δ is the
+paired mean difference per event with the championship baseline, with the standard error in brackets
+(positive is better for the position score); better/worse counts the holdout events with a higher or
+lower position score than the championship baseline.
 
-Δ is the paired mean difference per event with the championship baseline, with the standard error
-in brackets; for the position score positive is better, for the MAE negative. Better/worse counts
-the events with a higher/lower position score than the championship baseline.
-
-**Holdout 2024-2026 (40 events): the honest comparison**
-
-| Model | Position score | Δ score (SE) | MAE | Δ MAE (SE) | Spearman | Winner | Podium | Better/worse |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| championship (baseline) | 26.8 | – | 2.480 | – | 0.394 | 10.0% | 1.30 | – |
-| entry_list (baseline) | 25.9 | −0.9 (1.8) | 2.494 | +0.015 (0.061) | 0.406 | 12.5% | 1.30 | 10 / 12 |
-| previous_edition (baseline) | 25.9 | −0.8 (3.3) | 2.500 | +0.021 (0.105) | 0.366 | 17.5% | 1.45 | 15 / 13 |
-| shakedown (baseline) | 22.0 | −4.7 (3.5) | 2.683 | +0.203 (0.101) | 0.292 | 20.0% | 1.25 | 14 / 21 |
-| **`ridge_a100_kept_h2` (final model)** | **33.1** | **+6.4 (2.9)** | 2.366 | −0.114 (0.091) | 0.452 | 17.5% | 1.48 | 22 / 10 |
-| `xgb_regressor_d1_n50_kept` | 34.2 | +7.4 (2.6) | 2.262 | −0.218 (0.081) | 0.479 | 22.5% | 1.63 | 21 / 10 |
-| `xgb_ranker_d1_n50_base_h2` | 27.2 | +0.4 (2.6) | 2.451 | −0.029 (0.076) | 0.420 | 15.0% | 1.38 | 16 / 16 |
-
-**Validation 2019-2023 (58 events): where the choice was made**
-
-| Model | Position score | Δ score (SE) | MAE | Winner | Podium | Better/worse |
+| Model | Validation score | Holdout score | Holdout Δ score (SE) | Holdout MAE | Holdout winner | Holdout better/worse |
 |---|---:|---:|---:|---:|---:|---:|
-| championship (baseline) | 27.0 | – | 2.617 | 29.3% | 1.50 | – |
-| **`ridge_a100_kept_h2` (final model)** | **33.0** | **+6.0 (2.2)** | 2.503 | 24.1% | 1.55 | 32 / 15 |
-| `xgb_regressor_d1_n50_kept` | 30.3 | +3.3 (2.3) | 2.502 | 25.9% | 1.38 | 29 / 20 |
-| `xgb_ranker_d1_n50_base_h2` | 29.5 | +2.4 (1.8) | 2.471 | 27.6% | 1.52 | 33 / 16 |
+| championship (baseline) | 27.0 | 26.8 | – | 2.480 | 10.0% | – |
+| entry_list (baseline) | 24.4 | 25.9 | −0.9 (1.8) | 2.494 | 12.5% | 10 / 12 |
+| previous_edition (baseline) | 22.4 | 25.9 | −0.8 (3.3) | 2.500 | 17.5% | 15 / 13 |
+| shakedown (baseline) | 24.7 | 22.0 | −4.7 (3.5) | 2.683 | 20.0% | 14 / 21 |
+| **`ridge_a100_kept_h2` (final model)** | **33.0** | **33.1** | **+6.4 (2.9)** | 2.366 | 17.5% | 22 / 10 |
+| `xgb_regressor_d1_n50_kept` | 30.3 | 34.2 | +7.4 (2.6) | 2.262 | 22.5% | 21 / 10 |
+| `xgb_ranker_d1_n50_base_h2` | 29.5 | 27.2 | +0.4 (2.6) | 2.451 | 15.0% | 16 / 16 |
 
-**All 98 events.** The final model scores 33.1 against 26.9 for the championship baseline: +6.1
-with a standard error of 1.75, better in 54 events and worse in 25; the MAE is 0.114 lower (SE
-0.049). The regressor scores 31.9 (+5.0, SE 1.7) and the ranker 28.5 (+1.6, SE 1.5).
+- **The final model holds up on the holdout** (33.1, against 33.0 on the validation events it was
+  chosen on) and is ahead of the championship baseline in each of the three holdout seasons. Over
+  all 98 events the gain is +6.1 (standard error 1.75, 3.5 standard errors), better in 54 events and
+  worse in 25: the size the noise floor asked for.
+- **The whole order improves, not the winner pick.** The MAE is 0.11 lower in both periods and the
+  Spearman rises from 0.39 to 0.45, but the winner hit is 17.5% against 10.0% on the holdout and
+  24.1% against 29.3% on validation; over all events both pick the winner in 21.4%.
+- **The regressor scores higher on the holdout than the final model** (34.2 against 33.1) after being
+  behind on validation (30.3 against 33.0). Switching the final model now would be a choice made on
+  the holdout, so it stays `ridge_a100_kept_h2`, as pre-registered. The ranker adds nothing on the
+  holdout (+0.4).
+- **The baselines confirm the exploration:** on the holdout they are again within each other's noise
+  (25.9 to 26.8), apart from the shakedown.
 
-**The holdout per season** (mean position score): championship 21.6, 33.8 and 24.4 in 2024, 2025
-and 2026; the final model 28.4, 40.6 and 29.9, so ahead in each of the three seasons.
-
-**What the numbers show**
-
-1. **The final model holds up on the holdout.** It scores 33.1 on the 40 holdout events and 33.0
-   on the 58 validation events it was chosen on: the selection did not inflate its score in a way
-   the holdout exposes. Against the championship baseline it gains +6.4 on the holdout (2.2
-   standard errors, better in 22 events and worse in 10) and +6.0 on validation.
-2. **The gain is at the size the noise floor asked for.** The
-   [exploration](exploration.md#4-mode-a-signals-and-the-noise-floor-signals_summarycsv-noise_floorcsv)
-   said that a model has to improve the position score by about 5 to 7 points before the difference
-   means anything on 58 events. The final model does that on validation and on the holdout, and
-   over all 98 events its gain is 3.5 standard errors.
-3. **The whole order improves, not the winner pick.** The MAE falls by 0.11 positions in both
-   periods and the Spearman rises from 0.39 to 0.45. The winner is picked first in 17.5% of the
-   holdout events against 10.0% for the championship baseline (7 against 4 of 40), but on
-   validation it is the other way round (24.1% against 29.3%), and over all 98 events both pick
-   the winner in 21.4%. There is no evidence that the model picks the winner better or worse.
-4. **The regressor scores higher on the holdout than the final model** (34.2 against 33.1), after it
-   was behind on validation (30.3 against 33.0). That is the kind of reversal that models close to
-   each other show, and switching the final model now would be a choice made on the holdout, which
-   would take away its independence. The final model stays `ridge_a100_kept_h2`, as pre-registered.
-5. **The ranker on the championship columns adds nothing on the holdout** (+0.4, standard error
-   2.6). The gain of the other two comes from the form, pace, team, shakedown and retirement
-   features, not from the championship columns alone.
-6. **The baselines confirm the exploration.** On the holdout the four baselines are again within
-   each other's noise (25.9 to 26.8), apart from the shakedown (22.0).
-
-**The live switch.** The bar is met on validation (33.0 against 27.0), which is what the rule
-decides; the holdout agrees. So the final model replaces the championship baseline in
-`wrc predict` in part 3, after Rallye Monte-Carlo 2027.
-
-These are historical backtest scores, not a promise for 2027: a new regulation era starts there
-(WRC27), and from now on only the 2027 rallies are a clean test.
+The validation table, the all-events and per-season figures and the full discussion are in the
+[archive](archive/model-history.md#comparison-with-the-baselines-the-full-tables). The bar of the
+[live switch](#the-live-switch) is met on validation, which is what the rule decides; the holdout
+agrees. These are historical backtest scores, not a promise for 2027: a new regulation era starts
+there (WRC27), and from now on only the 2027 rallies are a clean test.
 
 ## Interpretation of the models
 
-Each tuned model fitted on all 111 stored events, with the recency weights relative to the season
-of the latest stored event. This is close to, but not exactly, the fit of the next live prediction:
-that one weighs relative to the season of the event it predicts (after a season finale, the next
-season), which scales all weights (for Ridge a slightly different effective regularisation). The
-source is `output/backtests/model_interpretation.csv`, and how to read its columns
-is in [Reading `model_interpretation.csv`](#reading-model_interpretationcsv).
-
-**The final model** (`ridge_a100_kept_h2`): standardised coefficients. The label is `result_pct`
-(lower is better), so a negative coefficient means that a higher value goes with a better result.
-
-| Feature | Coefficient | Meaning of the sign |
-|---|---:|---|
-| `champ_prev_points_share` | −0.034 | more points last season: better |
-| `team_result_mean` | +0.023 | a team that finished lower recently: worse |
-| `shakedown_rank_pct` | +0.020 | a lower shakedown rank: worse |
-| `driver_out_rate_shrunk` | +0.020 | a driver who is often out: worse |
-| `team_out_rate_shrunk` | +0.019 | a team that is often out: worse |
-| `driver_pace_mean_10` | +0.019 | slower over the last 10 events: worse |
-| `team_pace_mean` | +0.018 | a slower team: worse |
-| `champ_rank_pct` | +0.018 | a lower championship rank: worse |
-| `team_points_mean` | −0.017 | more team points: better |
-| `shakedown_gap_pct` | +0.016 | further behind in the shakedown: worse |
-| `shakedown_missing` | +0.007 | no shakedown time: worse |
-| `champ_points_share` | −0.006 | more points this season: better |
-| `driver_pace_mean_3` | +0.006 | slower over the last 3 events: worse |
-
-Every sign is the expected one. With alpha 100 the model spreads its weight over the correlated
-features instead of leaning on one: last season's points carry the most, then the team, the
-shakedown, the retirement rates, the pace and the championship rank in nearly equal parts. The
-short pace window and this season's points add little next to their longer or broader neighbours.
-
-**The XGBoost regressor** (`xgb_regressor_d1_n50_kept`, 50 stumps): the pace dominates. Of the
-total gain, 53% comes from `driver_pace_mean_10` and 16% from `driver_pace_mean_3`, then
-`champ_prev_points_share` (9%), `team_result_mean` (7%), the shakedown rank (5%) and the team pace
-(4%). Four features are never used (`champ_points_share`, `team_points_mean`, `shakedown_missing`,
-`team_out_rate_shrunk`), which does not prove that they are useless.
-
-**The XGBoost ranker** (`xgb_ranker_d1_n50_base_h2`): only the three championship columns, with
-54% of the gain on `champ_prev_points_share`, 39% on `champ_rank_pct` and 7% on
-`champ_points_share`.
-
-**What it says.** All three models put last season's points first among the championship columns,
-which fits the experiment log: the baseline ranks by this season's points and uses last season's
-only to break ties, and weighing both is the most reliable gain of the log. The pace form is the
-strongest single history feature for the trees and one of the larger ones for Ridge, which fits
-the log as well. These are in-sample descriptions of one fit each, not causes.
+Each tuned model fitted on all stored events (the weights relative to the season of the latest stored
+event, close to but not exactly the next live fit). Source:
+`output/backtests/model_interpretation.csv`, columns in
+[Reading `model_interpretation.csv`](#reading-model_interpretationcsv). The final Ridge model has the
+expected sign on every feature: last season's points carry the most, then the team, the shakedown,
+the retirement rates, the pace and the championship rank in nearly equal parts. The XGBoost regressor
+is dominated by the pace (53% of the gain on `driver_pace_mean_10`), the ranker uses only the three
+championship columns. All three put last season's points first among the championship columns. These
+are in-sample descriptions of one fit each, not causes; the coefficient table is in the
+[archive](archive/model-history.md#interpretation-of-the-models).
 
 ## The live switch
 
@@ -579,8 +451,8 @@ predicted by the model. Branch `feat/mode-a-live-model`.
   an error when `model.final` is empty. The CLI resolves it to the `ModelSpec` before calling
   `predict_next`.
 - [ ] The prediction file: `"model": {"name": "ridge_a100_kept_h2", "kind": "model"}` instead of
-  `kind: "baseline"` (`_payload` in `models/predict.py`); the README block and `format_prediction`
-  print the kind, so their text follows.
+  `kind: "baseline"` (`_payload` in `models/predict.py`); the README block
+  prints the kind, so its text follows.
 - [ ] Keep the run time in mind: loading the feature inputs takes about 7 s and the Ridge fit about
   a second, against the 20-minute limit of `predict.yml`. No new step in the workflow.
 
@@ -621,10 +493,6 @@ nothing binary has to reach the scheduled workflow, a live prediction is identic
 event in the backtest, and there is no model file that could be out of date with the data or the
 code. A fit is small (about 1,100 rows).
 
-**What is written.** `output/backtests/model_interpretation.csv` holds the importances of the three
-tuned models fitted on all stored events; the numbers and what they say are under
-[Interpretation of the models](#interpretation-of-the-models).
-
 ### Reading `model_interpretation.csv`
 
 The columns, whatever the numbers are:
@@ -651,6 +519,8 @@ The columns, whatever the numbers are:
 
 ## Reproducing
 
+Order of the commands (options and output files in [usage.md](usage.md#commands)):
+
 ```powershell
 uv run wrc fetch                          # only for newer data
 uv run wrc tune                           # about 15-20 minutes (estimate)
@@ -658,19 +528,9 @@ uv run wrc tune                           # about 15-20 minutes (estimate)
 uv run wrc backtest --suite models        # scores the holdout: only after that commit
 ```
 
-`wrc tune` scores the 132 candidates and the four baselines on the validation events, writes
-`output/backtests/model_tuning.csv` and prints the winner of each family, the final model and the
-`model:` block. It does not write `config/config.yaml`: the block is pasted in by hand, and the test
-of `tests/test_model_choice.py` checks that what was pasted is what the rules select. The runtime
-is an estimate (one thread per model, 132 models over 58 events); it depends on the machine.
-`wrc backtest --suite models` refuses to run without a `model:` section.
-
-| Command | Writes |
-|---|---|
-| `wrc tune` | `output/backtests/model_tuning.csv` |
-| `wrc backtest --suite models` | `output/backtests/backtest_models.csv`, `backtest_models_summary.csv` and `model_interpretation.csv` |
-
-The columns and the commands are also in [usage.md](usage.md#output-files).
+`wrc tune` does not write the configuration; `tests/test_model_choice.py` checks that what was pasted
+is what the rules select. `wrc backtest --suite models` refuses to run without a `model:` section.
+The columns of the files are under [Output of the tuning](#tuning-and-evaluation-protocol).
 
 **Determinism.** All outputs are sorted, rounded to six decimals and written atomically with `\n`
 line endings. The models have no random element that depends on the machine (a fixed

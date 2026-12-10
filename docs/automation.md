@@ -1,15 +1,18 @@
 # Automation with GitHub Actions
 
-The scheduled workflow `predict.yml` lets the project run itself during a rally. Every hour it
-fetches the data, predicts the next rally as far as the live data allows (the baselines are the
-"model" until phases 7-8), scores the saved predictions of finished rallies, updates the two
-automatic blocks in the README and commits what changed to `main`. All computation happens in
-GitHub Actions; the result is JSON in `output/`, the parquet tables in `data/tables/` and two
-blocks in `README.md`. How to read those files is in [usage.md](usage.md); the settings of the
-decision logic are in [usage.md](usage.md#configuration-configconfigyaml).
+How the scheduled workflow `predict.yml` runs the project during a rally: the schedule, the decision
+logic of `wrc predict --next`, what the workflow does and commits, manual runs and troubleshooting.
+Read it when you change the workflow or the live decision logic, or when a run goes wrong.
 
-Phase 4 delivers the automation with baseline predictions. How the live API really behaves during
-a rally is not measured yet: that is phase 5 (Rallye Monte-Carlo, 21-24 January 2027), see
+Every hour the workflow fetches the data, predicts the next rally as far as the live data allows,
+scores the saved predictions of finished rallies, updates the two automatic blocks in the README and
+commits what changed to `main`. All computation happens in GitHub Actions; the result is JSON in
+`output/`, the parquet tables in `data/tables/` and two blocks in `README.md`. The predictions come
+from the baselines: mode A uses the championship baseline until part 3 of phase 7 (the switch to the
+model, after Rallye Monte-Carlo 2027, see [model.md](model.md#the-live-switch)), mode B the
+`current_order` baseline until phase 8. How to read the files is in [usage.md](usage.md); the
+settings of the decision logic are in [usage.md](usage.md#configuration-configconfigyaml). How the
+live API behaves during a rally is not measured yet (phase 5), see
 [Points of attention](#points-of-attention).
 
 ## Overview
@@ -26,28 +29,11 @@ of the year, no commits at all; during a rally there is about one commit per com
 ## Schedule
 
 `predict.yml` runs every hour, every day, at minute 17 UTC (`cron: "17 * * * *"`). `wrc predict
---next` decides from the calendar whether there is anything to do, so the schedule does not need
-to know when a rally is. The reasons for this schedule:
-
-- **Not only Thursday to Monday.** A rally can start earlier: 3 of the 111 events in 2018-2026
-  started on a Wednesday, and Rally Saudi Arabia 2025 ran its first stage on Wednesday 17:35 UTC.
-  The prediction window opens at 00:00 UTC on the day before the start date (see
-  [How `wrc predict --next` decides](#how-wrc-predict---next-decides)), so the first runs of that
-  rally come on Tuesday.
-- **Also Tuesday.** An event becomes final at 00:00 UTC two days after its finish date. An event
-  with a Sunday finish is final on Tuesday 00:00 UTC; the first run after that (Tuesday 00:17)
-  stores it with `wrc fetch` and scores it. A schedule that stops on Monday would leave that to
-  Thursday.
-- **Hourly, at :17.** A stage completes at any hour, and GitHub drops or delays scheduled runs now
-  and then, so more attempts are better. The minute is odd because GitHub is busiest on the full
-  hour.
-- **Cheap when idle.** A run without work takes about a minute (installing, then 2 API requests by
-  `wrc fetch`: `seasons.json` and the calendar of the current season) and a public repository has
-  unlimited Actions minutes. `wrc predict --next` makes no API request outside the prediction
-  window.
-
-The roadmap originally planned `17 * * * 0,1,4,5,6` (Thursday to Monday); the points above are
-why it is every day (decided 3 December 2026).
+--next` decides from the calendar whether there is anything to do, so the schedule does not need to
+know when a rally is; outside the prediction window a run makes no prediction request and takes about
+a minute. It is every day, not only Thursday to Monday, because a rally can start on a Wednesday and
+an event becomes final on Tuesday 00:00 UTC. The reasons are in the
+[archive](archive/automation-history.md#schedule-the-reasons-for-every-hour-every-day).
 
 ## How `wrc predict --next` decides
 
@@ -102,7 +88,7 @@ No cut-off yet, so the prediction before the first stage.
   103 of the 104 events that have that start list; exception: 2023 Chile, where one listed car did
   not start SS1). The RC1 entry list matches the starters in only 92 of 111 events (non-starters),
   and 7 events lack the first leg's start list. Without that start list the car set is every RC1
-  entry. See [evaluation.md](evaluation.md#live-predictions-and-their-scores).
+  entry.
 - The prediction is **recomputed on every run until the first stage's planned start**
   (`firstCarDueDateTime`) and rewritten only when its content changes (a late start list or
   shakedown). `generated_at` does not count, so an unchanged recomputation writes nothing.
@@ -243,18 +229,10 @@ commit to a separate branch.
 
 ## Generated files
 
-| File | Written by | Content |
-|---|---|---|
-| `output/predictions/{season}-{round:02d}-{stages:02d}.json` | `wrc predict --next` | One prediction ([contract](usage.md#prediction-files-outputpredictionsseason-round-stagesjson)); `stages` is the number of stages completed, `00` is mode A. |
-| `output/predictions/latest.json` | `wrc predict --next` | Byte copy of the chronologically latest prediction file. |
-| `output/prediction_history.json` | `wrc evaluate` | Every saved prediction of a stored event next to the result, with scores ([contract](usage.md#prediction-history-outputprediction_historyjson)). |
-| `README.md` (prediction block) | `wrc readme` | The latest prediction, with a link to its JSON file; with a `Result` column once the event is scored. |
-| `README.md` (score block) | `wrc readme` | The position score of the last scored rally and the average. |
-| `data/tables/events/{season}.parquet` | `wrc fetch` | The calendar of the current season. |
-| `data/tables/{table}/{season}/{event_id}.parquet` | `wrc fetch` | The nine tables of an event that has become final ([data_schema.md](data_schema.md)). |
-
-`output/backtests/` is not written by the workflow (run `wrc backtest` yourself, see
-[evaluation.md](evaluation.md#walk-forward-backtest)).
+The files the workflow writes (predictions, `latest.json`, the prediction history, the two README
+blocks and the tables) are listed in [usage.md](usage.md#output-files); when `data/tables/` changes is
+in [When a commit happens](#when-a-commit-happens). `output/backtests/` is not written by the workflow
+(run `wrc backtest` yourself, see [evaluation.md](evaluation.md#walk-forward-backtest)).
 
 ## Running manually
 
@@ -299,12 +277,12 @@ conflict otherwise. A local `wrc predict --next` also writes to your own `data/r
   seasons is longer than that. Before the first rally of a season, check `gh workflow list --all`
   and re-enable with `gh workflow enable predict.yml` if needed; a commit that changes the cron of
   the workflow also re-enables it.
-- **Live behaviour is not measured yet** (phase 5). Unknown: how soon after the last car a stage
-  appears, whether times are provisional, when the status of a stage changes to `Completed` and
-  when `publishedStatus` of a start list changes. A stage is only `Completed` for the field as a
-  whole, so mode B probably comes after the whole field has finished the stage, perhaps one or two
-  hours after the RC1 cars. The raw-response artifact of every run and the observation lines in the
-  log are the data for that.
+- **Live behaviour is not measured yet** (phase 5): how soon after the last car a stage appears,
+  whether times are provisional and when the status of a stage changes to `Completed`. A stage is
+  only `Completed` for the field as a whole, so mode B probably comes after the whole field has
+  finished the stage. The open questions and what is known are in
+  [data_pipeline.md](data_pipeline.md#live-behaviour); the raw-response artifact of every run and the
+  observation lines in the log are the data.
 - **A mode B run is slow.** Fetching the stage data takes about 3 requests per started stage
   (at least 0.5 s each) and building the history about 50 s, so a run late in a rally takes one to
   two minutes. Well within the 20 minutes.
@@ -357,33 +335,11 @@ When a choice is made, replace this section with what was done and update
 
 ## Dry runs
 
-Two checks showed that the whole chain works. Only the first is part of the test suite.
-
-**The offline dry run** (`tests/test_live.py`, the tests named `test_dry_run_*`). The recorded 2022
-Rally Japan (`tests/fixtures/api/`) is served through a real `WrcClient` with a fake clock, next to
-two synthetic earlier events as history. `predict_next` walks over `now` from 8 November 2022 12:00
-UTC to 15 November 06:00 UTC, every midnight and hourly around the window edges and around the first
-step after each stage is due. The test checks that:
-
-- nothing is requested before the window opens (9 November 00:00 UTC) or after it;
-- exactly one mode A file is written, at the first step in the window, and never rewritten;
-- exactly one mode B file is written per cut-off, at the first step after the stage's first car is
-  due: 1, 2, 3 and 4 stages completed (SS1, SS2, SS16, SS19; SS13 is cancelled);
-- every other step says "Nothing to do";
-- after storing the event (`fetch_single_event`), `wrc evaluate` scores 1 event with 5 predictions,
-  the prediction after SS19 picks the winner, and `wrc readme` fills both blocks in a temporary
-  README and finds nothing to change the second time.
-
-Two variants cover dropped runs (only the newest cut-off is written: `01` then `03`) and a first run
-after SS1 (no mode A, mode B `01`, one warning).
-
-**A one-off check on the real API** (3 December 2026, a manual check, not part of the tests). 2026
-Rally Italia Sardegna was replayed through the real API with a simulated clock at three moments:
-before SS1, after SS6 and after SS17. Mode A and mode B after SS6 and after SS17 were written as
-expected, 99 API requests in total (10 before the first stage, then 3 per started stage). The mode B
-runs took 60 to 80 s locally, mostly building the cut-off history. `wrc evaluate` gave a position
-score of 52 before the start and 64 on average during the rally (2 mode B predictions). This checks
-the code against the real API format, not the live timing of a rally, which is still unknown.
+The offline dry run over the recorded 2022 Rally Japan is in `tests/test_live.py` (the tests named
+`test_dry_run_*`): it walks `predict_next` over a simulated week and checks one mode A file, one
+mode B file per cut-off and "Nothing to do" at every other step, then `wrc evaluate` and `wrc
+readme`. A one-off check on the real API (3 December 2026) is in the
+[archive](archive/automation-history.md#dry-runs).
 
 ## Troubleshooting
 

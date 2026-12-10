@@ -23,7 +23,7 @@ data/raw/
 # Leftovers of an interrupted atomic write
 data/**/*.tmp
 
-# Trained models (can be rebuilt with `wrc train`)
+# Trained models (not versioned; the models are currently refitted on every run, see docs/model.md)
 output/models/
 
 # Local planning notes, not versioned
@@ -35,5 +35,5 @@ PLAN.md
 # CodeGraph index
 .codegraph/
 
-# VSCode settings
+# Editor settings
 .vscode/

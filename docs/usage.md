@@ -1,9 +1,11 @@
 # Usage: configuration, CLI and output
 
-Everything runs through one command line interface (`uv run wrc ...`). Every command reads its
-settings from `config/config.yaml`. This document describes the configuration, the commands, the
-output files with the JSON contracts, the two automatic blocks in the README and the stability
-rules for the JSON.
+Everything runs through one command line interface (`uv run wrc ...`), configured by
+`config/config.yaml`. This page is the owner of the configuration fields, the commands and their
+options, the output files with the JSON contracts of the prediction files and the prediction history,
+the two automatic README blocks and the stability rules for the JSON. Read it when you run or script
+a command, change the configuration, or consume the JSON. The method behind a command is in the doc
+that the command links to.
 
 ## Quick start
 
@@ -47,16 +49,17 @@ arguments.
 | `model.tuned` | empty | a mapping from a family (`ridge`, `xgb_regressor`, `xgb_ranker`) to its settings | The tuned model of each family, see [below](#the-model-section). |
 | `model.final` | `null` | `null` or a key of `model.tuned` | The family of the final model. |
 
-The sections `seasons`, `api` and `paths` are described in
-[data_pipeline.md](data_pipeline.md#configuration-configconfigyaml), `backtest` in
+How `wrc fetch` uses `seasons`, `api` and `paths` is in
+[data_pipeline.md](data_pipeline.md#commands), `backtest` in
 [evaluation.md](evaluation.md#walk-forward-backtest). The `predict` section chooses the model that
 `wrc predict --next` uses. Both values must be a key of the baselines of that mode
 (`MODE_A_BASELINES`, `MODE_B_BASELINES` in `models/baselines.py`); the error message lists the
 allowed names. The defaults are the best baselines of the backtest: `championship` has the best
 position score of the mode A baselines in validation and holdout, and `current_order` is the only
-mode B baseline ([evaluation.md](evaluation.md#baseline-scores)). Phases 7 and 8 replace them by
-the chosen models; the model name is in every prediction file (`model.name`), so history stays
-traceable. The choice is part of the decisions of 3 December 2026 in the
+mode B baseline ([evaluation.md](evaluation.md#baseline-scores)). Part 3 of phase 7 lets
+`mode_a_model` select the model after Rallye Monte-Carlo 2027 ([model.md](model.md#the-live-switch));
+phase 8 does the same for mode B. The model name is in every prediction file (`model.name`), so
+history stays traceable. The choice is part of the decisions of 3 December 2026 in the
 [roadmap](../WRC-prediction-model-roadmap.md).
 
 ```yaml
@@ -129,21 +132,15 @@ uv run wrc backtest --suite models     # only after the model section is committ
 `--suite baselines` (the default) scores the baselines in mode A and mode B over all scored events
 and writes `backtest_baselines.csv` and `backtest_baselines_summary.csv`, see
 [evaluation.md](evaluation.md#walk-forward-backtest). `--suite features` runs the mode A feature
-experiment log of phase 7: Ridge on feature groups added one at a time to the championship base,
-scored on the validation events only (2019-2023), next to the baselines. It writes
-`backtest_features.csv` (one row per experiment) and `backtest_features_events.csv` (one row per
-experiment and event) and prints the main log columns: `experiment`, `label`, `features`, `events`,
-`position_score`, the paired gain to the base and its standard error, the gain over the
-championship baseline and the `decision`. The protocol and the columns are in
+experiment log on the validation events only (2019-2023) and writes `backtest_features.csv` and
+`backtest_features_events.csv`; protocol and columns in
 [features.md](features.md#experiment-protocol). `--suite models` scores the baselines and the tuned
 model of each family (`model.tuned`) on all scored events, **the holdout included**, so run it only
 after `wrc tune` and the committed `model` section: the holdout is scored once and only reported
-([model.md](model.md#tuning-and-evaluation-protocol)). It writes `backtest_models.csv` (one row per
-model and event), `backtest_models_summary.csv` (mode A, periods `validation`, `holdout` and `all`,
-with the paired difference to the championship baseline) and `model_interpretation.csv` (the
-importances of the tuned models fitted on all stored events), and prints per model and period the
-`position_score`, the paired gain over the championship baseline with its standard error, the
-`mae` and the `winner_hit`. It stops with exit code 1 if the `model` section is empty. All suites read
+([model.md](model.md#tuning-and-evaluation-protocol)). It writes `backtest_models.csv`,
+`backtest_models_summary.csv` and `model_interpretation.csv`, prints per model and period the
+`position_score`, the paired gain over the championship baseline with its standard error, the `mae`
+and the `winner_hit`, and stops with exit code 1 if the `model` section is empty. All suites read
 `backtest.first_season` and the paths from the configuration; the output is deterministic (a rerun
 on the same tables gives identical bytes). Exit code 1 if `data/tables/` has no stored events or the
 backtest cannot run.
@@ -154,26 +151,15 @@ backtest cannot run.
 uv run wrc tune
 ```
 
-Tunes the mode A models of phase 7 on the validation events (2019-2023, 58 events) only: the 132
-candidates of the grid (Ridge, XGBoost regressor and XGBoost ranker, each with the feature sets
-`base`, `kept` and `all` and the half-lives none and 2 seasons) and the four baselines, in one
-backtest over the same events, see [model.md](model.md#grid). It takes about 15-20 minutes (an
-estimate; it depends on the machine), has no options and reads `paths.tables_dir`, `paths.output_dir`
-and `backtest.first_season` from the configuration. It writes `output/backtests/model_tuning.csv`
-(columns in [model.md](model.md#tuning-and-evaluation-protocol)) and prints:
-
-- a table with the winner of each family (rule 1 of [model.md](model.md#selection-rules), the
-  simplest model within one standard error of the family best): its position score and its paired
-  gain over the championship baseline with the standard error;
-- per family one line with the family best and its score, and whether the winner is a simpler
-  configuration within one standard error of it (with the difference and the standard error);
-- `Final model: <family> (<name>)` (rule 2);
-- the `model:` block for `config/config.yaml`, ready to paste.
-
-`wrc tune` never edits `config/config.yaml`: paste the printed block into the file yourself. The
-holdout is not scored (the tables of 2024 and later are loaded, but only for the features, which
-read earlier events only, and their rows are dropped before scoring). The output is deterministic.
-Exit code 1 if `data/tables/` has no stored events or the tuning cannot run.
+Tunes the mode A models of phase 7 on the validation events (2019-2023) only: the grid of 132
+candidates and the four baselines, see [model.md](model.md#grid). It takes about 15-20 minutes (an
+estimate), has no options and reads `paths.tables_dir`, `paths.output_dir` and `backtest.first_season`
+from the configuration. It writes `output/backtests/model_tuning.csv` (columns in
+[model.md](model.md#tuning-and-evaluation-protocol)) and prints the winner of each family (rule 1 of
+[model.md](model.md#selection-rules)), `Final model: <family> (<name>)` (rule 2) and the `model:`
+block for `config/config.yaml`, ready to paste. `wrc tune` never edits the configuration, and the
+holdout is not scored. The output is deterministic. Exit code 1 if `data/tables/` has no stored
+events or the tuning cannot run.
 
 ### `wrc explore`
 
@@ -252,6 +238,8 @@ when there is nothing to write), or if a prediction or history file is unreadabl
 | `output/backtests/backtest_models.csv`, `backtest_models_summary.csv` | `wrc backtest --suite models` | The baselines and the tuned models on all events (result rows, and the mean per period with the paired columns against the championship), see [model.md](model.md#tuning-and-evaluation-protocol). |
 | `output/backtests/model_interpretation.csv` | `wrc backtest --suite models` | Gain share, mean absolute SHAP value and Ridge coefficient per feature of each tuned model fitted on all stored events, see [model.md](model.md#interpretation-of-the-models). |
 | `output/exploration/*.csv` | `wrc explore` | The 14 CSVs of the data exploration, see [exploration.md](exploration.md#the-csv-files). |
+| `data/tables/events/{season}.parquet`, `data/tables/{table}/{season}/{event_id}.parquet` | `wrc fetch` | The calendar of the current season and the nine tables of an event that became final, see [data_schema.md](data_schema.md). |
+| `README.md` (two blocks) | `wrc readme` | The latest prediction and the position scores, see [README blocks](#readme-blocks-wrc-readme). |
 
 All JSON files are UTF-8 with two-space indentation and LF line endings, in a fixed key order,
 written atomically. A file is only rewritten when its content changes: the key `generated_at` is

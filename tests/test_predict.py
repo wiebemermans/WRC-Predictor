@@ -13,7 +13,6 @@ from wrc_predictor.models.predict import (
     LATEST_NAME,
     PREDICTIONS_DIR_NAME,
     SCHEMA_VERSION,
-    format_prediction,
     mode_a_car_set,
     predict_mode_a,
     predict_mode_b,
@@ -700,83 +699,3 @@ def test_latest_without_any_prediction(tmp_path: Path):
 
     assert update_latest(tmp_path) is False
     assert not (predictions_dir(tmp_path) / LATEST_NAME).exists()
-
-
-# --- format_prediction
-
-
-def test_format_prediction_mode_a(tables):
-    payload = predict_mode_a(EVENT, tables, NO_HISTORY, "championship", now=NOW)
-
-    lines = format_prediction(payload).splitlines()
-
-    assert lines[0] == (
-        "Rally Two (2022, round 2), mode A, before the first stage, baseline championship"
-    )
-    assert lines[1].split() == ["Pos", "No.", "Driver", "Team"]
-    assert lines[2].split() == ["1", "2", "Elfyn", "EVANS", "Toyota"]
-    assert lines[3].split() == ["2", "3", "ROVANPERA", "-"]
-    assert lines[4].split() == ["3", "1", "Sébastien", "OGIER", "Toyota"]
-    assert len(lines) == 5
-    # The columns line up.
-    assert lines[2].index("Elfyn") == lines[1].index("Driver")
-
-
-def test_format_prediction_mode_b_has_position_now_and_gap(three_stages):
-    tables = {**three_stages}
-    times = tables["stage_times"]
-    tables["stage_times"] = times[~((times["entry_id"] == 3) & (times["stage_id"] == 1003))]
-    payload = predict_mode_b(EVENT, tables, 3, NO_HISTORY, "current_order", now=NOW)
-
-    lines = format_prediction(payload).splitlines()
-
-    assert lines[0] == (
-        "Rally Two (2022, round 2), mode B, after SS3 (3 of 3 stages, 100% of the distance), "
-        "baseline current_order"
-    )
-    assert lines[1].split() == ["Pos", "No.", "Driver", "Team", "Now", "Gap"]
-    assert lines[2].split() == ["1", "1", "D101", "-", "1", "+0.0"]
-    assert lines[3].split() == ["2", "2", "D102", "-", "2", "+3.0"]
-    assert lines[4].split() == ["3", "3", "D103", "-", "out", "-"]
-
-
-@pytest.mark.parametrize(
-    ("gap_ms", "text"),
-    [
-        (0, "+0.0"),
-        (12_345, "+12.3"),
-        (59_999, "+59.9"),
-        (62_300, "+1:02.3"),
-        (3_723_400, "+1:02:03.4"),
-    ],
-)
-def test_format_prediction_gap_formats(gap_ms: int, text: str):
-    payload = {
-        "event": {"name": "R", "season": 2022, "round": 1},
-        "model": {"name": "current_order", "kind": "baseline"},
-        "mode": "B",
-        "stages_completed": 1,
-        "cutoff": {
-            "stage_code": None,
-            "stage_number": 1,
-            "stages_planned": 2,
-            "distance_share": 0.5,
-        },
-        "predictions": [
-            {
-                "predicted_position": 1,
-                "car_number": "1",
-                "driver": "A B",
-                "manufacturer": None,
-                "team": "Team",
-                "current_position": 1,
-                "running": True,
-                "gap_to_leader_ms": gap_ms,
-            },
-        ],
-    }
-
-    output = format_prediction(payload)
-
-    assert output.splitlines()[0].startswith("R (2022, round 1), mode B, after stage 1 (1 of 2")
-    assert output.splitlines()[2].split() == ["1", "1", "A", "B", "Team", "1", text]

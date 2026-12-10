@@ -36,16 +36,15 @@ updated automatically after every rally.
 
 ## Status
 
-🚧 Work in progress: the data pipeline works (`uv run wrc fetch`) and the 2018–2026 history is
-available as compact tables in `data/tables/`. Phase 3 is done: the baselines, the metrics, the
-stage cut-off replay and a reproducible walk-forward backtest (`uv run wrc backtest`, results in
-`output/backtests/`). Phase 4 is done: the automation runs. A scheduled workflow predicts the next
-rally with the baselines, before the start and after every completed stage, scores the saved
-predictions of finished rallies and updates the two blocks above. The first live predictions are
-planned for Rallye Monte-Carlo 2027; how the live API behaves during a rally is not measured yet.
-The phases and the deadline are in the [roadmap](WRC-prediction-model-roadmap.md). How to use it
-(quick start, configuration, commands and the JSON files) is in [docs/usage.md](docs/usage.md);
-setting up a development environment is in [docs/development.md](docs/development.md).
+🚧 Work in progress. Phases 0–4 and 6 are done (data pipeline, baselines and walk-forward
+backtest, the automation, the data exploration), and so are parts 1 and 2 of phase 7: the mode A
+model (`ridge_a100_kept_h2`) beats the baselines in the backtest. A scheduled workflow predicts
+the next rally with the baselines, before the start and after every completed stage, and scores
+finished rallies. The first live predictions are planned for Rallye Monte-Carlo 2027; the switch
+to the model follows after that rally. The phases and the deadline are in the
+[roadmap](WRC-prediction-model-roadmap.md). How to use it (quick start, configuration, commands
+and the JSON files) is in [docs/usage.md](docs/usage.md); the development environment is in
+[docs/development.md](docs/development.md).
 
 ## Transparency
 
@@ -54,6 +53,8 @@ results are checked with tests, linting and reproducible analyses where possible
 replace those checks or human review.
 
 ## Documentation
+
+The index of all docs, one line each, is [docs/README.md](docs/README.md). In short:
 
 - [Development environment, project layout and quality checks](docs/development.md)
 - [Data pipeline: API, cache, rules, quirks and the committed tables](docs/data_pipeline.md)
@@ -66,8 +67,6 @@ replace those checks or human review.
 - [Usage: quick start, configuration, commands and the JSON contracts](docs/usage.md)
 - [Roadmap: phases and planning](WRC-prediction-model-roadmap.md)
 - [Project context and working rules for LLMs](CLAUDE.md)
-
-The other documentation per topic (testing) is added to `docs/` as the phases are completed.
 
 ## Related
 
