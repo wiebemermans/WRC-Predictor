@@ -35,6 +35,7 @@ from wrc_predictor.live import (
     stages_completed,
 )
 from wrc_predictor.models.predict import prediction_path, predictions_dir, saved_predictions
+from wrc_predictor.models.specs import ModelSpec
 from wrc_predictor.output import read_json, write_json
 from wrc_predictor.readme import (
     PREDICTION_END,
@@ -46,6 +47,7 @@ from wrc_predictor.readme import (
 
 API = Path(__file__).parent / "fixtures" / "api"
 MODELS = {"mode_a_model": "championship", "mode_b_model": "current_order"}
+SPEC = ModelSpec("ridge", "kept", params={"alpha": 100.0}, half_life=2.0)
 
 
 def utc(*args: int) -> datetime:
@@ -237,8 +239,11 @@ class World:
     def write_calendar(self, rows: list[dict]) -> None:
         store.write_calendar(self.tables_dir, 2022, frame("events", rows))
 
-    def run(self, now: datetime) -> Decision:
-        return predict_next(self.client, self.tables_dir, self.output_dir, now=now, **MODELS)
+    def run(self, now: datetime, **models: str | ModelSpec) -> Decision:
+        """`predict_next` with the baselines of `MODELS`, unless `models` overrides them."""
+        return predict_next(
+            self.client, self.tables_dir, self.output_dir, now=now, **{**MODELS, **models}
+        )
 
     def path(self, stages: int) -> Path:
         return prediction_path(self.output_dir, 2022, ROUND, stages)
@@ -601,6 +606,178 @@ def test_the_history_of_stored_events_feeds_the_championship(tmp_path, monkeypat
     assert payload["inputs"]["history_events"] == 1
     # Car 3 won in 2021 (the driver ids are 100 + entry id), so it leads on last season's points.
     assert payload["predictions"][0]["entry_id"] == 3
+
+
+# --- predict_next with a model in mode A
+
+
+def store_earlier_events(world: World, season: int = 2021) -> None:
+    """Two stored events of an earlier season with different final orders (history for a model)."""
+    rows = []
+    for event_id, start, final in [(1, "2021-03-01", (3, 2, 1)), (2, "2021-05-01", (1, 2, 3))]:
+        store.write_event_tables(
+            world.tables_dir, season, event_id, event_tables(season, event_id, classify=final)
+        )
+        rows.append(
+            {
+                "season": season,
+                "event_id": event_id,
+                "round": event_id,
+                "name": f"Rally {event_id}",
+                "country_iso3": "FIN",
+                "start_date": start,
+                "finish_date": start,
+                "has_data": True,
+            }
+        )
+    store.write_calendar(world.tables_dir, season, frame("events", rows))
+
+
+def unstored_final_row(**changes) -> dict:
+    """A calendar row of an event that is final before the live one and has not been stored."""
+    return {**calendar_row(30, 3, "2022-04-01", "2022-04-03"), **changes}
+
+
+def test_a_model_writes_mode_a_with_the_kind_model(world: World):
+    store_earlier_events(world)
+
+    decision = world.run(BEFORE_START, mode_a_model=SPEC)
+
+    assert decision.action == "mode_a"
+    payload = read_json(world.path(0))
+    assert payload["mode"] == "A"
+    assert payload["model"] == {"name": SPEC.name, "kind": "model"}
+    assert payload["inputs"]["history_events"] == 2
+    assert {row["entry_id"] for row in payload["predictions"]} == {1, 2, 3}
+
+
+def test_a_model_without_any_stored_event_falls_back_to_the_championship(world: World):
+    decision = world.run(BEFORE_START, mode_a_model=SPEC)
+
+    assert decision.action == "mode_a"
+    payload = read_json(world.path(0))
+    assert payload["model"] == {"name": SPEC.name, "kind": "model"}
+    assert payload["inputs"]["history_events"] == 0
+
+
+def test_a_model_run_is_rewritten_like_a_baseline_run_only_on_change(world: World):
+    store_earlier_events(world)
+    world.run(BEFORE_START, mode_a_model=SPEC)
+
+    unchanged = world.run(BEFORE_START + timedelta(hours=1), mode_a_model=SPEC)
+
+    assert unchanged.action == "nothing"
+    assert "is unchanged" in unchanged.message
+
+
+def test_a_model_is_refused_while_an_earlier_final_event_is_not_stored(world: World):
+    store_earlier_events(world)
+    world.write_calendar([unstored_final_row(), LIVE_ROW])
+
+    with pytest.raises(PredictionError, match="not stored") as error:
+        world.run(BEFORE_START, mode_a_model=SPEC)
+
+    assert "Rally Live (2022, round 5)" in str(error.value)
+    assert "2022 Rally 30 (round 3)" in str(error.value)
+    assert "wrc fetch" in str(error.value)
+    assert world.files() == []
+
+
+def test_a_model_is_refused_for_a_gap_in_a_previous_season(world: World):
+    store_earlier_events(world)
+    previous = pd.concat(
+        [
+            store.read_calendar(world.tables_dir, 2021),
+            frame(
+                "events",
+                [
+                    {
+                        "season": 2021,
+                        "event_id": 9,
+                        "round": 3,
+                        "name": "Rally Nine",
+                        "country_iso3": "FIN",
+                        "start_date": "2021-09-01",
+                        "finish_date": "2021-09-03",
+                        "has_data": pd.NA,
+                    }
+                ],
+            ),
+        ],
+        ignore_index=True,
+    )
+    store.write_calendar(world.tables_dir, 2021, previous)
+
+    with pytest.raises(PredictionError, match="not stored.*2021 Rally Nine \\(round 3\\)"):
+        world.run(BEFORE_START, mode_a_model=SPEC)
+
+    assert world.files() == []
+
+
+def test_a_model_is_not_refused_for_events_without_data_or_later_events(world: World):
+    world.write_calendar(
+        [
+            calendar_row(30, 3, "2022-04-01", "2022-04-03", False),  # final, listed without data
+            calendar_row(40, 4, "2022-05-01", "2022-05-03", False),
+            LIVE_ROW,
+            calendar_row(60, 6, "2022-07-01", "2022-07-03", pd.NA),  # starts after the live event
+        ]
+    )
+
+    assert world.run(BEFORE_START, mode_a_model=SPEC).action == "mode_a"
+
+
+def test_a_baseline_with_the_same_gap_still_writes_mode_a_and_warns(world: World, caplog):
+    world.write_calendar([unstored_final_row(), LIVE_ROW])
+
+    with caplog.at_level(logging.WARNING):
+        decision = world.run(BEFORE_START)
+
+    assert decision.action == "mode_a"
+    assert "Final but not stored: Rally 30 (round 3)" in caplog.text
+    assert read_json(world.path(0))["model"] == {"name": "championship", "kind": "baseline"}
+
+
+def test_the_gap_is_not_checked_once_mode_a_is_frozen(world: World):
+    store_earlier_events(world)
+    world.run(BEFORE_START, mode_a_model=SPEC)
+    frozen = world.path(0).read_bytes()
+    world.write_calendar([unstored_final_row(), LIVE_ROW])
+
+    decision = world.run(AFTER_START, mode_a_model=SPEC)
+
+    assert decision.action == "nothing"
+    assert "mode A of Rally Live (2022, round 5) is final" in decision.message
+    assert world.path(0).read_bytes() == frozen
+
+
+def test_a_value_error_while_building_mode_a_becomes_a_prediction_error(
+    world: World, monkeypatch: pytest.MonkeyPatch
+):
+    def boom(*args, **kwargs):
+        raise ValueError("boom")
+
+    monkeypatch.setattr(live, "predict_mode_a", boom)
+
+    with pytest.raises(PredictionError, match="Rally Live .*: mode A failed: boom"):
+        world.run(BEFORE_START)
+    assert world.files() == []
+
+
+def test_a_value_error_while_loading_the_history_is_logged_with_its_traceback(
+    world: World, monkeypatch: pytest.MonkeyPatch, caplog
+):
+    def broken(tables_dir):
+        raise ValueError("2021 Rally 1 (event 1): a new data quirk")
+
+    monkeypatch.setattr(live, "load_feature_inputs", broken)
+
+    with caplog.at_level(logging.ERROR), pytest.raises(PredictionError, match="new data quirk"):
+        world.run(BEFORE_START)
+    message = "Rally Live (2022, round 5): mode A failed"
+    record = next(r for r in caplog.records if r.getMessage() == message)
+    assert record.exc_info is not None
+    assert world.files() == []
 
 
 # --- The dry run over the recorded 2022 Rally Japan ----------------------------------------------

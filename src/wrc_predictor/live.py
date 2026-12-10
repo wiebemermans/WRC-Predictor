@@ -8,7 +8,9 @@ stores the event once it is final) and decides:
 - **Mode A**, no stage completed yet: the prediction before the first stage. It is recomputed on
   every run until the first stage's planned start and rewritten only when its content changes
   (late start-list or shakedown news); from the planned start on it is frozen. Without a mode A
-  at that moment it is written once, as long as no stage is completed.
+  at that moment it is written once, as long as no stage is completed. With a model (a
+  `ModelSpec`) instead of a baseline, mode A is refused while an earlier event that is final is
+  not stored: the model's features would differ from the backtest's.
 - **Mode B**, at least one stage completed: one prediction per completed stage, after the newest
   one. A stage counts as completed when its status is `Completed` or `Interrupted` and it has an
   RC1 time (`live_cutoff`): a stage that is still `Running` is never the cut-off, so cars that have
@@ -31,9 +33,10 @@ import pandas as pd
 from wrc_predictor.data.calendar import is_final, next_event, prediction_window
 from wrc_predictor.data.client import WrcClient
 from wrc_predictor.data.fetch import EventData, fetch_event
-from wrc_predictor.data.store import read_calendar
+from wrc_predictor.data.store import load_table, read_calendar
 from wrc_predictor.evaluation.backtest import load_event_frames
 from wrc_predictor.evaluation.replay import ordered_stages
+from wrc_predictor.features.inputs import load_feature_inputs
 from wrc_predictor.models.predict import (
     predict_mode_a,
     predict_mode_b,
@@ -41,6 +44,7 @@ from wrc_predictor.models.predict import (
     saved_predictions,
     write_prediction,
 )
+from wrc_predictor.models.specs import ModelSpec
 from wrc_predictor.output import read_json
 
 log = logging.getLogger(__name__)
@@ -157,18 +161,51 @@ def _log_observations(
     )
 
 
+def _is_unstored_final(row: Mapping[str, object], now: datetime) -> bool:
+    """Whether a calendar event is final at `now` but not stored (`has_data` missing).
+
+    `has_data` False means listed without data (a cancelled event): nothing is missing then.
+    """
+    finish = row["finish_date"]
+    final = pd.notna(finish) and is_final(pd.Timestamp(finish).date(), now)
+    return final and pd.isna(row["has_data"])
+
+
 def _warn_about_stale_standings(calendar: pd.DataFrame, now: datetime) -> None:
     """Earlier events that are final but not stored make the championship standings stale."""
-    missing = []
-    for row in calendar.to_dict("records"):
-        finish = row["finish_date"]
-        final = pd.notna(finish) and is_final(pd.Timestamp(finish).date(), now)
-        if final and pd.isna(row["has_data"]):
-            missing.append(f"{row['name']} (round {row['round']})")
+    missing = [
+        f"{row['name']} (round {row['round']})"
+        for row in calendar.to_dict("records")
+        if _is_unstored_final(row, now)
+    ]
     if missing:
         log.warning(
             "Final but not stored: %s. The standings are stale; run `wrc fetch`.",
             ", ".join(missing),
+        )
+
+
+def _require_complete_history(
+    tables_dir: Path, event: Mapping[str, object], now: datetime, label: str
+) -> None:
+    """Refuse a model prediction while an earlier final event is not stored (all seasons).
+
+    A shorter history gives features that differ from the backtest, so the run fails loudly
+    instead; it succeeds once `wrc fetch` has stored the event.
+    """
+    start = pd.Timestamp(event["start_date"])
+    # The start-date filter is defensive: `next_event` already makes every earlier event final.
+    missing = [
+        f"{row['season']} {row['name']} (round {row['round']})"
+        for row in load_table(tables_dir, "events").to_dict("records")
+        if pd.notna(row["start_date"])
+        and pd.Timestamp(row["start_date"]) < start
+        and _is_unstored_final(row, now)
+    ]
+    if missing:
+        raise PredictionError(
+            f"{label}: no mode A from the model while earlier events that are final are not "
+            f"stored: {', '.join(missing)}. Run `wrc fetch`."
         )
 
 
@@ -186,8 +223,12 @@ def _saved_stages(output_dir: Path, event_id: int) -> list[int]:
 
 
 def _mode_a_history(tables_dir: Path) -> pd.DataFrame:
-    frames = [event.mode_a for event in load_event_frames(tables_dir, cutoffs=False)]
-    return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+    """The cars table of the stored events: the mode A frames plus context and outcomes.
+
+    A superset of the mode A frames, so the baselines read the same rows as before and a model
+    gets the inputs of its features.
+    """
+    return load_feature_inputs(tables_dir).cars
 
 
 def _mode_b_history(tables_dir: Path) -> pd.DataFrame:
@@ -224,7 +265,7 @@ def _mode_a(
     output_dir: Path,
     saved: list[int],
     now: datetime,
-    model: str,
+    model: str | ModelSpec,
     label: str,
 ) -> Decision:
     started = _first_stage_started(data.tables, now)
@@ -232,7 +273,15 @@ def _mode_a(
         return Decision(
             "nothing", f"Nothing to do: mode A of {label} is final: the first stage has started"
         )
-    payload = predict_mode_a(event, data.tables, _mode_a_history(tables_dir), model, now=now)
+    if isinstance(model, ModelSpec):
+        _require_complete_history(tables_dir, event, now, label)
+    try:
+        payload = predict_mode_a(event, data.tables, _mode_a_history(tables_dir), model, now=now)
+    except ValueError as error:
+        # A data quirk in the history or the live event: exit 1 with a clear message. The traceback
+        # goes to the run log, because the live API state may be gone when someone looks at it.
+        log.exception("%s: mode A failed", label)
+        raise PredictionError(f"{label}: mode A failed: {error}") from error
     if _write(payload, output_dir, overwrite=not started):
         path = _path_of(payload, output_dir)
         return Decision("mode_a", f"Mode A written: {path}", path)
@@ -245,14 +294,16 @@ def predict_next(
     output_dir: Path,
     *,
     now: datetime,
-    mode_a_model: str,
+    mode_a_model: str | ModelSpec,
     mode_b_model: str,
 ) -> Decision:
     """Do what the moment `now` calls for; see the module docstring.
 
     Reads the calendar of the year of `now`, fetches the next event fresh once its window is open
-    and writes at most one prediction file. Raises `PredictionError` for data that cannot be
-    handled (no calendar, no RC1 entry, an unreadable or foreign prediction file).
+    and writes at most one prediction file. `mode_a_model` is a mode A baseline name or a model
+    spec, `mode_b_model` a mode B baseline name. Raises `PredictionError` for data that cannot be
+    handled (no calendar, no RC1 entry, an unreadable or foreign prediction file, a mode A that
+    fails, or a model whose history is incomplete).
     """
     calendar = read_calendar(tables_dir, now.year)
     if calendar is None:
