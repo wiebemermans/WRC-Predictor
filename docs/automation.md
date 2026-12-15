@@ -32,7 +32,8 @@ of the year, no commits at all; during a rally there is about one commit per com
 --next` decides from the calendar whether there is anything to do, so the schedule does not need to
 know when a rally is; outside the prediction window a run makes no prediction request and takes about
 a minute. It is every day, not only Thursday to Monday, because a rally can start on a Wednesday and
-an event becomes final on Tuesday 00:00 UTC. The reasons are in the
+an event becomes final on Tuesday 00:00 UTC. GitHub starts far fewer runs than that; what is done
+about it is in [Sparse scheduled runs](#sparse-scheduled-runs). The reasons for the cron are in the
 [archive](archive/automation-history.md#schedule-the-reasons-for-every-hour-every-day).
 
 ## How `wrc predict --next` decides
@@ -218,7 +219,9 @@ latest.json README.md`.
 ## Permissions and secrets
 
 No secrets are needed: the WRC API needs no key. The workflow asks for `contents: write` for the
-automatic `GITHUB_TOKEN` and nothing else, so it can push. The bot pushes directly to `main` and
+automatic `GITHUB_TOKEN` and nothing else, so it can push. Only the later home server needs a
+token of its own, and that one is not a repository secret: see
+[Sparse scheduled runs](#sparse-scheduled-runs). The bot pushes directly to `main` and
 touches only `output/`, `data/tables/` and the two automatic blocks in `README.md`. That is a
 deliberate choice of the project owner (decided 3 December 2026); the rule "never push to `main`"
 for agents in [CLAUDE.md](../CLAUDE.md) does not apply to the bot. A push with `GITHUB_TOKEN`
@@ -269,7 +272,7 @@ conflict otherwise. A local `wrc predict --next` also writes to your own `data/r
   load they slip or are dropped without a trace in the list of runs. The next run catches up, but
   with only the newest cut-off: a missed stage has no mode B file. That is why the workflow runs
   every hour, and why you can start it by hand. In practice far fewer runs start than scheduled;
-  see [Sparse scheduled runs: open decision](#sparse-scheduled-runs-open-decision).
+  see [Sparse scheduled runs](#sparse-scheduled-runs).
 - **Default branch only.** Scheduled workflows run only from the workflow file on the default
   branch (`main`). `predict.yml` does nothing until it is merged.
 - **Disabled after 60 days.** In a public repository GitHub disables scheduled workflows after 60
@@ -293,7 +296,7 @@ conflict otherwise. A local `wrc predict --next` also writes to your own `data/r
   stage has started and a stage is already completed, there is no mode A for that rally and the
   run stays green. Look for `no mode A before the first completed stage; skipped` in the log.
 
-### Sparse scheduled runs: open decision
+### Sparse scheduled runs
 
 **Observed (7 December 2026).** The cron asks for a run every hour (`17 * * * *`), but between 4
 and 7 December GitHub started only 9 scheduled runs, about three a day, around 02:30, 11:30 and
@@ -305,33 +308,28 @@ completed stage. With 8-9 hours between runs, most stages of a rally day get no 
 Mode A is safe: the window opens 00:00 UTC on the day before the start date, so several runs fall
 before the first stage.
 
-**The options** (none chosen yet; decide before Rallye Monte-Carlo, 21-24 January 2027). None of
-them needs a machine of your own that is always on.
+**Decided (15 December 2026).**
 
-- **A. The workflow restarts itself during a rally.** While the next event's prediction window is
-  open, each run waits about 15 minutes at the end and then starts the next run with
-  `gh workflow run predict.yml`. A `workflow_dispatch` started with the built-in `GITHUB_TOKEN` is
-  the documented exception that does create a new run, so no secret or outside service is needed.
-  The hourly cron stays as the starter: the first scheduled run in the window starts the chain, and
-  restarts it if it breaks. Outside the window nothing changes.
-  - Changes: `actions: write` in `permissions`; a final step that waits and dispatches; the 20-minute
-    `timeout-minutes` raised to cover the wait; `wrc predict --next` has to tell the workflow
-    whether the window is open (a small CLI change); `tests/test_workflows.py` updated.
-  - Risk: a chain that keeps restarting itself. The window bounds it (about 5 days per rally), and
-    the cron covers a chain that stops. Minutes are free in a public repository.
-- **B. A free online cron service** (for example cron-job.org) calls the GitHub API every 15 minutes
-  to start `predict.yml` (`workflow_dispatch`). No code change.
-  - Needs a fine-grained token (this repository only, Actions write) stored with a third party; give
-    it an expiry date.
-  - Outside rally weekends it causes about 96 idle runs of a minute a day, unless the job is paused
-    between rallies.
-- **C. Accept the gaps for Monte-Carlo.** Start extra runs by hand during the weekend (on GitHub,
-  also from a phone browser: Actions, Prediction, Run workflow) and measure the real run rate as
-  part of phase 5, then decide. The cost is a thin first rally: few mode B cut-offs to score.
-
-Preferred so far: A (no machine, no token, everything versioned and tested in the repository).
-When a choice is made, replace this section with what was done and update
-[Schedule](#schedule) and [Permissions and secrets](#permissions-and-secrets) if they change.
+- **Rallye Monte-Carlo 2027, and until the home server below exists:** keep the hourly cron as it
+  is and accept the gaps. Start extra runs by hand during a rally (on GitHub, also from a phone
+  browser: Actions, Prediction, Run workflow, or `gh workflow run predict.yml`) and measure the
+  real run rate as part of phase 5. The cost is a thin first rally: few mode B cut-offs to score.
+- **Later: a home server starts the runs.** A machine that is always on (owned by the user) runs a
+  local cron job that starts the workflow with `workflow_dispatch`, for example every hour, or
+  every 15 minutes while a rally runs. Either
+  `gh workflow run predict.yml --repo wiebemermans/WRC-Predictor`, or a POST to the GitHub REST
+  endpoint `/repos/wiebemermans/WRC-Predictor/actions/workflows/predict.yml/dispatches` with the
+  body `{"ref":"main"}`.
+  - It needs a fine-grained personal access token for this repository only, with the permission
+    "Actions: write" and an expiry date, stored only on the home server.
+  - Runs started this way are not dropped like scheduled ones. Overlapping runs need no extra care:
+    `concurrency` keeps one run going and at most one waiting (a newer waiting run replaces an
+    older one, which is harmless because every run predicts the newest state). The bot still
+    commits with `GITHUB_TOKEN`, so nothing in the workflow changes. The hourly cron can stay as a
+    fallback.
+- **Not chosen now.** A workflow that restarts itself during a rally: it needs more workflow code
+  and a restart chain to guard. A free online cron service (for example cron-job.org): it needs a
+  token stored with a third party.
 
 ## Dry runs
 
