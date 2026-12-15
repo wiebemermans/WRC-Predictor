@@ -322,9 +322,11 @@ before the first stage.
   body `{"ref":"main"}`.
   - It needs a fine-grained personal access token for this repository only, with the permission
     "Actions: write" and an expiry date, stored only on the home server.
-  - Runs started this way are not dropped like scheduled ones, and `concurrency` already queues
-    overlapping runs. The bot still commits with `GITHUB_TOKEN`, so nothing in the workflow
-    changes. The hourly cron can stay as a fallback.
+  - Runs started this way are not dropped like scheduled ones. Overlapping runs need no extra care:
+    `concurrency` keeps one run going and at most one waiting (a newer waiting run replaces an
+    older one, which is harmless because every run predicts the newest state). The bot still
+    commits with `GITHUB_TOKEN`, so nothing in the workflow changes. The hourly cron can stay as a
+    fallback.
 - **Not chosen now.** A workflow that restarts itself during a rally: it needs more workflow code
   and a restart chain to guard. A free online cron service (for example cron-job.org): it needs a
   token stored with a third party.
