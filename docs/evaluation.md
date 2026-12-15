@@ -303,7 +303,7 @@ country code (`country_iso3`), except where a country hosted two different ralli
 |---|---|---|
 | `FIN-arctic` | 2021 Arctic Rally Finland (170) | Rally Finland |
 | `ITA-monza` | 2020 and 2021 ACI Rally Monza (148, 189) | Rally Italia Sardegna |
-| `ESP-canarias` | 2025 and 2026 Rally Islas Canarias (538, 639) | Rally Catalunya |
+| `ESP-canarias` | 2025, 2026 and 2027 Rally Islas Canarias (538, 639, 702) | Rally Catalunya |
 
 A new rally in a country that already has one needs an entry there. A missing or blank country
 gives no key.
