@@ -69,7 +69,7 @@ A top model orchestrates; cheaper models run as subagents that do the work.
 
 - Give each subagent a numbered plan up front.
 - Each subagent appends one line per milestone to `.progress/<name>.log` (step number plus what
-  just finished), so progress can be followed with `tail -f`.
+.progress/<name>.log` (step number plus what just finished), so progress can be followed with `Get-Content .progress/<name>.log -Wait` on PowerShell or `tail -f` on Unix-like shells.
 - Report the current step (e.g. 3/7), not a guessed percentage.
 
 ## Layout
