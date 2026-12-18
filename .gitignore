@@ -32,6 +32,9 @@ PLAN.md
 # Claude Code local settings
 .claude/settings.local.json
 
+# Subagent progress logs (see "Orchestrating subagents" in CLAUDE.md)
+.progress/
+
 # CodeGraph index
 .codegraph/
 
