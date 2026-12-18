@@ -30,6 +30,9 @@ tick the boxes and update the phase's docs.
 - Comments only for non-obvious choices; update outdated documentation when behavior changes.
 - Everything is in English: documentation, docstrings, comments, error and log messages,
   identifiers (functions, variables, columns, file names) and test names.
+- Reply in the language of the user's message (English or Dutch); files stay English.
+- Balanced answers: the answer plus a brief explanation of the why.
+- Feedback on code and ideas: direct but constructive. Point out flaws and better approaches.
 
 ## Commands (run with `uv`, from the repo root; shell is PowerShell on Windows)
 
@@ -59,6 +62,15 @@ Python >= 3.13, Ruff line length 100, rules E/F/I/UP/B. Stack: `httpx`, `pydanti
   explicitly, no silent defaults.
 - Run targeted tests while working and the full relevant suite before finishing; report honestly
   which checks were and were not run.
+
+## Orchestrating subagents
+
+A top model orchestrates; cheaper models run as subagents that do the work.
+
+- Give each subagent a numbered plan up front.
+- Each subagent appends one line per milestone to `.progress/<name>.log` (step number plus what
+  just finished), so progress can be followed with `tail -f`.
+- Report the current step (e.g. 3/7), not a guessed percentage.
 
 ## Layout
 
