@@ -133,7 +133,7 @@ def run_backtest(
     predictor, event and cut-off (mode B), with `RESULT_COLUMNS`, sorted.
 
     With `workers` above 1 the predictors are spread over that many processes, with exactly the
-    same result; the factories must then be picklable (closures are).
+    same result; the factories must then be picklable (a closure is if what it captures is).
     """
     check_positive_int("workers", workers)
     if not mode_a and not mode_b:

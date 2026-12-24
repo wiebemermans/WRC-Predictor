@@ -1,6 +1,7 @@
+import os
 import random
 from dataclasses import dataclass, field, replace
-from functools import cache
+from functools import cache, partial
 from pathlib import Path
 
 import joblib
@@ -423,11 +424,32 @@ class Failing:
         raise ValueError("this predictor is broken")
 
 
+class OutsideProcess:
+    """Ranks by row order, but refuses to be fitted in the process with id `pid`."""
+
+    def __init__(self, pid: int) -> None:
+        self.pid = pid
+
+    def fit(self, history: pd.DataFrame) -> "OutsideProcess":
+        if os.getpid() == self.pid:
+            raise AssertionError("fitted in the calling process")
+        return self
+
+    def predict(self, frame: pd.DataFrame) -> pd.Series:
+        return pd.Series(range(1, len(frame) + 1), index=frame.index, name=PREDICTED_RANK)
+
+
 def test_two_workers_give_exactly_the_result_of_one():
     args = (make_events(), MODE_A_BASELINES, backtest.MODE_B_BASELINES, 2019)
     one = run_backtest(*args)
     assert set(one["mode"]) == {"A", "B"}
     pd.testing.assert_frame_equal(run_backtest(*args, workers=2), one, check_exact=True)
+
+
+def test_several_workers_fit_outside_the_current_process():
+    outside = partial(OutsideProcess, os.getpid())
+    results = run_backtest(make_events(), {"a": outside}, {"b": outside}, 2019, workers=2)
+    assert set(results["model"]) == {"a", "b"}
 
 
 def test_an_error_in_a_worker_reaches_the_caller():
