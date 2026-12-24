@@ -348,7 +348,7 @@ def test_backtest_passes_the_config_and_prints_the_period_rows(
 ):
     calls = []
 
-    def record(tables_dir, output_dir, first_season):
+    def record(tables_dir, output_dir, first_season, workers):
         calls.append((tables_dir, output_dir, first_season))
         return pd.DataFrame(), summary_frame()
 
@@ -372,7 +372,7 @@ def test_backtest_passes_the_config_and_prints_the_period_rows(
 def test_backtest_defaults_come_from_the_config(config_file, monkeypatch, tmp_path):
     calls = []
 
-    def record(tables_dir, output_dir, first_season):
+    def record(tables_dir, output_dir, first_season, workers):
         calls.append((tables_dir, output_dir, first_season))
         return pd.DataFrame(), summary_frame()
 
@@ -458,7 +458,7 @@ def test_backtest_features_suite_passes_the_config_and_prints_the_log(
 ):
     calls = []
 
-    def record(tables_dir, output_dir, first_season):
+    def record(tables_dir, output_dir, first_season, workers):
         calls.append((tables_dir, output_dir, first_season))
         return features_log(), pd.DataFrame()
 
@@ -578,7 +578,7 @@ def test_tune_passes_the_config_and_prints_the_winners_the_final_model_and_the_b
 ):
     calls = []
 
-    def record(tables_dir, output_dir, first_season):
+    def record(tables_dir, output_dir, first_season, workers):
         calls.append((tables_dir, output_dir, first_season))
         return tuning_table()
 
@@ -712,7 +712,7 @@ def test_backtest_models_suite_passes_the_configured_models_and_prints_the_perio
 ):
     calls = []
 
-    def record(tables_dir, output_dir, first_season, models):
+    def record(tables_dir, output_dir, first_season, models, workers):
         calls.append((tables_dir, output_dir, first_season, models))
         return pd.DataFrame(), models_summary()
 
@@ -770,6 +770,33 @@ def test_tune_and_the_models_suite_run_on_synthetic_tables(
     folder = tmp_path / "out" / "backtests"
     for name in ("backtest_models.csv", "backtest_models_summary.csv", "model_interpretation.csv"):
         assert (folder / name).exists()
+
+
+# --- --workers -----------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("command", "function", "result"),
+    [
+        (("tune",), "run_model_tuning", tuning_table),
+        (("backtest",), "run_baseline_backtest", lambda: (None, summary_frame())),
+        (("backtest", "--suite", "features"), "run_feature_backtest", lambda: (features_log(), 0)),
+        (("backtest", "--suite", "models"), "run_model_backtest", lambda: (0, models_summary())),
+    ],
+)
+def test_the_workers_option_is_passed_on(models_config, monkeypatch, command, function, result):
+    seen = []
+
+    def record(*args, **kwargs):
+        seen.append(kwargs["workers"])
+        return result()
+
+    monkeypatch.setattr(cli, function, record)
+    assert invoke(models_config, *command, "--workers", "3").exit_code == 0
+    assert invoke(models_config, *command).exit_code == 0
+    assert seen == [3, 1]
+    assert invoke(models_config, *command, "--workers", "0").exit_code == 2
+    assert seen == [3, 1]
 
 
 # --- wrc explore -------------------------------------------------------------------------------
