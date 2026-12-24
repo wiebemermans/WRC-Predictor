@@ -5,12 +5,13 @@ of all earlier events (an expanding window over seasons) and predicts the event 
 columns; the prediction is then scored against the labels. Mode A predicts once per event, mode B
 once per stage cut-off. Every predictor of a mode is scored on exactly the same events and
 cut-offs. Seasons before `first_season` are training history only. The protocol and the output
-columns are documented in `docs/evaluation.md`.
+columns are documented in `docs/evaluation.md`. With more than one worker every predictor runs in
+its own task; the result is the same.
 """
 
 import logging
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import groupby
 from pathlib import Path
 
@@ -27,6 +28,7 @@ from wrc_predictor.evaluation.frames import (
 from wrc_predictor.evaluation.metrics import METRIC_COLUMNS, score_event
 from wrc_predictor.evaluation.replay import Replay
 from wrc_predictor.models.baselines import MODE_A_BASELINES, MODE_B_BASELINES, Predictor
+from wrc_predictor.models.specs import check_positive_int
 from wrc_predictor.output import write_atomic
 
 log = logging.getLogger(__name__)
@@ -122,19 +124,45 @@ def run_backtest(
     mode_a: Mapping[str, PredictorFactory],
     mode_b: Mapping[str, PredictorFactory],
     first_season: int,
+    workers: int = 1,
 ) -> pd.DataFrame:
     """Score every predictor on every event from `first_season` on (mode B: every cut-off).
 
     Before each evaluated event, a fresh predictor per name is fitted on the frames of all
     events that started earlier. Returns one row per predictor and event (mode A) or per
     predictor, event and cut-off (mode B), with `RESULT_COLUMNS`, sorted.
+
+    With `workers` above 1 the predictors are spread over that many processes, with exactly the
+    same result; the factories must then be picklable (closures are).
     """
+    check_positive_int("workers", workers)
     if not mode_a and not mode_b:
         raise ValueError("No predictors to backtest")
     ordered = sorted(events, key=lambda event: (event.start_date, event.event_id))
     if not any(event.season >= first_season for event in ordered):
         raise ValueError(f"No event in or after the first evaluated season {first_season}")
 
+    if workers == 1:
+        rows = _raw_rows(ordered, mode_a, mode_b, first_season)
+    else:
+        rows = _parallel_rows(ordered, mode_a, mode_b, first_season, workers)
+
+    results = pd.DataFrame(rows, columns=list(RESULT_COLUMNS))
+    results = results.astype({"stage_number": "Int64", "position_score": "float64"})
+    results["spearman"] = results["spearman"].astype("float64")
+    results = results.sort_values(
+        ["mode", "model", "season", "round", "stage_index"], kind="stable"
+    ).reset_index(drop=True)
+    return results.round(DECIMALS)
+
+
+def _raw_rows(
+    ordered: Sequence[EventFrames],
+    mode_a: Mapping[str, PredictorFactory],
+    mode_b: Mapping[str, PredictorFactory],
+    first_season: int,
+) -> list[dict[str, object]]:
+    """The walk-forward loop over `ordered` (in date order): the unsorted result rows."""
     history_a = pd.DataFrame(columns=list(MODE_A_COLUMNS))
     history_b = pd.DataFrame(columns=list(CUTOFF_FRAME_COLUMNS))
     rows: list[dict[str, object]] = []
@@ -151,16 +179,37 @@ def run_backtest(
                 predictor = factory().fit(history_b.copy())
                 for frame in event.cutoffs:
                     rows.append(_score(event, "B", name, predictor, frame))
-        history_a = _append(history_a, [event.mode_a for event in group])
-        history_b = _append(history_b, [frame for event in group for frame in event.cutoffs])
+        if mode_a:
+            history_a = _append(history_a, [event.mode_a for event in group])
+        if mode_b:
+            history_b = _append(history_b, [frame for event in group for frame in event.cutoffs])
+    return rows
 
-    results = pd.DataFrame(rows, columns=list(RESULT_COLUMNS))
-    results = results.astype({"stage_number": "Int64", "position_score": "float64"})
-    results["spearman"] = results["spearman"].astype("float64")
-    results = results.sort_values(
-        ["mode", "model", "season", "round", "stage_index"], kind="stable"
-    ).reset_index(drop=True)
-    return results.round(DECIMALS)
+
+def _parallel_rows(
+    ordered: Sequence[EventFrames],
+    mode_a: Mapping[str, PredictorFactory],
+    mode_b: Mapping[str, PredictorFactory],
+    first_season: int,
+    workers: int,
+) -> list[dict[str, object]]:
+    """`_raw_rows` with one task per predictor, spread over `workers` processes.
+
+    All rows of a (mode, model) come from one task in event order, so the stable sort of the caller
+    gives the same frame as one pass over all predictors.
+    """
+    from joblib import Parallel, delayed, parallel_config  # only needed with several workers
+
+    # Mode A never reads the cut-off frames, so they are not sent to its tasks.
+    bare = [replace(event, cutoffs=()) for event in ordered]
+    tasks = [(bare, {name: factory}, {}) for name, factory in mode_a.items()]
+    tasks += [(ordered, {}, {name: factory}) for name, factory in mode_b.items()]
+    # One BLAS/OpenMP thread per process, so the workers do not compete for the cores.
+    with parallel_config(backend="loky", inner_max_num_threads=1):
+        parts = Parallel(n_jobs=min(workers, len(tasks)), batch_size=1, max_nbytes=None)(
+            delayed(_raw_rows)(events, a, b, first_season) for events, a, b in tasks
+        )
+    return [row for part in parts for row in part]
 
 
 def _append(history: pd.DataFrame, frames: list[pd.DataFrame]) -> pd.DataFrame:
@@ -247,7 +296,7 @@ def write_csv(df: pd.DataFrame, path: Path) -> None:
 
 
 def run_baseline_backtest(
-    tables_dir: Path, output_dir: Path, first_season: int
+    tables_dir: Path, output_dir: Path, first_season: int, workers: int = 1
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """`wrc backtest --suite baselines`: backtest every baseline and write the two CSVs."""
     events = load_event_frames(tables_dir)
@@ -256,7 +305,7 @@ def run_baseline_backtest(
         len(events),
         sum(len(event.cutoffs) for event in events),
     )
-    results = run_backtest(events, MODE_A_BASELINES, MODE_B_BASELINES, first_season)
+    results = run_backtest(events, MODE_A_BASELINES, MODE_B_BASELINES, first_season, workers)
     summary = summarize(results)
     folder = output_dir / "backtests"
     write_csv(results, folder / BASELINES_RESULT_FILE)

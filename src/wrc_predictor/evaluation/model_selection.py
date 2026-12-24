@@ -278,11 +278,12 @@ def _backtest(
     config: FeatureConfig,
     first_season: int,
     baselines: bool = False,
+    workers: int = 1,
 ) -> pd.DataFrame:
     """One `run_backtest` pass (mode A only) of the Ridge experiments, optionally the baselines."""
     factories: dict[str, PredictorFactory] = dict(MODE_A_BASELINES) if baselines else {}
     factories.update({e.name: _ridge(config, e) for e in experiments})
-    return run_backtest(events, factories, {}, first_season)
+    return run_backtest(events, factories, {}, first_season, workers)
 
 
 def _check_frames(events: Sequence[EventFrames], config: FeatureConfig) -> None:
@@ -296,7 +297,10 @@ def _check_frames(events: Sequence[EventFrames], config: FeatureConfig) -> None:
 
 
 def run_feature_experiments(
-    events: Sequence[EventFrames], first_season: int, config: FeatureConfig | None = None
+    events: Sequence[EventFrames],
+    first_season: int,
+    config: FeatureConfig | None = None,
+    workers: int = 1,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Run the experiment log: returns the log (`FEATURE_LOG_COLUMNS`) and all result rows.
 
@@ -311,7 +315,7 @@ def run_feature_experiments(
     all_groups = tuple(groups)
 
     labels = [_Experiment(f"{_LABEL_PREFIX}{label}", all_groups, label) for label in LABELS]
-    first = _backtest(events, labels, config, first_season, baselines=True)
+    first = _backtest(events, labels, config, first_season, baselines=True, workers=workers)
     label = choose_label(first)
 
     base = _Experiment(BASE, (BASE_GROUP,), label)
@@ -320,7 +324,7 @@ def run_feature_experiments(
         for group in groups
         if group != BASE_GROUP
     ]
-    second = _backtest(events, [base, *additions], config, first_season)
+    second = _backtest(events, [base, *additions], config, first_season, workers=workers)
 
     selected = kept_groups(second)
     kept = tuple(group for group in groups if group in selected)
@@ -328,7 +332,7 @@ def run_feature_experiments(
     combined += [
         _Experiment(f"{KEPT}_h{half_life:g}", kept, label, half_life) for half_life in HALF_LIVES
     ]
-    third = _backtest(events, combined, config, first_season)
+    third = _backtest(events, combined, config, first_season, workers=workers)
 
     results = pd.concat([first, second, third], ignore_index=True)
     results = results.sort_values(_RESULT_SORT, kind="stable").reset_index(drop=True)
@@ -421,7 +425,11 @@ def _row(
 
 
 def run_feature_backtest(
-    tables_dir: Path, output_dir: Path, first_season: int, config: FeatureConfig | None = None
+    tables_dir: Path,
+    output_dir: Path,
+    first_season: int,
+    config: FeatureConfig | None = None,
+    workers: int = 1,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """`wrc backtest --suite features`: run the experiment log on the validation seasons.
 
@@ -435,7 +443,7 @@ def run_feature_backtest(
         len(events),
         VALIDATION_LAST_SEASON,
     )
-    experiments, results = run_feature_experiments(events, first_season, config)
+    experiments, results = run_feature_experiments(events, first_season, config, workers)
     folder = output_dir / "backtests"
     write_csv(experiments, folder / FEATURES_LOG_FILE)
     write_csv(results, folder / FEATURES_EVENTS_FILE)
@@ -702,6 +710,7 @@ def run_model_tuning(
     first_season: int,
     candidates: Sequence[ModelSpec] | None = None,
     config: FeatureConfig | None = None,
+    workers: int = 1,
 ) -> pd.DataFrame:
     """`wrc tune`: score the candidates and the baselines on the validation events only.
 
@@ -726,7 +735,7 @@ def run_model_tuning(
     )
     factories: dict[str, PredictorFactory] = dict(MODE_A_BASELINES)
     factories.update({name: spec.factory(config) for name, spec in specs.items()})
-    results = run_backtest(events, factories, {}, first_season)
+    results = run_backtest(events, factories, {}, first_season, workers)
 
     ordered = sorted(specs.values(), key=lambda s: (MODEL_FAMILIES.index(s.family), s.name))
     table = _tuning_table(results, {spec.name: spec for spec in ordered}, config).round(DECIMALS)
@@ -793,6 +802,7 @@ def run_model_backtest(
     first_season: int,
     models: Mapping[str, ModelSpec],
     config: FeatureConfig | None = None,
+    workers: int = 1,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """`wrc backtest --suite models`: the baselines and the given models on all scored events.
 
@@ -811,7 +821,7 @@ def run_model_backtest(
     log.info("Scoring %d models on %d events", len(specs), len(events))
     factories: dict[str, PredictorFactory] = dict(MODE_A_BASELINES)
     factories.update({name: spec.factory(config) for name, spec in specs.items()})
-    results = run_backtest(events, factories, {}, first_season)
+    results = run_backtest(events, factories, {}, first_season, workers)
     summary = _summary_with_paired(results)
     interpretation = _interpretation(events, specs, config)
     folder = output_dir / "backtests"
