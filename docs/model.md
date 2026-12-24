@@ -523,7 +523,7 @@ Order of the commands (options and output files in [usage.md](usage.md#commands)
 
 ```powershell
 uv run wrc fetch                          # only for newer data
-uv run wrc tune                           # about 15-20 minutes (estimate)
+uv run wrc tune --workers 4               # the same file for any number of workers
 # paste the printed `model:` block into config/config.yaml, commit it with model_tuning.csv
 uv run wrc backtest --suite models        # scores the holdout: only after that commit
 ```
@@ -539,7 +539,14 @@ versions gives byte-identical files; tests check this for the tuning and the com
 the tuning file does not change when the holdout tables are added. The baseline rows in
 `backtest_models.csv` are the rows of `backtest_baselines.csv`, and the validation rows of a tuned
 model are its row in `model_tuning.csv` (both are tested). A different XGBoost version can give
-different trees, so the versions are pinned in `uv.lock`.
+different trees, so the versions are pinned in `uv.lock`. The number of workers does not matter
+([measured times](evaluation.md#parallel-runs)).
+
+**Linux and the committed tuning file.** On Linux `wrc tune` does not give the committed
+`model_tuning.csv` byte for byte (checked on 24 December 2026 on two Linux machines, with the same
+code and package versions). All 108 XGBoost rows differ, by at most 2.7 points of position score; the
+24 Ridge rows and the four baseline rows are equal, and the rules select the same three winners and the
+same final model. The cause has not been investigated. Runs on one machine do give identical files.
 
 ## Limitations
 

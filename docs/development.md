@@ -89,7 +89,8 @@ that the `model:` section of `config.yaml` is what the selection rules pick from
   - `replay.py`: the stage cut-off replay (state of the RC1 field after stage k).
   - `target.py`: the labels of an event: final order, classified, points.
   - `frames.py`: the mode A frame (also without labels, for a live event) and the cut-off frame.
-  - `backtest.py`: the walk-forward backtest and its CSV output.
+  - `backtest.py`: the walk-forward backtest (optionally over several worker processes) and its CSV
+    output.
   - `compare.py`: the paired per-event comparison (`paired_differences`).
   - `model_selection.py`: the feature experiment log, the model tuning and the models comparison
     (`wrc backtest --suite features|models`, `wrc tune`), see
