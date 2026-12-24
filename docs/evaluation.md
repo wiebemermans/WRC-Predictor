@@ -404,7 +404,8 @@ unsorted rows; one shared step sets the types, sorts and rounds, so the order an
 rows cannot depend on N. Tests compare 1 and 2 workers on small tables, for both modes and for the
 tuning file.
 
-Measured on 24 December 2026 on a Linux VM with 4 vCPUs, one run each, on the real tables:
+Measured on 24 December 2026 on a Linux VM with 4 vCPUs, on the real tables (one run each; the tuning
+was repeated and gave the same times to within a second):
 
 | Command | 1 worker | 2 workers | 4 workers |
 |---|---:|---:|---:|
