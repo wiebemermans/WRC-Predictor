@@ -533,8 +533,8 @@ is what the rules select. `wrc backtest --suite models` refuses to run without a
 The columns of the files are under [Output of the tuning](#tuning-and-evaluation-protocol).
 
 **Determinism.** All outputs are sorted, rounded to six decimals and written atomically with `\n`
-line endings. The models have no random element that depends on the machine (a fixed
-`random_state`, no row sampling, one thread), so a rerun on the same tables, code and package
+line endings. The models have no random element that depends on the machine (a fixed `random_state`,
+no row sampling, one thread), so a rerun on the same machine with the same tables, code and package
 versions gives byte-identical files; tests check this for the tuning and the comparison, and that
 the tuning file does not change when the holdout tables are added. The baseline rows in
 `backtest_models.csv` are the rows of `backtest_baselines.csv`, and the validation rows of a tuned
@@ -544,9 +544,9 @@ different trees, so the versions are pinned in `uv.lock`. The number of workers 
 
 **Linux and the committed tuning file.** On Linux `wrc tune` does not give the committed
 `model_tuning.csv` byte for byte (checked on 24 December 2026 on two Linux machines, with the same
-code and package versions). All 108 XGBoost rows differ, by at most 2.7 points of position score; the
-24 Ridge rows and the four baseline rows are equal, and the rules select the same three winners and the
-same final model. The cause has not been investigated. Runs on one machine do give identical files.
+code and package versions). All 108 XGBoost rows differ, by up to about 2.7 points of position
+score; the 24 Ridge rows and the four baseline rows are equal, and the rules select the same three
+winners and the same final model. The cause has not been investigated.
 
 ## Limitations
 

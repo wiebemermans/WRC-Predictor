@@ -397,11 +397,12 @@ change in a score then shows up as a diff.
 
 ### Parallel runs
 
-`run_backtest(..., workers=N)` (`--workers N` on `wrc backtest` and `wrc tune`) gives every predictor,
-so every (mode, model), its own task over all events and spreads the tasks over N processes (`joblib`
-with the `loky` backend, one BLAS/OpenMP thread per process). The workers return unsorted rows; one
-shared step sets the types, sorts and rounds, so the result cannot depend on N. Tests compare 1 and 2
-workers on small tables, for both modes and for the tuning file.
+`run_backtest(..., workers=N)` (`--workers N` on `wrc backtest` and `wrc tune`) gives every
+predictor, so every (mode, model), its own task over all events and spreads the tasks over N
+processes (`joblib` with the `loky` backend, one BLAS/OpenMP thread per process). The workers return
+unsorted rows; one shared step sets the types, sorts and rounds, so the order and the format of the
+rows cannot depend on N. Tests compare 1 and 2 workers on small tables, for both modes and for the
+tuning file.
 
 Measured on 24 December 2026 on a Linux VM with 4 vCPUs, one run each, on the real tables:
 
@@ -412,9 +413,9 @@ Measured on 24 December 2026 on a Linux VM with 4 vCPUs, one run each, on the re
 | `wrc backtest --suite features` | 17.1 s | | 12.9 s |
 
 The files were byte-identical for every number of workers. More workers pay off when there are many
-models to fit, as in the tuning (2.2 times as fast with 4). They do not for the baselines: about half
-of the time goes to loading the tables and replaying the stages, which stays in one process, and
-`current_order` over all cut-offs is one task that takes most of the rest. For the same reason a
+models to fit, as in the tuning (2.2 times as fast with 4). They do not for the baselines: about
+half of the time goes to loading the tables and replaying the stages, which stays in one process,
+and `current_order` over all cut-offs is one task that takes most of the rest. For the same reason a
 backtest of a single mode B model gains nothing; one of several candidates does.
 
 ## Baseline scores
