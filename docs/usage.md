@@ -114,8 +114,8 @@ configuration, missing data, API failure, invalid file); invalid or missing opti
 |---|---|---|---|
 | `wrc version` | Shows the installed version. | | |
 | `wrc fetch [--start Y] [--end Y] [--force] [--event ID]` | Fetches seasons or one event from the API. See [data_pipeline.md](data_pipeline.md#commands). | the API, `data/raw/` | `data/raw/`, `data/tables/` |
-| `wrc backtest [--suite baselines\|features\|models]` | Walk-forward backtest of the baselines (default), the mode A feature experiment log, or the tuned models on all events. See [below](#wrc-backtest). | `data/tables/`, the `model` section (suite `models`) | `output/backtests/` |
-| `wrc tune` | Tunes the mode A models on the validation events and prints the `model:` block for the configuration. See [below](#wrc-tune). | `data/tables/` | `output/backtests/model_tuning.csv` |
+| `wrc backtest [--suite baselines\|features\|models] [--workers N]` | Walk-forward backtest of the baselines (default), the mode A feature experiment log, or the tuned models on all events. See [below](#wrc-backtest). | `data/tables/`, the `model` section (suite `models`) | `output/backtests/` |
+| `wrc tune [--workers N]` | Tunes the mode A models on the validation events and prints the `model:` block for the configuration. See [below](#wrc-tune). | `data/tables/` | `output/backtests/model_tuning.csv` |
 | `wrc explore` | Explores the stored data (phase 6). See [below](#wrc-explore). | `data/tables/` | `output/exploration/` |
 | `wrc predict --next` | Predicts the next rally as far as the live data allows. | `data/tables/`, the API (only in the prediction window), `output/predictions/` | `data/raw/`, `output/predictions/` |
 | `wrc evaluate` | Scores the saved predictions of stored events. | `output/predictions/`, `data/tables/` | `output/prediction_history.json` |
@@ -145,21 +145,29 @@ and the `winner_hit`, and stops with exit code 1 if the `model` section is empty
 on the same tables gives identical bytes). Exit code 1 if `data/tables/` has no stored events or the
 backtest cannot run.
 
+`--workers N` (default 1, at least 1) spreads the predictors over N processes: each (mode, model) is
+one task, so more workers than predictors do nothing. The output is the same for any N. It is an
+option and not a configuration field, because the best number depends on the machine. With one
+worker everything runs in the current process. What it gains is measured in
+[evaluation.md](evaluation.md#parallel-runs).
+
 ### `wrc tune`
 
 ```powershell
 uv run wrc tune
+uv run wrc tune --workers 4          # the same file, sooner
 ```
 
 Tunes the mode A models of phase 7 on the validation events (2019-2023) only: the grid of 132
-candidates and the four baselines, see [model.md](model.md#grid). It takes about 15-20 minutes (an
-estimate), has no options and reads `paths.tables_dir`, `paths.output_dir` and `backtest.first_season`
-from the configuration. It writes `output/backtests/model_tuning.csv` (columns in
-[model.md](model.md#tuning-and-evaluation-protocol)) and prints the winner of each family (rule 1 of
-[model.md](model.md#selection-rules)), `Final model: <family> (<name>)` (rule 2) and the `model:`
-block for `config/config.yaml`, ready to paste. `wrc tune` never edits the configuration, and the
-holdout is not scored. The output is deterministic. Exit code 1 if `data/tables/` has no stored
-events or the tuning cannot run.
+candidates and the four baselines, see [model.md](model.md#grid). How long it takes depends on the
+machine and on `--workers` ([measured times](evaluation.md#parallel-runs)); the option works as for
+[`wrc backtest`](#wrc-backtest). It reads `paths.tables_dir`, `paths.output_dir` and
+`backtest.first_season` from the configuration. It writes `output/backtests/model_tuning.csv`
+(columns in [model.md](model.md#tuning-and-evaluation-protocol)) and prints the winner of each
+family (rule 1 of [model.md](model.md#selection-rules)), `Final model: <family> (<name>)` (rule 2)
+and the `model:` block for `config/config.yaml`, ready to paste. `wrc tune` never edits the
+configuration, and the holdout is not scored. The output is deterministic. Exit code 1 if
+`data/tables/` has no stored events or the tuning cannot run.
 
 ### `wrc explore`
 

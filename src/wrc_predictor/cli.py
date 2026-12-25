@@ -186,22 +186,30 @@ FEATURE_LOG_COLUMNS_SHOWN = [
 ]
 
 
-def _backtest_baselines(config: ProjectConfig):
+Workers = Annotated[
+    int,
+    typer.Option(min=1, help="Worker processes; the results are the same for any number"),
+]
+
+
+def _backtest_baselines(config: ProjectConfig, workers: int):
     """Run the baseline backtest; the summary rows of the validation and holdout periods."""
     _, summary = run_baseline_backtest(
         config.paths.tables_path(),
         config.paths.output_path(),
         first_season=config.backtest.first_season,
+        workers=workers,
     )
     return summary[summary["period"] != "all"][SUMMARY_COLUMNS_SHOWN]
 
 
-def _backtest_features(config: ProjectConfig):
+def _backtest_features(config: ProjectConfig, workers: int):
     """Run the feature experiment log (validation seasons only); the log columns worth a look."""
     experiments, _ = run_feature_backtest(
         config.paths.tables_path(),
         config.paths.output_path(),
         first_season=config.backtest.first_season,
+        workers=workers,
     )
     return experiments[FEATURE_LOG_COLUMNS_SHOWN]
 
@@ -218,7 +226,7 @@ MODEL_SUMMARY_COLUMNS_SHOWN = [
 ]
 
 
-def _backtest_models(config: ProjectConfig):
+def _backtest_models(config: ProjectConfig, workers: int):
     """Score the configured models and the baselines on all events (the holdout included)."""
     if not config.model.tuned:
         _fail("config/config.yaml has no `model:` section; run `wrc tune` first")
@@ -227,6 +235,7 @@ def _backtest_models(config: ProjectConfig):
         config.paths.output_path(),
         first_season=config.backtest.first_season,
         models=config.model.specs(),
+        workers=workers,
     )
     return summary[MODEL_SUMMARY_COLUMNS_SHOWN]
 
@@ -243,12 +252,13 @@ _SUITES = {
 def backtest(
     ctx: typer.Context,
     suite: Annotated[Suite, typer.Option(help="What to backtest")] = Suite.baselines,
+    workers: Workers = 1,
 ) -> None:
     """Walk-forward backtest -> output/backtests/ (the features suite scores validation only; the
     models suite scores the holdout, so run it only after `wrc tune` and the committed config)."""
     config = _project(ctx)
     try:
-        shown = _SUITES[suite](config)
+        shown = _SUITES[suite](config, workers)
     except FileNotFoundError as error:
         _fail(str(error))
     except ValueError as error:
@@ -300,7 +310,7 @@ def _family_best_lines(tuning, tuned: dict[str, str]) -> list[str]:
 
 
 @app.command()
-def tune(ctx: typer.Context) -> None:
+def tune(ctx: typer.Context, workers: Workers = 1) -> None:
     """Tune the mode A models on the validation events -> output/backtests/model_tuning.csv.
 
     Prints the winner of each family (the simplest model within one standard error of the family
@@ -313,6 +323,7 @@ def tune(ctx: typer.Context) -> None:
             config.paths.tables_path(),
             config.paths.output_path(),
             first_season=config.backtest.first_season,
+            workers=workers,
         )
         tuned = select_tuned_models(tuning)
         final = select_final_model(tuning, tuned)

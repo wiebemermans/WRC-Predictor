@@ -51,7 +51,7 @@ Every `wrc` command reads `config/config.yaml` (`--config PATH` for another file
 functions take explicit arguments; only the CLI reads the config.
 
 Python >= 3.13, Ruff line length 100, rules E/F/I/UP/B. Stack: `httpx`, `pydantic`,
-`pandas`/`pyarrow`, `scikit-learn`, `xgboost`, `typer`, `pytest`, `ruff`.
+`pandas`/`pyarrow`, `scikit-learn`, `xgboost`, `joblib`, `typer`, `pytest`, `ruff`.
 
 ## Python, tests and errors
 

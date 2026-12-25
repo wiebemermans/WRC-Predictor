@@ -108,7 +108,7 @@ championship baseline.
 
 **Goal:** an in-rally model that tries to beat "the current order".
 
-- [ ] Parallel backtests first, as in F1-Predictor: a `workers` argument for `run_backtest` that splits the predictors over a process pool (each model's backtest is independent, XGBoost already runs with `n_jobs: 1`), exposed as a CLI option or config key for `wrc tune` and `wrc backtest`; a test that 1 and several workers give identical results, so `model_tuning.csv` does not change. Mode B backtests every cut-off, so this pays off here most
+- [x] Parallel backtests first, as in F1-Predictor: a `workers` argument for `run_backtest` that splits the predictors over a process pool (each model's backtest is independent, XGBoost already runs with `n_jobs: 1`), exposed as a CLI option or config key for `wrc tune` and `wrc backtest`; a test that 1 and several workers give identical results, so `model_tuning.csv` does not change. Mode B backtests every cut-off, so this pays off here most
 - [ ] Features at cut-off k: current position, gap to leader and to the cars around, distance and stages remaining (from the itinerary), stage wins, recent pace (`Default` times only), splits, road position for the next leg, retired/rejoined at k, plus the mode A features
 - [ ] Leakage test: changing stage k+1 does not change the features at k
 - [ ] One model with `stages_completed` (or share of distance) as a feature first; one model per cut-off only if that clearly helps
