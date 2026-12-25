@@ -18,9 +18,10 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from functools import partial
 from types import MappingProxyType
-from typing import Any
+from typing import Any, ClassVar
 
 from wrc_predictor.features.build import FEATURE_GROUPS, FeatureConfig, feature_columns
+from wrc_predictor.features.cutoff import CUTOFF_FEATURE_GROUPS, cutoff_feature_columns
 from wrc_predictor.models.common import FeaturePredictor, check_half_life, check_label
 
 MODEL_FAMILIES = ("ridge", "xgb_regressor", "xgb_ranker")
@@ -175,6 +176,9 @@ class ModelSpec:
     ``params`` is stored as an immutable mapping sorted by name.
     """
 
+    families: ClassVar[tuple[str, ...]] = MODEL_FAMILIES
+    feature_sets: ClassVar[Mapping[str, tuple[str, ...]]] = FEATURE_SETS
+
     family: str
     feature_set: str = "all"
     label: str = TUNING_LABEL
@@ -182,13 +186,13 @@ class ModelSpec:
     half_life: float | None = None
 
     def __post_init__(self) -> None:
-        if self.family not in MODEL_FAMILIES:
+        if self.family not in self.families:
             raise ValueError(
-                f"Unknown model family {self.family!r}, choose from {list(MODEL_FAMILIES)}"
+                f"Unknown model family {self.family!r}, choose from {list(self.families)}"
             )
-        if self.feature_set not in FEATURE_SETS:
+        if self.feature_set not in self.feature_sets:
             raise ValueError(
-                f"Unknown feature set {self.feature_set!r}, choose from {list(FEATURE_SETS)}"
+                f"Unknown feature set {self.feature_set!r}, choose from {list(self.feature_sets)}"
             )
         check_label(self.label)
         check_half_life(self.half_life)
@@ -231,3 +235,47 @@ class ModelSpec:
     def factory(self, config: FeatureConfig | None = None) -> Callable[[], FeaturePredictor]:
         """A zero-argument callable that builds a fresh predictor, as ``run_backtest`` wants."""
         return partial(self.predictor, config)
+
+
+# Feature sets of the mode B tuning: the core of the idea (the current order and the mode A order)
+# and all groups. The groups that earned their place in the experiment log are added after that run.
+CUTOFF_FEATURE_SETS: dict[str, tuple[str, ...]] = {
+    "core": ("position", "mode_a"),
+    "all": tuple(CUTOFF_FEATURE_GROUPS),
+}
+
+
+@dataclass(frozen=True)
+class CutoffModelSpec(ModelSpec):
+    """A mode B model (`models/cutoff.py`): the same settings, its own families and feature sets.
+
+    The names start with ``b_``, so they never clash with a mode A model. The label is always
+    ``classified``: the correction is only known for classified cars.
+    """
+
+    families: ClassVar[tuple[str, ...]] = ("ridge", "xgb_regressor")
+    feature_sets: ClassVar[Mapping[str, tuple[str, ...]]] = CUTOFF_FEATURE_SETS
+
+    __hash__ = ModelSpec.__hash__
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        if self.label != "classified":
+            raise ValueError(f"A mode B model needs the label 'classified', got {self.label!r}")
+
+    @property
+    def name(self) -> str:
+        return f"b_{super().name}"
+
+    def feature_columns(self, config: FeatureConfig | None = None) -> list[str]:
+        """The columns of the feature set; the mode B features have no settings."""
+        return cutoff_feature_columns(self.feature_sets[self.feature_set])
+
+    def predictor(self, config: FeatureConfig | None = None) -> FeaturePredictor:
+        from wrc_predictor.models import cutoff  # scikit-learn and XGBoost: imported lazily
+
+        family = {
+            "ridge": cutoff.RidgeCutoffPredictor,
+            "xgb_regressor": cutoff.XGBCutoffPredictor,
+        }[self.family]
+        return family(self.feature_columns(), half_life=self.half_life, **self.params)
