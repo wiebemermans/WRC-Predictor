@@ -122,7 +122,7 @@ championship baseline.
 
 ## Phase 9: Cleanup and release `v0.1.0` (±1 weekend)
 
-- [ ] Remove dead code and unused dependencies (e.g. `uvx vulture`, `uvx deptry`)
+- [x] Remove dead code and unused dependencies (e.g. `uvx vulture`, `uvx deptry`): checked 25 December 2026, nothing to remove
 - [ ] One place for the current results (`docs/model.md`); other docs link to it
 - [ ] Check that README, `CLAUDE.md` and the docs match the code; no dead links
 - [ ] Release/tag `v0.1.0`: "the pipeline works from data to automatic prediction during a rally"
@@ -140,9 +140,10 @@ championship baseline.
 
 ## Phase 11: Polish and release `v1.0.0` (±1 weekend)
 
-- [ ] README: what it does, the backtest results (summary with a link to `docs/model.md`), installation and usage, methodology, limitations
-- [ ] Badges for Python version and license; description and topics on GitHub (`wrc`, `rally`, `machine-learning`, `xgboost`)
-- [ ] Honestly state what the model does not know (punctures, crashes, weather, road-order luck)
+- [x] README: what it does, the backtest results (summary with a link to `docs/model.md`), installation and usage, methodology, limitations
+- [x] Badges for Python version and license
+- [ ] Description and topics on GitHub (`wrc`, `rally`, `machine-learning`, `xgboost`)
+- [x] Honestly state what the model does not know (punctures, crashes, weather, road-order luck)
 - [ ] Release/tag `v1.0.0`
 
 ---
