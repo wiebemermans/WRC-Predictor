@@ -87,8 +87,8 @@ A few tests read committed files: `test_model_choice.py`, `test_mode_b_choice.py
 ## Guarding against leakage
 
 A prediction at time T may only use earlier events and what was published about this event before
-T. This is tested on three levels. Each level also checks that a change that should be seen is seen,
-or that a deliberately leaking builder is caught, so the tests cannot pass trivially.
+T. This is tested on three levels. Most of these tests also check that a change that should be seen
+is seen, or that a deliberately leaking builder is caught, so that they cannot pass trivially.
 
 1. **Features.** `test_features.py` scrambles or removes the labels and outcomes of an event and
    drops all later events; the features must stay identical, and `test_harness_catches_*` shows that
