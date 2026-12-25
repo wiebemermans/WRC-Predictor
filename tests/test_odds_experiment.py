@@ -11,15 +11,18 @@ from test_model_selection import write_tables
 
 from wrc_predictor import paths
 from wrc_predictor.evaluation import odds_experiment
+from wrc_predictor.evaluation.model_selection import feature_event_frames
 from wrc_predictor.evaluation.odds_experiment import (
     ADOPT,
     COLUMNS,
     DO_NOT_ADOPT,
     EQUAL,
+    MODEL,
     REFERENCE,
     calibration_rows,
     candidate_name,
     candidates,
+    compare_odds,
     equal_odds,
     forecasts,
     not_classified_rates,
@@ -241,13 +244,14 @@ def test_no_leakage_from_the_rally_itself_or_later_ones(inputs: FeatureInputs) -
         assert not np.array_equal(seen[target][1][name], full[target][1][name]), name
 
 
-def test_every_rally_has_its_own_seed(
+def test_every_rally_has_its_own_seed_and_the_strength_of_the_model(
     inputs: FeatureInputs, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    seeds = []
+    seeds, strengths = [], []
 
     def fake_simulate(keys, strength, out, temperature, seed, simulations):
         seeds.append(seed)
+        strengths.append(strength)
         return equal_odds(len(keys))
 
     monkeypatch.setattr(odds_experiment, "simulate_odds", fake_simulate)
@@ -255,9 +259,18 @@ def test_every_rally_has_its_own_seed(
     expected = [(0, f["season"].iloc[0], f["round"].iloc[0]) for f, _ in rallies]
     assert seeds == [seed for seed in expected for _ in candidates()]
 
+    # A higher strength is a better car: minus the predicted label of the model.
+    history = pd.concat([event.mode_a for event in feature_event_frames(inputs)])
+    predictor = MODEL.predictor().fit(history.assign(standing=0))
+    for index, (frame, _) in enumerate(rallies):
+        model = predictor.fitted_model_for(frame["start_date"].iloc[0], frame["season"].iloc[0])
+        predicted = model.predict(frame[MODEL.feature_columns()].astype("float64"))
+        for strength in strengths[index * len(candidates()) : (index + 1) * len(candidates())]:
+            np.testing.assert_allclose(strength, -predicted)
+
 
 def test_experiment_file_and_wiring(
-    tables: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tables: Path, inputs: FeatureInputs, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     calls = []
 
@@ -288,6 +301,21 @@ def test_experiment_file_and_wiring(
         chosen["brier_mean"].iloc[0] - standing, abs=2e-6
     )
 
+    # The paired columns of every forecast, recomputed per rally.
+    rallies = forecasts(inputs, simulations=200)
+
+    def per_rally(name: str) -> np.ndarray:
+        return np.array(
+            [rally_scores(chances[name], outcomes(f))["brier_mean"] for f, chances in rallies]
+        )
+
+    for row in scored[scored["forecast"] != REFERENCE].itertuples():
+        difference = per_rally(row.forecast) - per_rally(REFERENCE)
+        se = difference.std(ddof=1) / np.sqrt(len(difference))
+        assert row.delta_brier_mean_se == pytest.approx(se, abs=1e-6), row.forecast
+        assert row.better == (difference < 0).sum(), row.forecast
+        assert row.worse == (difference > 0).sum(), row.forecast
+
     bins = table[table["section"] == "calibration"]
     assert set(bins["forecast"]) == {chosen["forecast"].iloc[0], REFERENCE, EQUAL}
     cars = bins.groupby(["forecast", "event"])["forecasts"].sum()
@@ -304,3 +332,14 @@ def test_run_as_a_module(
     assert (tmp_path / "backtests" / "odds_experiment.csv").exists()
     printed = capsys.readouterr().out
     assert REFERENCE in printed and "calibration" not in printed
+
+
+def test_an_equal_rally_is_neither_better_nor_worse(
+    inputs: FeatureInputs, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        odds_experiment, "standing_odds", lambda history, standing: equal_odds(len(standing))
+    )
+    table = compare_odds(inputs, simulations=50).set_index(["section", "forecast"])
+    equal = table.loc[("reference", EQUAL)]
+    assert equal["better"] == 0 and equal["worse"] == 0
