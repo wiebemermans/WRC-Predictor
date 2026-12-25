@@ -7,12 +7,16 @@ stores the event once it is final) and decides:
 
 - **Mode A**, no stage completed yet: the prediction before the first stage. It is recomputed on
   every run until the first stage's planned start and rewritten only when its content changes
-  (late start-list or shakedown news); from the planned start on it is frozen. Without a mode A
-  at that moment it is written once, as long as no stage is completed.
+  (late start-list or shakedown news), but not when the start list or every shakedown time has
+  disappeared. From the planned start on it is frozen. Without a mode A at that moment it is
+  written once, as long as no stage is completed.
 - **Mode B**, at least one stage completed: one prediction per completed stage, after the newest
   one. A stage counts as completed when its status is `Completed` or `Interrupted` and it has an
   RC1 time (`live_cutoff`): a stage that is still `Running` is never the cut-off, so cars that have
-  not driven it yet are not taken for retired. A missed cut-off is not filled in afterwards.
+  not driven it yet are not taken for retired. A missed cut-off is not filled in afterwards. A
+  file is never rewritten, so while a stage up to the cut-off lacks the times of more than
+  `MAX_MISSING_TIMES` running cars the run waits, at most `STAGE_TIMES_WAIT` after the planned
+  start of that stage.
 
 Every run logs what it sees (stage statuses, number of RC1 times, the `x-results-fetched` header
 of the stage results, start lists, shakedown, entry statuses) at INFO level. The live entry

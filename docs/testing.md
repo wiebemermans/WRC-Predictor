@@ -133,7 +133,8 @@ endpoint as the API would show it at that moment, with a cancelled and an interr
 retirement, a car that rejoins and a non-starter. `test_monte_carlo_2027.py` walks over the rally
 with the clock through the real client, fetch and parsing, then scores the stored event and puts it
 in a README. Variants cover late or missing publications, other class names, a failing API, half
-published answers, times corrected later and scheduled runs that did not start.
+published answers, data that disappears or is incomplete, times corrected later and scheduled runs
+that did not start.
 
 The rehearsal shows that the code handles what we expect from the API, not what the live API will
 do; that is for phase 5 (see the [roadmap](../WRC-prediction-model-roadmap.md) and the
