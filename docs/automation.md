@@ -411,18 +411,19 @@ Run the local `wrc` commands after `git pull`.
   still running. Then `Mode B written after SS2 (2 stages completed): ...`. A mode B file is never
   rewritten, so a later run does not repair one made with missing or since corrected times.
 - [ ] `Nothing to do: no new completed stage` is normal while a stage runs or after a cancelled
-  one. If the stage is over, check its status line and the warning `completed stage(s) without
+  one (during SS1: `Nothing to do: mode A of ... is final`). If the stage is over, check its status line and the warning `completed stage(s) without
   stage times`.
 - [ ] A red run: `WRC API not reachable or failing` (after `attempt 1/5` to `4/5` warnings) is
   solved by starting a new run later; for other errors see [Troubleshooting](#troubleshooting).
   `split times of stage ... unavailable` does not stop a run.
 - [ ] `Final but not stored: ... The standings are stale` means `wrc fetch` failed or has not run.
-- [ ] Keep the raw responses for phase 5 (kept 30 days):
-  `gh run download <run-id> --name raw-api-responses-1 --dir raw-run`.
+- [ ] Keep the raw responses for phase 5 (kept 30 days), one folder per run:
+  `gh run download <run-id> --name raw-api-responses-1 --dir raw-run/<run-id>`.
 
 ### After the rally (from 26 January 00:00 UTC)
 
-- [ ] Start a run. "Fetch data" logs `2027 Rallye Monte-Carlo (event 698): stored, N request(s)`.
+- [ ] Start a run, unless a scheduled one was first. "Fetch data" of the first run from this moment
+  logs `2027 Rallye Monte-Carlo (event 698): stored, N request(s)`; later runs do not repeat it.
 - [ ] After `git pull`: `output/prediction_history.json` has the rally, and `README.md` shows the
   score and the result column. Locally `uv run wrc evaluate` prints the same scores.
 - [ ] Note what phase 5 measured ([data_pipeline.md](data_pipeline.md#live-behaviour)), then start

@@ -11,7 +11,7 @@ correct times later. `RallyTransport` serves those answers through the real clie
 
 The script of the rally (`STAGE_DUE`, a stage takes `STAGE_DURATION`):
 
-- SS6 is cancelled, SS8 is interrupted (cars 1-4 drove it, the others get a notional time).
+- SS6 is cancelled, SS8 is interrupted (only cars 1 and 2 drove it, the others get a notional time).
 - Car 4 retires on SS5 for good. Car 3 stops on SS7 and rejoins at SS9; only then it gets its
   penalty times for SS7 and SS8.
 - Car 11 is on the entry list but does not start. Cars 1-6 are WRC27 cars, 7-11 kit cars,
