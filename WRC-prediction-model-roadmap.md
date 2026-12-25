@@ -132,6 +132,10 @@ championship baseline.
 ## Phase 10: Extensions: odds and Elo (±2-3 weekends)
 
 - [ ] Odds per car (win, podium) via Monte Carlo simulation, with a retirement chance and a fixed seed; calibration measured in the backtest (Brier score, reliability table)
+  - Tried as an experiment for mode A on 25 December 2026: mean Brier 0.124 against 0.134 for the
+    championship standing (SE of the difference 0.0033), so "adopt" by the rule fixed in advance,
+    see [docs/odds_experiment.md](docs/odds_experiment.md). Not built into the prediction; adopting
+    remains the owner's decision.
 - [ ] Elo rating per driver (optionally per surface), with only the rating from before the event as a feature; K-factor chosen on validation events
   - Tried as an experiment on 25 December 2026: +0.9 position score (SE 1.0) on top of the final
     model, so not adopted by the rule fixed in advance, see

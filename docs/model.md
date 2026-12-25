@@ -484,6 +484,14 @@ An Elo rating per driver as two extra features of the final model was tried on t
 events (+0.9 position score, standard error 1.0): not adopted by the rule fixed in advance, so no
 configured model uses it. Rule and numbers are in [elo_experiment.md](elo_experiment.md).
 
+## Odds
+
+Win and podium chances per car, simulated from the scores of the final model with a retirement
+chance per driver, were tried on the validation events: a mean Brier score of 0.124 against 0.134
+for the championship standing (difference 0.0095, standard error 0.0033), "adopt" by the rule fixed
+in advance. Nothing is built into the prediction; adopting is the owner's decision. Rule, numbers
+and limitations are in [odds_experiment.md](odds_experiment.md).
+
 ## Final model and storage
 
 The final model is the spec of `model.final` in `config/config.yaml`, which is the family that rule 2

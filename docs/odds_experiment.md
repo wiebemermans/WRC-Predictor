@@ -97,3 +97,94 @@ uv run python -m wrc_predictor.evaluation.odds_experiment
 ```
 
 It writes `output/backtests/odds_experiment.csv`.
+
+## Result
+
+Run of 25 December 2026 on the stored tables, 58 rallies per row, one process on a Linux VM with
+4 vCPUs (about 30 seconds; two runs gave byte-identical files). No code error was found after the
+first run, so nothing was changed or rerun. Source: `output/backtests/odds_experiment.csv`.
+
+### Conclusion by the rule: adopt
+
+The chosen candidate (`p` per driver, `T` 0.1439) scores a mean Brier of **0.1241** against
+**0.1336** for `standing`: a difference of **-0.0095** with a standard error of **0.0033**, so
+2.9 standard errors (better in 40 rallies, worse in 18). Its Brier score is lower for the win and
+for the podium. Both conditions of the rule hold. This is the recommendation of the experiment;
+adopting it remains the owner's decision and nothing has changed in the live prediction.
+
+| Forecast | Brier win | Brier podium | Brier mean | Winner log loss | Mean chance of the winner | Δ Brier mean (SE) |
+|---|---:|---:|---:|---:|---:|---:|
+| `driver`, `T` 0.1439 (chosen) | 0.0785 | 0.1697 | 0.1241 | 1.888 | 0.169 | -0.0095 (0.0033) |
+| `standing` | 0.0791 | 0.1882 | 0.1336 | 2.021 | 0.192 | |
+| `equal` | 0.0865 | 0.2035 | 0.1450 | 2.353 | 0.096 | +0.0114 (0.0030) |
+
+- **The gain is in the podium.** For the win the difference with the standing is small (0.0785
+  against 0.0791), and on average the standing gives the actual winner a higher chance (0.192
+  against 0.169). The log loss of the model is still lower, so the standing is more often far off.
+  No standard error was computed for the win or the log loss alone.
+- **The way `p` is set hardly matters.** At `T` 0.1439 the mean Brier is 0.1249 (`none`), 0.1242
+  (`shared`) and 0.1241 (`driver`). The choice of `driver` over `shared` is noise.
+
+### All candidates (mean Brier)
+
+| `T` | `none` | `shared` | `driver` |
+|---:|---:|---:|---:|
+| 0.02 | 0.1777 | 0.1527 | 0.1595 |
+| 0.02779 | 0.1680 | 0.1475 | 0.1532 |
+| 0.03861 | 0.1567 | 0.1413 | 0.1458 |
+| 0.05365 | 0.1448 | 0.1349 | 0.1380 |
+| 0.07455 | 0.1345 | 0.1291 | 0.1309 |
+| 0.1036 | 0.1276 | 0.1252 | 0.1260 |
+| 0.1439 | 0.1249 | 0.1242 | **0.1241** |
+| 0.2 | 0.1253 | 0.1255 | 0.1247 |
+| 0.2779 | 0.1276 | 0.1280 | 0.1268 |
+| 0.3861 | 0.1305 | 0.1310 | 0.1294 |
+| 0.5365 | 0.1335 | 0.1340 | 0.1321 |
+| 0.7455 | 0.1361 | 0.1366 | 0.1345 |
+| 1.036 | 0.1383 | 0.1386 | 0.1364 |
+| 1.439 | 0.1400 | 0.1403 | 0.1379 |
+| 2 | 0.1413 | 0.1416 | 0.1391 |
+
+The chosen `T` is not at an edge of the grid. The standard errors, winner columns and counts per
+candidate are in the CSV.
+
+### Calibration of the chosen candidate
+
+58 rallies give 615 forecasts per event. Observed is the share of those forecasts that came true.
+
+| Chance | Win: forecasts | Mean chance | Observed | Podium: forecasts | Mean chance | Observed |
+|---|---:|---:|---:|---:|---:|---:|
+| 0–2% | 95 | 0.011 | 0.000 | 20 | 0.011 | 0.000 |
+| 2–5% | 133 | 0.035 | 0.023 | 36 | 0.036 | 0.000 |
+| 5–10% | 159 | 0.070 | 0.031 | 71 | 0.073 | 0.000 |
+| 10–20% | 153 | 0.151 | 0.196 | 128 | 0.150 | 0.148 |
+| 20–30% | 69 | 0.231 | 0.275 | 110 | 0.241 | 0.282 |
+| 30–40% | 5 | 0.344 | 0.000 | 63 | 0.343 | 0.444 |
+| 40–50% | 1 | 0.425 | 1.000 | 70 | 0.454 | 0.471 |
+| 50–60% | 0 | | | 78 | 0.545 | 0.551 |
+| 60–70% | 0 | | | 31 | 0.634 | 0.548 |
+| 70–80% | 0 | | | 7 | 0.739 | 0.286 |
+| 80–90% | 0 | | | 1 | 0.824 | 1.000 |
+
+- **Long shots are too high.** Cars given under 10% for the podium never got there (127
+  forecasts), and cars given 5-10% for the win won 3% of the time against 7% predicted.
+- **The win chances stay low.** No car gets more than 50%, so the forecast never says that a
+  rally has a clear favourite. One temperature serves both events.
+- **The highest podium chances are too high** (60-80%: 38 forecasts, half of them came true), on
+  small numbers.
+- The reference `standing` is calibrated no better; its bins are in the CSV.
+
+### Limitations
+
+- `T` and `p` were chosen out of 45 on the 58 rallies of the comparison, and the model was chosen on
+  them too, so the gain is somewhat too favourable. Nothing was checked on the holdout (2024
+  onwards), which this experiment never loads; that would be the honest test.
+- The car set is that of the backtest (the cars that started). Live mode A would use the start list
+  of the first leg, see [evaluation.md](evaluation.md#car-set-and-target).
+- Retirements are independent between cars. The chance per driver knows nothing about the rally,
+  the surface or the car, and the driver differences are barely persistent
+  ([exploration](exploration.md#5-retirements-retirement_csv-rejoincsv)).
+- `T` belongs to the scale of the scores of this model. Another model or other features need a new
+  choice.
+- The standing reference has a shrinkage of 5 that was fixed without tuning; a better reference
+  might close part of the gap.
