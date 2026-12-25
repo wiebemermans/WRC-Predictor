@@ -98,7 +98,7 @@ def stages_completed(tables: Mapping[str, pd.DataFrame], k: int) -> int:
 
 
 def _incomplete_stages(tables: Mapping[str, pd.DataFrame], k: int) -> list[tuple]:
-    """`(stage row, cars with a time, cars expected)` of the stage `k` if too many cars lack one.
+    """`(stage row, cars with a time, cars expected)` per stage up to `k` where too many lack one.
 
     Expected are the cars that ran on the previous stage with times (on the first one: the cars
     mode A predicts). A penalty time does not count, as in the replay.
@@ -113,7 +113,7 @@ def _incomplete_stages(tables: Mapping[str, pd.DataFrame], k: int) -> list[tuple
     for stage in up_to_k.itertuples():
         have = ran.get(stage.stage_id, set())
         missing = len(expected - have)
-        if missing > MAX_MISSING_TIMES and stage.stage_index == k:
+        if missing > MAX_MISSING_TIMES:
             found.append((stage, len(expected) - missing, len(expected)))
         if have:
             expected = have

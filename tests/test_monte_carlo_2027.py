@@ -760,6 +760,26 @@ def test_a_few_cars_without_a_time_do_not_hold_back(tmp_path, tables_2027, missi
     assert run.at(done_at(2)).action == action
 
 
+def test_an_earlier_stage_without_times_is_waited_for(tmp_path, tables_2027, caplog):
+    run = run_until(tmp_path, tables_2027, 2)
+    before = output_bytes(run)
+    publish_only(run, 3, done_at(3), 0)
+
+    decision = run.at(done_at(4))
+    assert decision.action == "nothing"
+    assert "waiting for the times of SS3: 0 of 10 running cars" in decision.message
+    assert output_bytes(run) == before
+
+    with caplog.at_level(logging.WARNING, logger="wrc_predictor.live"):
+        assert run.at(STAGE_DUE[3][1] + STAGE_TIMES_WAIT).action == "mode_b"
+    assert "SS3 has times of 0 of 10 running cars" in caplog.text
+    assert run.payload(3)["cutoff"]["stage_code"] == "SS4"
+
+    del run.transport.overrides[stage_path(3, "stagetimes")]
+    assert run.at(done_at(4) + timedelta(hours=1)).action == "mode_b"
+    assert run.payload(4)["stages_completed"] == 4
+
+
 def test_an_interrupted_stage_waits_for_its_notional_times(tmp_path, tables_2027):
     run = run_until(tmp_path, tables_2027, INTERRUPTED_STAGE - 1)
     publish_only(run, INTERRUPTED_STAGE, done_at(INTERRUPTED_STAGE), 2)  # cars that drove it
