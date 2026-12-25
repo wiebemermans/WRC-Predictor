@@ -111,6 +111,14 @@ The chosen candidate (`p` per driver, `T` 0.1439) scores a mean Brier of **0.124
 2.9 standard errors (better in 40 rallies, worse in 18). Its Brier score is lower for the win and
 for the podium. Both conditions of the rule hold. This is the recommendation of the experiment;
 adopting it remains the owner's decision and nothing has changed in the live prediction.
+**Building it in waits for a new comparison with a points reference**, fixed in advance: the
+reference of this rule is weak, see below.
+
+`standing` uses only the **place** in the championship, not the points gaps, and nothing in it is
+tuned.
+
+The win condition of the rule is met by -0.0006 (standard error 0.0028): in effect the two are
+equal on the win.
 
 | Forecast | Brier win | Brier podium | Brier mean | Winner log loss | Mean chance of the winner | Δ Brier mean (SE) |
 |---|---:|---:|---:|---:|---:|---:|
@@ -122,9 +130,35 @@ adopting it remains the owner's decision and nothing has changed in the live pre
   against 0.0791), and on average the standing gives the actual winner a higher chance (0.192
   against 0.169). The log loss of the model is still lower, so the standing gives some winners a
   much lower chance.
-  No standard error was computed for the win or the log loss alone.
+  No standard error was computed for the log loss alone.
 - **The way `p` is set hardly matters.** At `T` 0.1439 the mean Brier is 0.1249 (`none`), 0.1242
   (`shared`) and 0.1241 (`driver`). The choice of `driver` over `shared` is noise.
+
+### Checks after the run
+
+Chosen after the run, no part of the rule, and the CSV does not hold them (one-off scripts outside
+the repository, computed exactly instead of simulated).
+
+**A stronger reference.** A standing with points gaps: the strength of a car is its points per rally
+(of the points label) divided by 25, in the same Plackett-Luce model with the same 45 choices of
+`p` and `T`, the best one taken on the 58 rallies.
+
+| Points used | Mean Brier of the reference | Model ahead by (standard errors) |
+|---|---:|---:|
+| This season (round 1: last season) | 0.1301 | 2.4 |
+| This season, last season weighs as 1 rally | 0.1279 | 1.6 |
+| the same, as 3 rallies | 0.1265 | 1.05 |
+| the same, as 6 rallies | 0.1258 | 0.68 |
+| the same, as 12 rallies | 0.1256 | 0.60 |
+
+A stronger reference can therefore reverse the conclusion.
+
+**A nested choice.** With the candidate for each rally chosen on the earlier rallies only (the first
+rally: `none`, `T` 2), the difference with `standing` is -0.0078 (standard error 0.0037) instead of
+-0.0095.
+
+**Next step.** Before anything is built in: a new comparison with a points reference, with the
+reference and the rule fixed before the run.
 
 ### All candidates (mean Brier)
 
@@ -190,5 +224,6 @@ candidate are in the CSV.
   ([exploration](exploration.md#5-retirements-retirement_csv-rejoincsv)).
 - `T` belongs to the scale of the scores of this model. Another model or other features need a new
   choice.
-- The standing reference has a shrinkage of 5 that was fixed without tuning; a better reference
-  might close part of the gap.
+- The reference `standing` uses only the place in the championship, not the points gaps, and nothing
+  in it is tuned, while the candidate is the best of 45. A reference with points comes much closer
+  ([checks after the run](#checks-after-the-run)).
