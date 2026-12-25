@@ -660,3 +660,39 @@ def test_a_first_run_after_the_event_is_final_predicts_nothing(tmp_path, tables_
     assert "next event is Rally Sweden (2027, round 2)" in decision.message
     assert run.transport.requests == []
     assert run.files() == []
+
+
+# --- Data that disappears before the start -------------------------------------------------------
+
+START_LIST_PATH = f"events/{EVENT_ID}/startLists/2001.json"
+
+
+@pytest.mark.parametrize(
+    ("path", "body", "lost"),
+    [(START_LIST_PATH, "", "start list"), (SHAKEDOWN_PATH, [], "shakedown times")],
+    ids=["start list", "shakedown"],
+)
+def test_mode_a_is_kept_when_data_disappears(tmp_path, tables_2027, path, body, lost, caplog):
+    run = new_run(tmp_path, tables_2027, MonteCarlo2027())
+    assert run.at(BEFORE_START).action == "mode_a"
+    before = output_bytes(run)
+
+    run.transport.overrides[path] = httpx.Response(200, json=body)
+    with caplog.at_level(logging.WARNING, logger="wrc_predictor.live"):
+        decision = run.at(BEFORE_START + timedelta(hours=1))
+    assert decision.action == "nothing"
+    assert f"mode A of Rallye Monte-Carlo (2027, round 1) is kept: no {lost}" in decision.message
+    assert f"no {lost} any more" in caplog.text
+    assert output_bytes(run) == before
+
+
+def test_mode_a_follows_a_withdrawn_car_and_a_new_start_list(tmp_path, tables_2027):
+    run = new_run(tmp_path, tables_2027, MonteCarlo2027())
+    assert run.at(BEFORE_START).action == "mode_a"
+    start_list = run.transport.rally.responses(BEFORE_START)[START_LIST_PATH]
+    items = [i for i in start_list["startListItems"] if i["entryId"] != CARS[1].entry_id]
+    run.transport.overrides[START_LIST_PATH] = httpx.Response(
+        200, json={**start_list, "startListItems": items}
+    )
+    assert run.at(BEFORE_START + timedelta(hours=1)).action == "mode_a"
+    assert sorted(car_numbers(run.payload(0))) == [car for car in STARTERS if car != 2]

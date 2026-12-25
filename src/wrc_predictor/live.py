@@ -234,6 +234,16 @@ def _path_of(payload: Mapping[str, object], output_dir: Path) -> Path:
     return prediction_path(output_dir, event["season"], event["round"], payload["stages_completed"])
 
 
+def _lost_inputs(saved: Mapping[str, object], new: Mapping[str, object]) -> list[str]:
+    """What the saved mode A was made with and the live data no longer gives at all."""
+    lost = []
+    if saved["start_list"] is not None and new["start_list"] is None:
+        lost.append("start list")
+    if saved["shakedown_cars"] and not new["shakedown_cars"]:
+        lost.append("shakedown times")
+    return lost
+
+
 def _mode_a(
     event: Mapping[str, object],
     data: EventData,
@@ -250,8 +260,15 @@ def _mode_a(
             "nothing", f"Nothing to do: mode A of {label} is final: the first stage has started"
         )
     payload = predict_mode_a(event, data.tables, _mode_a_history(tables_dir), model, now=now)
+    path = _path_of(payload, output_dir)
+    existing = read_json(path) if 0 in saved else None
+    if existing is not None:
+        lost = _lost_inputs(existing["inputs"], payload["inputs"])
+        if lost:
+            missing = " and no ".join(lost)
+            log.warning("%s: no %s any more; the saved mode A is kept", label, missing)
+            return Decision("nothing", f"Nothing to do: mode A of {label} is kept: no {missing}")
     if _write(payload, output_dir, overwrite=not started):
-        path = _path_of(payload, output_dir)
         return Decision("mode_a", f"Mode A written: {path}", path)
     return Decision("nothing", f"Nothing to do: mode A of {label} is unchanged")
 
