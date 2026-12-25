@@ -98,6 +98,8 @@ area. The overview per file, the leakage tests and the rules for new tests are i
     (`wrc backtest --suite mode-b-features`, `wrc tune --mode B`), see [mode_b.md](mode_b.md).
   - `elo_experiment.py`: `python -m wrc_predictor.evaluation.elo_experiment`, see
     [elo_experiment.md](elo_experiment.md).
+  - `odds_experiment.py`: `python -m wrc_predictor.evaluation.odds_experiment`, see
+    [odds_experiment.md](odds_experiment.md).
   - `history.py`: scoring saved predictions against stored results (`wrc evaluate`).
 - `exploration/` ([exploration.md](exploration.md)): `wrc explore`. Imports from `data/`,
   `evaluation/` and `models/`, never the reverse; analyses take and return DataFrames, only

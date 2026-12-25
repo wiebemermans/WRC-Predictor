@@ -49,6 +49,7 @@ you are working on while you work, and the full suite before you finish.
 | `test_cutoff_models.py` | the mode B models: the correction target, weights, ranking and specs |
 | `test_cutoff_selection.py` | the mode B experiment log, the tuning and the live rule on synthetic stored events |
 | `test_elo.py` | the Elo rating by hand and its leakage, the Elo experiment: rule, holdout never read, determinism |
+| `test_odds_experiment.py` | the odds experiment: simulation, references, scores and rule by hand, leakage, holdout never read, determinism |
 | `test_exploration_leader.py` | the analysis of the leader after stage k |
 | `test_exploration_pre_event.py` | the mode A signals and the event history analysis |
 | `test_exploration_quality.py` | the data quality analysis |
