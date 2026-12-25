@@ -384,7 +384,7 @@ Run the local `wrc` commands after `git pull`.
   is final. `Entries: N, of which M RC1` must have every WRC27 and kit car in `M`;
   `Listed without data` means it is not published yet. The class and group names are in
   `data/raw/events/698/rallies/781/entries.json`. Also do the other checks of
-  [data_pipeline.md](data_pipeline.md#the-2027-season) ("To check once the entry list is out").
+  [data_pipeline.md](data_pipeline.md#the-2027-season-checked-15-december-2026) ("To check once the entry list is out").
 - [ ] If a car is missing from `M`, update the RC1 detection (`data/parse.py`, with a test) before
   the window opens. `wrc fetch` does not warn about this; only `wrc predict --next` does, from 20
   January.
