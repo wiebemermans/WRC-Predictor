@@ -238,7 +238,8 @@ class ModelSpec:
 
 
 # Feature sets of the mode B tuning: the core of the idea (the current order and the mode A order)
-# and all groups. The groups that earned their place in the experiment log are added after that run.
+# and all groups. `core` is also exactly what the experiment log kept (docs/mode_b.md), so there is
+# no separate `kept`; a test compares it with the committed log.
 CUTOFF_FEATURE_SETS: dict[str, tuple[str, ...]] = {
     "core": ("position", "mode_a"),
     "all": tuple(CUTOFF_FEATURE_GROUPS),
