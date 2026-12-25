@@ -478,6 +478,12 @@ predicted by the model. Branch `feat/mode-a-live-model`.
   model's. Every prediction file keeps its model name, so this can be split later; mention it in the
   README or `docs/usage.md` when the switch is made.
 
+## Elo rating
+
+An Elo rating per driver as two extra features of the final model was tried on the validation
+events (+0.9 position score, standard error 1.0): not adopted by the rule fixed in advance, so no
+configured model uses it. Rule and numbers are in [elo_experiment.md](elo_experiment.md).
+
 ## Final model and storage
 
 The final model is the spec of `model.final` in `config/config.yaml`, which is the family that rule 2

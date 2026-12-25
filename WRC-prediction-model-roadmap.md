@@ -133,6 +133,9 @@ championship baseline.
 
 - [ ] Odds per car (win, podium) via Monte Carlo simulation, with a retirement chance and a fixed seed; calibration measured in the backtest (Brier score, reliability table)
 - [ ] Elo rating per driver (optionally per surface), with only the rating from before the event as a feature; K-factor chosen on validation events
+  - Tried as an experiment on 25 December 2026: +0.9 position score (SE 1.0) on top of the final
+    model, so not adopted by the rule fixed in advance, see
+    [docs/elo_experiment.md](docs/elo_experiment.md). Adopting remains the owner's decision.
 - [ ] Both as new JSON fields (adding does not require a new `schema_version`)
 - [ ] **Documentation updated:** method, calibration, parameters and results in `docs/model.md` and `docs/usage.md`.
 

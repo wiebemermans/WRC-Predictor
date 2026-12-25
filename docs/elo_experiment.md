@@ -79,3 +79,65 @@ uv run python -m wrc_predictor.evaluation.elo_experiment
 ```
 
 It writes `output/backtests/elo_experiment.csv`, one row per model.
+
+## Result
+
+Run of 25 December 2026 on the stored tables, 58 rallies per row, on a Linux VM with 4 vCPUs
+(about 12 seconds; two runs gave byte-identical files). No code error was found after the first
+run, so nothing was changed or rerun. Source: `output/backtests/elo_experiment.csv`. The model
+without Elo gives the row of `ridge_a100_kept_h2` in `model_tuning.csv` (33.0, 14 winners).
+
+### Conclusion: do not adopt
+
+The model with Elo scores **+0.88** position score points over the model without, with a standard
+error of **0.95**: less than one standard error. It picks 15 winners against 14, so only the first
+condition of the rule fails.
+
+| Step B | Features | Position score | MAE | Spearman | Winners | Podium | Δ score (SE) | Better / worse |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `ridge_a100_kept_h2` | 13 | 33.03 | 2.503 | 0.449 | 14 | 1.55 | | |
+| with the Elo of step A | 15 | 33.91 | 2.448 | 0.462 | 15 | 1.64 | +0.88 (0.95) | 17 / 8 |
+
+The MAE is 0.055 lower (SE 0.032); this is reported only and is no part of the rule.
+
+### Step A: the rating on its own
+
+Chosen: **K 32, reversion 0.25, no surface variant**, position score 30.83 against 27.03 for the
+championship baseline (+3.81, SE 2.33; better in 28 rallies, worse in 21). It picks fewer winners:
+14 against 17. Δ is the paired difference of the position score with the championship baseline.
+
+| K | r | Surface | Position score | Winners | Δ score (SE) |
+|---:|---:|---|---:|---:|---:|
+| 32 | 0 | no | 28.60 | 16 | +1.57 (2.44) |
+| 32 | 0.25 | no | 30.83 | 14 | +3.81 (2.33) |
+| 32 | 0.5 | no | 29.49 | 15 | +2.46 (2.11) |
+| 64 | 0 | no | 30.28 | 14 | +3.25 (2.26) |
+| 64 | 0.25 | no | 29.82 | 14 | +2.79 (2.22) |
+| 64 | 0.5 | no | 29.53 | 15 | +2.51 (2.25) |
+| 128 | 0 | no | 29.31 | 14 | +2.28 (2.22) |
+| 128 | 0.25 | no | 28.64 | 14 | +1.62 (2.21) |
+| 128 | 0.5 | no | 28.46 | 14 | +1.43 (2.29) |
+| 32 | 0 | yes | 28.50 | 18 | +1.47 (2.48) |
+| 32 | 0.25 | yes | 28.43 | 16 | +1.41 (2.34) |
+| 32 | 0.5 | yes | 28.65 | 12 | +1.62 (2.31) |
+| 64 | 0 | yes | 29.36 | 18 | +2.33 (2.50) |
+| 64 | 0.25 | yes | 28.60 | 13 | +1.57 (2.29) |
+| 64 | 0.5 | yes | 27.81 | 12 | +0.78 (2.30) |
+| 128 | 0 | yes | 29.67 | 14 | +2.64 (2.38) |
+| 128 | 0.25 | yes | 28.51 | 12 | +1.48 (2.42) |
+| 128 | 0.5 | yes | 25.77 | 10 | -1.26 (2.56) |
+
+### Limitations
+
+- The sets are close together: apart from the last one they score 27.8 to 30.8, while the standard
+  errors against the championship are above 2 points. The choice of the set is largely noise.
+- The chosen K is the lowest of the grid, so a smaller K might do better. The grid was fixed and is
+  not extended.
+- Step A and step B use the same 58 rallies, so the gain of Elo is somewhat too favourable, and it
+  still does not pass the rule.
+- Only one place for Elo was tried: two extra columns in one Ridge model. Elo instead of other
+  columns, other weights for the surface, a rating for the manufacturer and the XGBoost families
+  were not tried.
+- The rating is built on the final order of the classified cars only; it says nothing about
+  retirements, and it starts in 2018, so 2019 has one season of history.
+- Nothing was checked on the holdout (2024 onwards), which this experiment never loads.

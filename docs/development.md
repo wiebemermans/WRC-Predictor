@@ -69,6 +69,8 @@ area. The overview per file, the leakage tests and the rules for new tests are i
   - `build.py`: `FeatureConfig`, `FEATURE_GROUPS`, `build_features`, `with_features`.
   - `groups.py`: the ten feature groups, one function each, and the leakage rule behind them.
   - `cutoff.py`: the mode B features of the running cars at a cut-off (`CutoffFeatures`).
+  - `elo.py`: the Elo rating per driver, only used by the
+    [Elo experiment](elo_experiment.md), not one of the feature groups.
 - `models/` ([evaluation.md](evaluation.md#baselines), [model.md](model.md)):
   - `baselines.py`: the `Predictor` contract and the baselines (championship, previous edition,
     shakedown, entry list, current order).
@@ -94,6 +96,8 @@ area. The overview per file, the leakage tests and the rules for new tests are i
     [model.md](model.md#tuning-and-evaluation-protocol).
   - `cutoff_selection.py`: the same for mode B, plus the live rule per quarter of the distance
     (`wrc backtest --suite mode-b-features`, `wrc tune --mode B`), see [mode_b.md](mode_b.md).
+  - `elo_experiment.py`: `python -m wrc_predictor.evaluation.elo_experiment`, see
+    [elo_experiment.md](elo_experiment.md).
   - `history.py`: scoring saved predictions against stored results (`wrc evaluate`).
 - `exploration/` ([exploration.md](exploration.md)): `wrc explore`. Imports from `data/`,
   `evaluation/` and `models/`, never the reverse; analyses take and return DataFrames, only

@@ -497,6 +497,9 @@ The full table and the eight conclusions are in the
   (13) and `all` (26); the half-life none or 2 seasons. These are historical backtest scores on the
   validation events, not a promise for 2027.
 
+An Elo rating per driver (`features/elo.py`) was measured separately, on top of the final model:
+not adopted, and not one of the feature groups above, see [elo_experiment.md](elo_experiment.md).
+
 ## Limitations
 
 - **Team form groups by `manufacturer`.** A privateer car of a make is pooled with the works team
