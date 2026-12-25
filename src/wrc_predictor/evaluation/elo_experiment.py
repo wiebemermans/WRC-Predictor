@@ -39,7 +39,7 @@ RESULT_FILE = "elo_experiment.csv"
 FIRST_SEASON = 2019
 ELO_K_FACTORS = (32.0, 64.0, 128.0)
 ELO_REVERSIONS = (0.0, 0.25, 0.5)
-# The mode A model as configured when the rule was fixed (a test compares it with the config).
+# The mode A model as configured when the rule was fixed; a later `model.final` does not change it.
 MODEL = ModelSpec("ridge", "kept", params={"alpha": 100.0}, half_life=2.0)
 ELO_MODEL = f"{MODEL.name}_elo"
 REFERENCE = "championship"

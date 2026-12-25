@@ -6,7 +6,6 @@ import pandas as pd
 import pytest
 from test_model_selection import write_tables
 
-from wrc_predictor.config import load_config
 from wrc_predictor.evaluation import elo_experiment
 from wrc_predictor.evaluation.elo_experiment import (
     ADOPT,
@@ -14,6 +13,7 @@ from wrc_predictor.evaluation.elo_experiment import (
     DO_NOT_ADOPT,
     ELO_MODEL,
     MODEL,
+    EloPredictor,
     compare_elo,
     elo_candidates,
     elo_name,
@@ -25,7 +25,6 @@ from wrc_predictor.features.build import FEATURE_GROUPS
 from wrc_predictor.features.elo import ELO_COLUMNS, EloParams, elo_columns, elo_ratings
 from wrc_predictor.features.inputs import FeatureInputs, load_feature_inputs
 from wrc_predictor.models.specs import FEATURE_SETS
-from wrc_predictor.paths import CONFIG_PATH
 
 PLAIN = EloParams(k=32.0, reversion=0.5, surface=False)
 
@@ -154,6 +153,15 @@ def test_two_starts_on_one_date_are_refused() -> None:
         elo_ratings(table, PLAIN)
 
 
+def test_the_date_sets_the_order_not_the_event_id() -> None:
+    table = cars(
+        (9, "2019-01-01", "gravel", {"a": 1, "b": 2}),
+        (1, "2019-02-01", "gravel", {"a": 1, "b": 2}),
+    )
+    assert rating(table, PLAIN, 9) == {"a": 1500, "b": 1500}
+    assert rating(table, PLAIN, 1) == pytest.approx({"a": 1516, "b": 1484})
+
+
 def test_elo_columns_are_relative_to_the_field() -> None:
     columns = elo_columns(pd.Series([1, 1, 1, 2]), pd.Series([1600.0, 1500.0, 1400.0, 1700.0]))
     assert list(columns) == ELO_COLUMNS
@@ -163,7 +171,23 @@ def test_elo_columns_are_relative_to_the_field() -> None:
 
 def test_elo_is_no_part_of_the_model() -> None:
     assert not any("elo" in name for name in (*FEATURE_GROUPS, *FEATURE_SETS))
-    assert MODEL == load_config(CONFIG_PATH).model.final_spec()
+    assert MODEL.name == "ridge_a100_kept_h2"
+
+
+def test_predictor_orders_by_rating_highest_first() -> None:
+    event = pd.DataFrame(
+        {
+            "event_id": 1,
+            "season": 2019,
+            "start_date": pd.Timestamp("2019-01-01"),
+            "driver_id": [1, 2, 3, 4],
+            "driver_key": ["a", "b", "c", "d"],
+            "entry_list_order": [1, 2, 4, 3],
+            "elo": [1400.0, 1600.0, 1500.0, 1500.0],
+        }
+    )
+    # The two equal ratings are ordered by the entry list.
+    assert EloPredictor("elo").fit(pd.DataFrame()).predict(event).tolist() == [4, 1, 3, 2]
 
 
 def test_candidates() -> None:
@@ -241,3 +265,53 @@ def test_experiment_table_and_determinism(
     assert (table["decision"] == "chosen").sum() == 1
     assert table["decision"].iloc[-1] in (ADOPT, DO_NOT_ADOPT)
     assert table["reference"].iloc[-1] == MODEL.name
+
+
+def test_step_b_uses_the_chosen_set_and_the_rule(
+    inputs: FeatureInputs, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first, chosen = elo_candidates()[0], elo_candidates()[6]
+    calls = []
+    real_backtest = elo_experiment.run_backtest
+
+    def backtest(events, factories, *args):
+        results = real_backtest(events, factories, *args)
+        calls.append((events, factories))
+        if ELO_MODEL in factories:
+            # Make the model with Elo better and give it more winners, so that the rule adopts
+            # it and swapped winner counts would not.
+            elo = results["model"] == ELO_MODEL
+            base = results.loc[results["model"] == MODEL.name, "position_score"]
+            results.loc[elo, "position_score"] = base.to_numpy() + 10
+            results.loc[elo, "winner_hit"] = 1
+            results.loc[~elo, "winner_hit"] = 0
+        return results
+
+    monkeypatch.setattr(elo_experiment, "run_backtest", backtest)
+    monkeypatch.setattr(elo_experiment, "select_elo", lambda results, candidates: chosen)
+    table = compare_elo(inputs, [first, chosen])
+
+    events, factories = calls[1]
+    columns = factories[ELO_MODEL]().feature_columns
+    assert columns == [*MODEL.feature_columns(), *ELO_COLUMNS]
+    ratings = inputs.cars[["event_id"]].assign(
+        entry_id=inputs.cars["entry_id"], rating=elo_ratings(inputs.cars, chosen)
+    )
+    expected = ratings[["event_id", "entry_id"]].join(
+        elo_columns(ratings["event_id"], ratings["rating"])
+    )
+    used = pd.concat([event.mode_a for event in events])[["event_id", "entry_id", *ELO_COLUMNS]]
+    pd.testing.assert_frame_equal(
+        used.sort_values(["event_id", "entry_id"]).reset_index(drop=True),
+        expected.sort_values(["event_id", "entry_id"]).reset_index(drop=True),
+        check_dtype=False,
+    )
+
+    without, with_elo = table.iloc[-2], table.iloc[-1]
+    assert with_elo["decision"] == ADOPT
+    assert with_elo["decision"] == recommend(
+        with_elo["delta_score"],
+        with_elo["delta_score_se"],
+        with_elo["winners"],
+        without["winners"],
+    )
