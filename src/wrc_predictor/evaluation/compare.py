@@ -37,6 +37,15 @@ def paired_differences(results: pd.DataFrame, reference: str) -> pd.DataFrame:
     """
     if (results["mode"] != "A").any():
         raise ValueError("Paired comparison needs mode A rows only")
+    return paired_event_differences(results, reference)
+
+
+def paired_event_differences(results: pd.DataFrame, reference: str) -> pd.DataFrame:
+    """`paired_differences` for any table with one row per model and event.
+
+    Used for mode B, where the caller first takes the mean per event over the cut-offs of a part of
+    the rally: the cut-offs of one rally are not independent, so the rally is the unit.
+    """
     if reference not in set(results["model"]):
         raise ValueError(f"Reference model {reference!r} is not in the results")
     ref = _one_row_per_event(results[results["model"] == reference], reference)

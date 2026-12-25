@@ -334,6 +334,7 @@ uv run wrc backtest                    # same as --suite baselines
 uv run wrc backtest --suite baselines
 uv run wrc backtest --suite features   # mode A feature experiment log, validation events only
 uv run wrc backtest --suite models     # the tuned models on all events, holdout included
+uv run wrc backtest --suite mode-b-features  # mode B feature experiment log, validation events only
 uv run wrc backtest --workers 4        # any suite: the same files, spread over 4 processes
 ```
 
@@ -362,6 +363,10 @@ of mode A for the periods `validation`, `holdout` and `all`, plus the paired dif
 `championship` baseline per period) and `model_interpretation.csv` (feature importances) to
 `output/backtests/`. The baselines and the models come from one backtest, so they are scored on
 exactly the same events; the mode A baseline rows equal those of `backtest_baselines.csv`.
+
+**The `mode-b-features` suite** (phase 8) scores Ridge experiments on the mode B features at every
+cut-off, against the current order and on the validation events only; see
+[mode_b.md](mode_b.md#protocol).
 
 **`backtest_baselines.csv`**: one row per model and event (mode A) or per model, event and cut-off
 (mode B).

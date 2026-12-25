@@ -20,8 +20,8 @@ known at that moment into one row of numbers per car:
 - **History of earlier events:** the results, points, stage pace and retirements of the driver and
   of the manufacturer at events that started on an earlier date.
 
-The features are mode A only. Mode B features at cut-off k (phase 8) come later and will build on
-these.
+The features here are mode A only. The mode B features at cut-off k are in
+[mode_b.md](mode_b.md#features); one of them is the order the mode A model predicted.
 
 ## Golden rule
 

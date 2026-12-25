@@ -8,7 +8,9 @@ behind wrc.com. Personal hobby project, built phase by phase, modelled on
 
 **Status:** phases 0-4 and 6 done. Phase 7 (mode A model) is done except part 3: switching
 `wrc predict` from the baselines to the model `ridge_a100_kept_h2` after Rallye Monte-Carlo 2027
-(checklist in `docs/model.md`, "Part 3: the checklist"; draft PR #14). Phase 5 is the Monte-Carlo go-live
+(checklist in `docs/model.md`, "Part 3: the checklist"; draft PR #14). Phase 8 (mode B model) is done
+except its live switch: the model `b_ridge_a10_core` beats the current order in the first quarter of
+the distance only (`docs/mode_b.md`). Phase 5 is the Monte-Carlo go-live
 (21-24 January 2027). Phase detail is in the roadmap. Keep this status line current.
 
 This file is the single source of working rules for LLMs (binding for every tool, not only
@@ -46,7 +48,8 @@ uv run wrc --help                # the CLI; details in docs/usage.md ("Commands"
 ```
 
 `wrc` commands: `version`, `fetch` (API -> `data/raw/` -> `data/tables/`), `backtest`
-(`--suite baselines|features|models`), `tune`, `explore`, `predict --next`, `evaluate`, `readme`.
+(`--suite baselines|features|models|mode-b-features`), `tune` (`--mode A|B`), `explore`,
+`predict --next`, `evaluate`, `readme`.
 Every `wrc` command reads `config/config.yaml` (`--config PATH` for another file). Library
 functions take explicit arguments; only the CLI reads the config.
 

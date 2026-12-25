@@ -67,11 +67,12 @@ that the `model:` section of `config.yaml` is what the selection rules pick from
     surfaces and the rally key (the same rally across seasons).
   - `store.py`: the parquet store in `data/tables/`, with `stored_event_tables`.
   - `fetch.py`: orchestration of `wrc fetch`.
-- `features/` ([features.md](features.md)): mode A; mode B features are planned (phase 8):
+- `features/` ([features.md](features.md), mode B: [mode_b.md](mode_b.md)):
   - `inputs.py`: the cars table (one row per car per event: frame, context, outcomes);
     `load_feature_inputs`, `live_cars`.
   - `build.py`: `FeatureConfig`, `FEATURE_GROUPS`, `build_features`, `with_features`.
   - `groups.py`: the ten feature groups, one function each, and the leakage rule behind them.
+  - `cutoff.py`: the mode B features of the running cars at a cut-off (`CutoffFeatures`).
 - `models/` ([evaluation.md](evaluation.md#baselines), [model.md](model.md)):
   - `baselines.py`: the `Predictor` contract and the baselines (championship, previous edition,
     shakedown, entry list, current order).
@@ -79,11 +80,11 @@ that the `model:` section of `config.yaml` is what the selection rules pick from
   - `linear.py`: `RidgeFeaturePredictor`, the measuring instrument and the Ridge model.
   - `boosting.py`: `XGBRegressorPredictor`, `XGBRankerPredictor` and `DEFAULT_XGB_PARAMS`.
   - `interpret.py`: `feature_importance` (gain share and SHAP for XGBoost, coefficients for Ridge).
-  - `specs.py`: `ModelSpec`, `FEATURE_SETS` and the tuning constants; imports XGBoost only when a
-    boosting predictor is built.
+  - `cutoff.py`: the mode B models, a learned correction on the current order (Ridge and XGBoost).
+  - `specs.py`: `ModelSpec`, `CutoffModelSpec` (mode B), their feature sets and the tuning constants;
+    imports XGBoost only when a boosting predictor is built.
   - `predict.py`: one event's prediction (mode A and mode B payloads) and the files in
     `output/predictions/`, see [usage.md](usage.md#prediction-files-outputpredictionsseason-round-stagesjson).
-  - Mode B models: planned (phase 8).
 - `evaluation/` ([evaluation.md](evaluation.md)):
   - `metrics.py`: the metrics and the position score.
   - `replay.py`: the stage cut-off replay (state of the RC1 field after stage k).
@@ -91,10 +92,12 @@ that the `model:` section of `config.yaml` is what the selection rules pick from
   - `frames.py`: the mode A frame (also without labels, for a live event) and the cut-off frame.
   - `backtest.py`: the walk-forward backtest (optionally over several worker processes) and its CSV
     output.
-  - `compare.py`: the paired per-event comparison (`paired_differences`).
+  - `compare.py`: the paired per-event comparison (`paired_differences`, `paired_event_differences`).
   - `model_selection.py`: the feature experiment log, the model tuning and the models comparison
     (`wrc backtest --suite features|models`, `wrc tune`), see
     [model.md](model.md#tuning-and-evaluation-protocol).
+  - `cutoff_selection.py`: the same for mode B, plus the live rule per quarter of the distance
+    (`wrc backtest --suite mode-b-features`, `wrc tune --mode B`), see [mode_b.md](mode_b.md).
   - `history.py`: scoring saved predictions against stored results (`wrc evaluate`).
 - `exploration/` ([exploration.md](exploration.md)): `wrc explore`. Imports from `data/`,
   `evaluation/` and `models/`, never the reverse; analyses take and return DataFrames, only

@@ -21,7 +21,7 @@ from wrc_predictor.data.client import WrcApiError, WrcClient, WrcNotFoundError
 from wrc_predictor.data.fetch import DataQualityError, EventData
 from wrc_predictor.data.models import ApiShapeError
 from wrc_predictor.data.schema import EVENT_TABLES, empty
-from wrc_predictor.evaluation import model_selection
+from wrc_predictor.evaluation import cutoff_selection, model_selection
 from wrc_predictor.evaluation.backtest import SUMMARY_COLUMNS
 from wrc_predictor.evaluation.model_selection import (
     FEATURE_LOG_COLUMNS,
@@ -772,6 +772,96 @@ def test_tune_and_the_models_suite_run_on_synthetic_tables(
         assert (folder / name).exists()
 
 
+# --- mode B: wrc backtest --suite mode-b-features and wrc tune --mode B ---------------------------
+
+
+def mode_b_log() -> pd.DataFrame:
+    row = {"experiment": "base+gaps", "part": "0-25%", "events": 5, "position_score": 43.219}
+    row |= {"delta_score_vs_base": 1.234, "mae": 9.876, "decision": "kept"}
+    return pd.DataFrame([row]).reindex(columns=list(cutoff_selection.FEATURE_LOG_COLUMNS))
+
+
+def mode_b_tables(live: bool = True) -> tuple[pd.DataFrame, pd.DataFrame]:
+    tuning = pd.DataFrame(
+        [
+            {"model": "current_order", "position_score": 40.0, "selected": False, "final": False},
+            {"model": "b_ridge_a10_core", "position_score": 43.5, "selected": True, "final": True},
+        ]
+    )
+    quarters = pd.DataFrame(
+        [
+            {"model": "b_ridge_a10_core", "part": "0-25%", "live": live},
+            {"model": "b_ridge_a10_core", "part": "25-50%", "live": False},
+        ]
+    )
+    return (
+        tuning.reindex(columns=list(cutoff_selection.TUNING_COLUMNS)),
+        quarters.reindex(columns=list(cutoff_selection.QUARTER_COLUMNS)),
+    )
+
+
+def test_the_mode_b_features_suite_passes_the_mode_a_model_and_prints_the_log(
+    models_config, monkeypatch, tmp_path
+):
+    calls = []
+
+    def record(tables_dir, output_dir, first_season, mode_a, workers):
+        calls.append((tables_dir, output_dir, first_season, mode_a.name))
+        return mode_b_log()
+
+    monkeypatch.setattr(cli, "run_cutoff_feature_backtest", record)
+    result = invoke(models_config, "backtest", "--suite", "mode-b-features")
+
+    assert result.exit_code == 0
+    assert calls == [(tmp_path / "tables", tmp_path / "out", 2023, "ridge_a10_kept_h2")]
+    shown = plain(result)
+    for text in ("base+gaps", "0-25%", "43.219", "1.234", "kept"):
+        assert text in shown
+    assert "9.876" not in shown  # the MAE is only in the file
+
+
+@pytest.mark.parametrize(("live", "verdict"), [(True, "one SE: 0-25%"), (False, "one SE: nowhere")])
+def test_tune_mode_b_prints_the_winners_and_the_live_quarters(
+    models_config, monkeypatch, tmp_path, live, verdict
+):
+    calls = []
+
+    def record(tables_dir, output_dir, first_season, mode_a, workers):
+        calls.append((tables_dir, output_dir, first_season, mode_a.name))
+        return mode_b_tables(live)
+
+    monkeypatch.setattr(cli, "run_cutoff_tuning", record)
+    monkeypatch.setattr(cli, "run_model_tuning", raise_error(AssertionError("not called")))
+    result = invoke(models_config, "tune", "--mode", "B")
+
+    assert result.exit_code == 0
+    assert calls == [(tmp_path / "tables", tmp_path / "out", 2023, "ridge_a10_kept_h2")]
+    shown = plain(result)
+    assert "b_ridge_a10_core" in shown and "43.500" in shown
+    assert "40.000" not in shown  # only the family winners, not the baseline
+    assert verdict in shown
+
+
+def test_mode_b_needs_the_mode_a_model(backtest_config, caplog):
+    for command in (("tune", "--mode", "B"), ("backtest", "--suite", "mode-b-features")):
+        caplog.clear()
+        with caplog.at_level(logging.ERROR):
+            assert invoke(backtest_config, *command).exit_code == 1
+        assert "has no `model:` section; run `wrc tune` first" in caplog.text
+
+
+@pytest.mark.parametrize("error", [FileNotFoundError("no tables"), ValueError("no events")])
+def test_tune_mode_b_errors_exit_1(models_config, monkeypatch, caplog, error):
+    monkeypatch.setattr(cli, "run_cutoff_tuning", raise_error(error))
+    with caplog.at_level(logging.ERROR):
+        assert invoke(models_config, "tune", "--mode", "B").exit_code == 1
+    assert str(error) in caplog.text
+
+
+def test_tune_unknown_mode_exits_2(models_config):
+    assert invoke(models_config, "tune", "--mode", "C").exit_code == 2
+
+
 # --- --workers -----------------------------------------------------------------------------------
 
 
@@ -782,6 +872,8 @@ def test_tune_and_the_models_suite_run_on_synthetic_tables(
         (("backtest",), "run_baseline_backtest", lambda: (None, summary_frame())),
         (("backtest", "--suite", "features"), "run_feature_backtest", lambda: (features_log(), 0)),
         (("backtest", "--suite", "models"), "run_model_backtest", lambda: (0, models_summary())),
+        (("backtest", "--suite", "mode-b-features"), "run_cutoff_feature_backtest", mode_b_log),
+        (("tune", "--mode", "B"), "run_cutoff_tuning", mode_b_tables),
     ],
 )
 def test_the_workers_option_is_passed_on(models_config, monkeypatch, command, function, result):

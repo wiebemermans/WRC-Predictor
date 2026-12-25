@@ -114,8 +114,8 @@ configuration, missing data, API failure, invalid file); invalid or missing opti
 |---|---|---|---|
 | `wrc version` | Shows the installed version. | | |
 | `wrc fetch [--start Y] [--end Y] [--force] [--event ID]` | Fetches seasons or one event from the API. See [data_pipeline.md](data_pipeline.md#commands). | the API, `data/raw/` | `data/raw/`, `data/tables/` |
-| `wrc backtest [--suite baselines\|features\|models] [--workers N]` | Walk-forward backtest of the baselines (default), the mode A feature experiment log, or the tuned models on all events. See [below](#wrc-backtest). | `data/tables/`, the `model` section (suite `models`) | `output/backtests/` |
-| `wrc tune [--workers N]` | Tunes the mode A models on the validation events and prints the `model:` block for the configuration. See [below](#wrc-tune). | `data/tables/` | `output/backtests/model_tuning.csv` |
+| `wrc backtest [--suite baselines\|features\|models\|mode-b-features] [--workers N]` | Walk-forward backtest of the baselines (default), the mode A feature experiment log, the tuned models on all events, or the mode B feature experiment log. See [below](#wrc-backtest). | `data/tables/`, the `model` section (suites `models` and `mode-b-features`) | `output/backtests/` |
+| `wrc tune [--mode A\|B] [--workers N]` | Tunes the mode A models (default) on the validation events and prints the `model:` block for the configuration, or tunes the mode B models. See [below](#wrc-tune). | `data/tables/`, the `model` section (mode B) | `output/backtests/model_tuning.csv`, or `mode_b_tuning.csv` and `mode_b_quarters.csv` |
 | `wrc explore` | Explores the stored data (phase 6). See [below](#wrc-explore). | `data/tables/` | `output/exploration/` |
 | `wrc predict --next` | Predicts the next rally as far as the live data allows. | `data/tables/`, the API (only in the prediction window), `output/predictions/` | `data/raw/`, `output/predictions/` |
 | `wrc evaluate` | Scores the saved predictions of stored events. | `output/predictions/`, `data/tables/` | `output/prediction_history.json` |
@@ -127,6 +127,7 @@ configuration, missing data, API failure, invalid file); invalid or missing opti
 uv run wrc backtest                    # same as --suite baselines
 uv run wrc backtest --suite features
 uv run wrc backtest --suite models     # only after the model section is committed
+uv run wrc backtest --suite mode-b-features
 ```
 
 `--suite baselines` (the default) scores the baselines in mode A and mode B over all scored events
@@ -140,7 +141,10 @@ after `wrc tune` and the committed `model` section: the holdout is scored once a
 ([model.md](model.md#tuning-and-evaluation-protocol)). It writes `backtest_models.csv`,
 `backtest_models_summary.csv` and `model_interpretation.csv`, prints per model and period the
 `position_score`, the paired gain over the championship baseline with its standard error, the `mae`
-and the `winner_hit`, and stops with exit code 1 if the `model` section is empty. All suites read
+and the `winner_hit`, and stops with exit code 1 if the `model` section is empty.
+`--suite mode-b-features` runs the mode B feature experiment log on the validation events and writes
+`mode_b_features.csv` ([mode_b.md](mode_b.md#protocol)); it needs the `model` section too, because the
+order of the mode A model is one of the features. All suites read
 `backtest.first_season` and the paths from the configuration; the output is deterministic (a rerun
 on the same tables gives identical bytes). Exit code 1 if `data/tables/` has no stored events or the
 backtest cannot run.
@@ -156,6 +160,7 @@ worker everything runs in the current process. What it gains is measured in
 ```powershell
 uv run wrc tune
 uv run wrc tune --workers 4          # the same file, sooner
+uv run wrc tune --mode B --workers 4 # the mode B models
 ```
 
 Tunes the mode A models of phase 7 on the validation events (2019-2023) only: the grid of 132
@@ -168,6 +173,12 @@ family (rule 1 of [model.md](model.md#selection-rules)), `Final model: <family> 
 and the `model:` block for `config/config.yaml`, ready to paste. `wrc tune` never edits the
 configuration, and the holdout is not scored. The output is deterministic. Exit code 1 if
 `data/tables/` has no stored events or the tuning cannot run.
+
+With `--mode B` it tunes the 52 mode B models instead, also on the validation events only, and writes
+`mode_b_tuning.csv` (the models) and `mode_b_quarters.csv` (the final model per quarter of the
+distance). It prints the winners, the quarters, and in which of them the model beats the current
+order by more than one standard error, see [mode_b.md](mode_b.md#protocol). It needs the `model`
+section and prints no configuration block: `wrc predict` does not use a mode B model yet.
 
 ### `wrc explore`
 
@@ -245,6 +256,8 @@ when there is nothing to write), or if a prediction or history file is unreadabl
 | `output/backtests/model_tuning.csv` | `wrc tune` | The 132 candidates and the four baselines on the validation events, with the winner of each family and the final model marked, see [model.md](model.md#tuning-and-evaluation-protocol). |
 | `output/backtests/backtest_models.csv`, `backtest_models_summary.csv` | `wrc backtest --suite models` | The baselines and the tuned models on all events (result rows, and the mean per period with the paired columns against the championship), see [model.md](model.md#tuning-and-evaluation-protocol). |
 | `output/backtests/model_interpretation.csv` | `wrc backtest --suite models` | Gain share, mean absolute SHAP value and Ridge coefficient per feature of each tuned model fitted on all stored events, see [model.md](model.md#interpretation-of-the-models). |
+| `output/backtests/mode_b_features.csv` | `wrc backtest --suite mode-b-features` | The mode B feature experiment log per part of the distance, see [mode_b.md](mode_b.md#protocol). |
+| `output/backtests/mode_b_tuning.csv`, `mode_b_quarters.csv` | `wrc tune --mode B` | The 52 mode B models and the current order on the validation events, and the final model per quarter of the distance with the live rule applied, see [mode_b.md](mode_b.md#protocol). |
 | `output/exploration/*.csv` | `wrc explore` | The 14 CSVs of the data exploration, see [exploration.md](exploration.md#the-csv-files). |
 | `data/tables/events/{season}.parquet`, `data/tables/{table}/{season}/{event_id}.parquet` | `wrc fetch` | The calendar of the current season and the nine tables of an event that became final, see [data_schema.md](data_schema.md). |
 | `README.md` (two blocks) | `wrc readme` | The latest prediction and the position scores, see [README blocks](#readme-blocks-wrc-readme). |

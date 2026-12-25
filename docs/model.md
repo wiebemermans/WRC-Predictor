@@ -5,7 +5,7 @@ final model were chosen (tuning protocol, grid, selection rules), the comparison
 and when the model may replace the baseline live. Read it when you change or retune a model, or need
 the score summary. The features are in [features.md](features.md), the backtest and the metric rules
 in [evaluation.md](evaluation.md), the configuration fields in [usage.md](usage.md#the-model-section).
-Mode B models follow in phase 8.
+The mode B model is in [mode_b.md](mode_b.md).
 
 ## Summary
 
