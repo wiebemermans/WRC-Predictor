@@ -14,6 +14,7 @@ checks) is always in context through `CLAUDE.md`.
 | [model.md](model.md) | touch the models, the tuning, the model choice or the live switch (phase 7 part 3) | [Summary](model.md#summary), [Selection rules](model.md#selection-rules), [Part 3: the checklist](model.md#part-3-the-checklist), [Final model](model.md#final-model-and-storage) |
 | [mode_b.md](mode_b.md) | touch the mode B features, models, tuning or their live switch (phase 8) | [Summary](mode_b.md#summary), [Features](mode_b.md#features), [Protocol](mode_b.md#protocol), [Going live](mode_b.md#going-live) |
 | [exploration.md](exploration.md) | plan a feature or model and need to know where the signal and the noise are | [Where the signal is](exploration.md#where-the-signal-is-and-where-the-noise-is), [What this means](exploration.md#what-this-means-for-phases-7-8-and-10) |
+| [testing.md](testing.md) | add or change a test, or look for where something is tested | [Overview](testing.md#overview-of-the-test-files), [Leakage](testing.md#guarding-against-leakage), [Fixtures](testing.md#fixtures-and-helpers), [Rules](testing.md#rules-for-new-tests) |
 | [development.md](development.md) | (always loaded) need the layout, the quality checks or CI | [Project layout](development.md#project-layout), [CI](development.md#ci) |
 
 `archive/` holds history: the full result tables, experiment logs and dry-run notes that were

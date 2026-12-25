@@ -34,17 +34,11 @@ This is the only complete layout of the project. A phase that adds a module also
 
 ### Tests
 
-Offline and deterministic: `tests/conftest.py` holds the network guard, `FakeClock` and
-`FixtureTransport`; `tests/fixtures/` is the trimmed recording of 2022 Rally Japan that the tests
-replay; `tests/event_builder.py` builds small synthetic events (entries, stages, times, results,
-shakedown, start lists, splits, surfaces, and `exploration_data`); `tests/monte_carlo_2027.py`
-makes up a Rallye Monte-Carlo 2027 in the API format, as the API would show it at any moment, and
-`test_monte_carlo_2027.py` runs the whole rally weekend on it. One test file per module area,
-named `test_<module>.py` (exploration: `test_exploration_<module>.py`); the CLI commands are in
-`test_cli.py`, the workflows against the CLI in `test_workflows.py`. `test_model_choice.py` checks
-that the `model:` section of `config.yaml` is what the selection rules pick from the committed
-`output/backtests/model_tuning.csv` (skipped only while that file does not exist). Tests never read
-`data/` and never write to `output/` or `README.md`.
+`tests/` holds the offline, deterministic test suite: `conftest.py` (network guard, `FakeClock`,
+`FixtureTransport`), `fixtures/` (recorded API data), `event_builder.py` (synthetic events),
+`monte_carlo_2027.py` (the made-up rally of the rehearsal) and one `test_<module>.py` per module
+area. The overview per file, the leakage tests and the rules for new tests are in
+[testing.md](testing.md).
 
 ### `src/wrc_predictor/`
 

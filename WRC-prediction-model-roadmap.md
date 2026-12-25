@@ -149,14 +149,14 @@ championship baseline.
 
 ## Tests (ongoing)
 
-Test conventions are in [`docs/development.md`](docs/development.md#tests).
+Test conventions are in [`docs/testing.md`](docs/testing.md).
 
 - [ ] Unit tests for the client (retries, pause, cache), parsing and every quirk, metrics, baselines and features
 - [ ] Leakage tests on three levels: features, stage cut-off replay and backtest/prediction
 - [ ] Contract test for every predictor: unique ranks 1..n, same index, same prediction without label columns
 - [ ] Integration test: the recorded fixture through the whole CLI, with a guard that fails if the repo output changes
 - [ ] Coverage ≥ 90% (branch), shown in the CI summary
-- [ ] **Documentation updated:** a `docs/testing.md` (planned, does not exist yet) with an overview per test file and rules for new tests.
+- [x] **Documentation updated:** `docs/testing.md` with an overview per test file and rules for new tests.
 
 ---
 
