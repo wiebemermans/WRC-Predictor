@@ -433,7 +433,70 @@ a stage appears; whether times are provisional and change afterwards (a stage is
 `Completed` only when the whole field has finished it, which may be an hour or two after the RC1
 cars); when `publishedStatus` of a start list changes; when the shakedown times appear; whether
 updates arrive per stage or only per leg (then mode B updates per leg, see the roadmap); and whether
-the 2027 entry list is still detected as RC1 with the WRC27 cars.
+the 2027 entry list is still detected as RC1 with the WRC27 cars (see
+[The 2027 season](#the-2027-season-checked-15-december-2026)).
+
+### The 2027 season (checked 15 December 2026)
+
+What is known before the first 2027 entry list. The API part was checked through `WrcClient` (7
+requests); the regulations and the field come from the sources named.
+
+**In the API.**
+
+- Season 2027 is listed (`seasonId` 50). The calendar has 15 rounds, event ids 698-712; round 1 is
+  Rallye Monte-Carlo (event 698, rally 781, itinerary 1501), 21-24 January 2027. `SeasonDetail`
+  and `parse_calendar` parse it without error.
+- `surfaces` is empty for all 2027 events. Rounds 4 (Croatia) and 11 (Rally US) have location
+  "TBC". The slug of round 6 has a double dash (`2027-wrc--japan`).
+- Monte-Carlo 2027 has no entries yet (`entries.json` is `[]`), `eventClasses` is empty and the
+  itinerary has no legs; the same holds for rounds 2 and 3. All 2027 events are `public: false`.
+- The 2027 championships in the season detail are named "FIA WRC1 World Championship for Drivers"
+  and "for Co-Drivers" (before: "FIA World Rally Championship for Drivers"); the WRC2 Challenger
+  and WRC2 Teams championships are gone.
+
+**In the regulations** (2027 FIA WRC Sporting Regulations, published 27 November 2026:
+<https://www.fia.com/system/files/documents/2027_fia_wrc_sporting_regulations_-_27.11.2026.pdf>).
+
+- **Class.** Still RC1, "Rally1" (Art. 12.4). It covers two car types in 2027-2028: the new WRC27
+  cars (Appendix J, Art. 262) and Rally2 cars with the Rally1 kit (Art. 261A, "Group Rally1";
+  earlier called "Rally2-WRC-Kit"). "WRC1" is the name of the drivers' title, not of the class. So
+  `is_rc1` should still match, but how the API labels kit cars is not known until an entry list
+  appears. Rally2 cars without the kit stay RC2 and appear between the RC1 cars in the overall
+  classification.
+- **Road order** (Art. 40.2). Friday in championship order (round 1: the final 2026 classification;
+  the FIA decides for drivers not classified in 2026). New: if the Thursday stages exceed 10% of
+  the stage distance, Friday runs in reverse order of the Thursday classification. Saturday and
+  Sunday in reverse order of the provisional classification of the previous day. There is no
+  qualifying stage. Restarting P1 crews start before the other P1 drivers.
+- **Shakedown** (Art. 36). Unchanged; P1 at least two runs.
+- **Itinerary** (Art. 10). 300-350 km, Thursday to Sunday; on the last day one 25-30 km stage run
+  twice, the second run is the Power Stage.
+- **Restart after retirement** (Art. 53). Unchanged: 10 minutes per missed stage on the fastest
+  time of the priority group.
+- **Points.** 25-17-15-12-10-8-6-4-2-1; Super Sunday 5-4-3-2-1; Power Stage 5-4-3-2-1; no double
+  points at the finale.
+
+**The field** (reported, nothing is final before the entry list; Autosport, 3-5 November and
+3 December 2026).
+
+- Toyota would run six cars in two teams: Evans, Solberg and Pajari (GR Celica), and Tänak,
+  Katsuta and Rovanperä (partial programme) (GR Yaris). Ogier would do at most three rallies and
+  miss Monte-Carlo.
+- M-Sport plans a Fiesta kit car; its drivers are not announced. Hyundai builds no WRC27 car; a
+  kit-car programme and its drivers are not confirmed. Project Rally One aims for two cars at
+  Monte-Carlo.
+- Tänak and Rovanperä return after a year away: no 2026 RC1 rallies, but 2025 history under the
+  same `driver_key`.
+- Entry lists of earlier years came out about 2-2.5 weeks before the rally (3-8 January), so expect
+  the Monte-Carlo 2027 list around 4-8 January 2027.
+
+**To check once the entry list is out.**
+
+- The exact `eventClasses[].name` and `group.name` of the top-class cars, kit cars included,
+  against `is_rc1` (`data/parse.py`).
+- That every RC1 driver's `driver_key` matches earlier seasons where expected (the API renumbers
+  people per season, see [Data quirks](#data-quirks-and-how-each-is-handled)).
+- The entrant names (two Toyota teams, new constructors), which matter for the team features.
 
 ## The 2018–2026 backfill
 

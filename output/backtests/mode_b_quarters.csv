@@ -1,0 +1,5 @@
+model,part,events,position_score,current_order_score,delta_score_vs_current_order,delta_score_vs_current_order_se,delta_mae_vs_current_order,delta_mae_vs_current_order_se,better,worse,live
+b_ridge_a10_core,0-25%,58,42.145696,40.328284,1.817413,0.857987,-0.040052,0.022273,32,17,True
+b_ridge_a10_core,25-50%,58,60.545462,60.284443,0.261019,0.267324,-0.018413,0.009393,13,6,False
+b_ridge_a10_core,50-75%,58,77.178908,77.198305,-0.019397,0.061475,-0.001839,0.00133,1,1,False
+b_ridge_a10_core,75-100%,57,94.04272,94.04272,0.0,0.0,0.0,0.0,0,0,False

@@ -1,8 +1,10 @@
+import os
 import random
 from dataclasses import dataclass, field, replace
-from functools import cache
+from functools import cache, partial
 from pathlib import Path
 
+import joblib
 import pandas as pd
 import pytest
 from event_builder import event_tables, frame, write_synthetic_tables
@@ -407,6 +409,70 @@ def test_real_baselines_run_on_the_synthetic_events():
     last_b = results[(results["mode"] == "B") & (results["event_id"] == 4)].iloc[-1]
     # After the last stage the order is car 1, 2, 3 but the event was won by car 3.
     assert last_b["mae"] == round(4 / 3, 6)
+
+
+# --- workers -----------------------------------------------------------------------------------
+
+
+class Failing:
+    """A predictor that cannot predict; at module level, so a worker process can unpickle it."""
+
+    def fit(self, history: pd.DataFrame) -> "Failing":
+        return self
+
+    def predict(self, frame: pd.DataFrame) -> pd.Series:
+        raise ValueError("this predictor is broken")
+
+
+class OutsideProcess:
+    """Ranks by row order, but refuses to be fitted in the process with id `pid`."""
+
+    def __init__(self, pid: int) -> None:
+        self.pid = pid
+
+    def fit(self, history: pd.DataFrame) -> "OutsideProcess":
+        if os.getpid() == self.pid:
+            raise AssertionError("fitted in the calling process")
+        return self
+
+    def predict(self, frame: pd.DataFrame) -> pd.Series:
+        return pd.Series(range(1, len(frame) + 1), index=frame.index, name=PREDICTED_RANK)
+
+
+def test_two_workers_give_exactly_the_result_of_one():
+    args = (make_events(), MODE_A_BASELINES, backtest.MODE_B_BASELINES, 2019)
+    one = run_backtest(*args)
+    assert set(one["mode"]) == {"A", "B"}
+    pd.testing.assert_frame_equal(run_backtest(*args, workers=2), one, check_exact=True)
+
+
+def test_several_workers_fit_outside_the_current_process():
+    outside = partial(OutsideProcess, os.getpid())
+    results = run_backtest(make_events(), {"a": outside}, {"b": outside}, 2019, workers=2)
+    assert set(results["model"]) == {"a", "b"}
+
+
+def test_an_error_in_a_worker_reaches_the_caller():
+    factories = {"failing": Failing, "other": Failing}
+    with pytest.raises(ValueError, match="^this predictor is broken$"):
+        run_backtest(make_events(), factories, {}, 2019, workers=2)
+
+
+def test_one_worker_runs_in_the_current_process(monkeypatch):
+    def fail(*args, **kwargs):
+        raise AssertionError("joblib must not be used with one worker")
+
+    monkeypatch.setattr(joblib, "Parallel", fail)
+    log = Log()  # a worker process would fill a copy of the log
+    run_backtest(make_events(), factories(log, "a1", "a2"), {}, 2019, workers=1)
+    assert log.fits
+
+
+@pytest.mark.parametrize("workers", [0, -1, True, 1.5])
+def test_workers_must_be_a_whole_number_of_at_least_one(workers):
+    message = f"workers must be an integer of at least 1, got {workers!r}"
+    with pytest.raises(ValueError, match=message):
+        run_backtest(make_events(), MODE_A_BASELINES, {}, 2019, workers=workers)
 
 
 # --- summarize ---------------------------------------------------------------------------------

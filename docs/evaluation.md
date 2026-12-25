@@ -303,7 +303,7 @@ country code (`country_iso3`), except where a country hosted two different ralli
 |---|---|---|
 | `FIN-arctic` | 2021 Arctic Rally Finland (170) | Rally Finland |
 | `ITA-monza` | 2020 and 2021 ACI Rally Monza (148, 189) | Rally Italia Sardegna |
-| `ESP-canarias` | 2025 and 2026 Rally Islas Canarias (538, 639) | Rally Catalunya |
+| `ESP-canarias` | 2025, 2026 and 2027 Rally Islas Canarias (538, 639, 702) | Rally Catalunya |
 
 A new rally in a country that already has one needs an entry there. A missing or blank country
 gives no key.
@@ -334,6 +334,8 @@ uv run wrc backtest                    # same as --suite baselines
 uv run wrc backtest --suite baselines
 uv run wrc backtest --suite features   # mode A feature experiment log, validation events only
 uv run wrc backtest --suite models     # the tuned models on all events, holdout included
+uv run wrc backtest --suite mode-b-features  # mode B feature experiment log, validation events only
+uv run wrc backtest --workers 4        # any suite: the same files, spread over 4 processes
 ```
 
 The baselines suite needs the committed tables in `data/tables/`, takes about 40 seconds, writes the
@@ -361,6 +363,10 @@ of mode A for the periods `validation`, `holdout` and `all`, plus the paired dif
 `championship` baseline per period) and `model_interpretation.csv` (feature importances) to
 `output/backtests/`. The baselines and the models come from one backtest, so they are scored on
 exactly the same events; the mode A baseline rows equal those of `backtest_baselines.csv`.
+
+**The `mode-b-features` suite** (phase 8) scores Ridge experiments on the mode B features at every
+cut-off, against the current order and on the validation events only; see
+[mode_b.md](mode_b.md#protocol).
 
 **`backtest_baselines.csv`**: one row per model and event (mode A) or per model, event and cut-off
 (mode B).
@@ -393,6 +399,30 @@ Every cut-off counts once, so long rallies weigh more in mode B.
 rounded to 6 decimals and the files are written atomically with `\n` line endings. A rerun on the
 same data and code gives byte-identical files. That matters because `output/` is committed: a
 change in a score then shows up as a diff.
+
+### Parallel runs
+
+`run_backtest(..., workers=N)` (`--workers N` on `wrc backtest` and `wrc tune`) gives every
+predictor, so every (mode, model), its own task over all events and spreads the tasks over N
+processes (`joblib` with the `loky` backend, one BLAS/OpenMP thread per process). The workers return
+unsorted rows; one shared step sets the types, sorts and rounds, so the order and the format of the
+rows cannot depend on N. Tests compare 1 and 2 workers on small tables, for both modes and for the
+tuning file.
+
+Measured on 24 December 2026 on a Linux VM with 4 vCPUs, on the real tables (one run each; the tuning
+was repeated and gave the same times to within a second):
+
+| Command | 1 worker | 2 workers | 4 workers |
+|---|---:|---:|---:|
+| `wrc tune` | 221 s | 132 s | 102 s |
+| `wrc backtest` | 17.9 s | | 18.0 s |
+| `wrc backtest --suite features` | 17.1 s | | 12.9 s |
+
+The files were byte-identical for every number of workers. More workers pay off when there are many
+models to fit, as in the tuning (2.2 times as fast with 4). They do not for the baselines: about
+half of the time goes to loading the tables and replaying the stages, which stays in one process,
+and `current_order` over all cut-offs is one task that takes most of the rest. For the same reason a
+backtest of a single mode B model gains nothing; one of several candidates does.
 
 ## Baseline scores
 

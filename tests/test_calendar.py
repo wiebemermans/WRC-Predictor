@@ -99,6 +99,7 @@ def test_rally_key_override_wins_over_country():
     assert rally_key(189, "ITA") == "ITA-monza"
     assert rally_key(538, "ESP") == "ESP-canarias"
     assert rally_key(639, "ESP") == "ESP-canarias"
+    assert rally_key(702, "ESP") == "ESP-canarias"
     assert rally_key(170, None) == "FIN-arctic"
 
 

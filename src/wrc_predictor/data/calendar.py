@@ -145,6 +145,7 @@ RALLY_KEY_OVERRIDES: Mapping[int, str] = {
     189: "ITA-monza",  # 2021 ACI Rally Monza
     538: "ESP-canarias",  # 2025 Rally Islas Canarias, not Rally Catalunya
     639: "ESP-canarias",  # 2026 Rally Islas Canarias
+    702: "ESP-canarias",  # 2027 Rally Islas Canarias
 }
 
 

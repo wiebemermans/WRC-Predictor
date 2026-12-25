@@ -8,7 +8,7 @@ import pytest
 from event_builder import EventBuilder, frame
 
 from wrc_predictor.data import store
-from wrc_predictor.evaluation import model_selection
+from wrc_predictor.evaluation import backtest, model_selection
 from wrc_predictor.evaluation.backtest import (
     DECIMALS,
     PERIODS,
@@ -1259,3 +1259,38 @@ def test_the_comparison_needs_models_with_distinct_names(tables_dir, tmp_path):
     with pytest.raises(ValueError, match="not unique"):
         run_model_backtest(tables_dir, tmp_path, FIRST_SEASON, twin)
     assert not (tmp_path / "backtests").exists()
+
+
+# --- workers ----------------------------------------------------------------------------------
+
+
+def test_two_workers_write_the_identical_tuning_file(tables_dir, tuning, tmp_path):
+    _, folder = tuning
+    run_model_tuning(tables_dir, tmp_path, FIRST_SEASON, SMALL, workers=2)
+    written = tmp_path / "backtests" / TUNING_FILE
+    assert written.read_bytes() == (folder / TUNING_FILE).read_bytes()
+
+
+def test_two_workers_give_the_identical_feature_experiments(inputs):
+    config = FeatureConfig(groups=(BASE_GROUP, "entry_list"))
+    events = feature_event_frames(inputs, config, last_season=VALIDATION_LAST_SEASON)
+    one = run_feature_experiments(events, FIRST_SEASON, config)
+    two = run_feature_experiments(events, FIRST_SEASON, config, workers=2)
+    for expected, actual in zip(one, two, strict=True):
+        pd.testing.assert_frame_equal(actual, expected, check_exact=True)
+
+
+def test_every_library_function_passes_the_workers_on(tables_dir, tmp_path, monkeypatch):
+    seen = []
+
+    def spy(events, mode_a, mode_b, first_season, workers=1):
+        seen.append(workers)
+        return run_backtest(events, mode_a, mode_b, first_season)
+
+    monkeypatch.setattr(model_selection, "run_backtest", spy)
+    monkeypatch.setattr(backtest, "run_backtest", spy)
+    run_baseline_backtest(tables_dir, tmp_path, FIRST_SEASON, workers=3)
+    run_feature_backtest(tables_dir, tmp_path, FIRST_SEASON, workers=3)
+    run_model_tuning(tables_dir, tmp_path, FIRST_SEASON, SMALL[:1], workers=3)
+    run_model_backtest(tables_dir, tmp_path, FIRST_SEASON, {"ridge": SMALL[0]}, workers=3)
+    assert seen == [3] * 6  # the feature backtest runs three passes

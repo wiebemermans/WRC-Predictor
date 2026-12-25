@@ -8,7 +8,9 @@ behind wrc.com. Personal hobby project, built phase by phase, modelled on
 
 **Status:** phases 0-4 and 6 done. Phase 7 (mode A model) is done except part 3: switching
 `wrc predict` from the baselines to the model `ridge_a100_kept_h2` after Rallye Monte-Carlo 2027
-(checklist in `docs/model.md`, "Part 3: the checklist"; draft PR #14). Phase 5 is the Monte-Carlo go-live
+(checklist in `docs/model.md`, "Part 3: the checklist"; draft PR #14). Phase 8 (mode B model) is done
+except its live switch: the model `b_ridge_a10_core` beats the current order in the first quarter of
+the distance only (`docs/mode_b.md`). Phase 5 is the Monte-Carlo go-live
 (21-24 January 2027). Phase detail is in the roadmap. Keep this status line current.
 
 This file is the single source of working rules for LLMs (binding for every tool, not only
@@ -30,6 +32,9 @@ tick the boxes and update the phase's docs.
 - Comments only for non-obvious choices; update outdated documentation when behavior changes.
 - Everything is in English: documentation, docstrings, comments, error and log messages,
   identifiers (functions, variables, columns, file names) and test names.
+- Reply in the language of the user's message (English or Dutch); files stay English.
+- Balanced answers: the answer plus a brief explanation of the why.
+- Feedback on code and ideas: direct but constructive. Point out flaws and better approaches.
 
 ## Commands (run with `uv`, from the repo root; shell is PowerShell on Windows)
 
@@ -43,12 +48,13 @@ uv run wrc --help                # the CLI; details in docs/usage.md ("Commands"
 ```
 
 `wrc` commands: `version`, `fetch` (API -> `data/raw/` -> `data/tables/`), `backtest`
-(`--suite baselines|features|models`), `tune`, `explore`, `predict --next`, `evaluate`, `readme`.
+(`--suite baselines|features|models|mode-b-features`), `tune` (`--mode A|B`), `explore`,
+`predict --next`, `evaluate`, `readme`.
 Every `wrc` command reads `config/config.yaml` (`--config PATH` for another file). Library
 functions take explicit arguments; only the CLI reads the config.
 
 Python >= 3.13, Ruff line length 100, rules E/F/I/UP/B. Stack: `httpx`, `pydantic`,
-`pandas`/`pyarrow`, `scikit-learn`, `xgboost`, `typer`, `pytest`, `ruff`.
+`pandas`/`pyarrow`, `scikit-learn`, `xgboost`, `joblib`, `typer`, `pytest`, `ruff`.
 
 ## Python, tests and errors
 
@@ -59,6 +65,17 @@ Python >= 3.13, Ruff line length 100, rules E/F/I/UP/B. Stack: `httpx`, `pydanti
   explicitly, no silent defaults.
 - Run targeted tests while working and the full relevant suite before finishing; report honestly
   which checks were and were not run.
+
+## Orchestrating subagents
+
+A top model orchestrates; cheaper models run as subagents that do the work.
+
+- Give each subagent a numbered plan up front.
+- Before the first append, create `.progress/` if it does not exist.
+- Each subagent appends one line per milestone to `.progress/<name>.log` (step number plus what
+  just finished), so progress can be followed with `Get-Content .progress/<name>.log -Wait` on
+  PowerShell or `tail -f` on Unix-like shells.
+- Report the current step (e.g. 3/7), not a guessed percentage.
 
 ## Layout
 

@@ -44,7 +44,7 @@ the whole pipeline and, most importantly, how the API behaves during a live rall
 | 5 | Go live at Monte-Carlo | open | 21–24 January 2027 | – |
 | 6 | Exploring data | done | before Sweden (18 February) | [exploration.md](docs/exploration.md) |
 | 7 | Mode A model | done except part 3 | spring 2027 | [features.md](docs/features.md), [model.md](docs/model.md) |
-| 8 | Mode B model | open | spring/summer 2027 | – |
+| 8 | Mode B model | done except the live switch | spring/summer 2027 | [mode_b.md](docs/mode_b.md) |
 | 9 | Cleanup and release `v0.1.0` | open | summer break 2027 | – |
 | 10 | Extensions: odds and Elo | open | autumn 2027 | – |
 | 11 | Polish and release `v1.0.0` | open | after Saudi Arabia (28 November 2027) | – |
@@ -76,8 +76,9 @@ Their checklists and decisions are in the owning docs above.
 **Goal:** the first real rally, with baseline predictions, and finding out what the live API
 does differently.
 
-- [ ] Before the rally: check the final 2027 sporting regulations (road order, a possible qualifying stage) and the 2027 entry list (does RC1 detection still work with WRC27 cars?), and that the 2027 drivers still match 2026 by `driver_key` (the API renumbers people per season; the championship baseline of round 1 depends on it)
-- [ ] Before the rally: decide how to get more runs during a rally. GitHub started only about three of the 24 hourly scheduled runs a day in December 2026, which leaves most stages without a mode B prediction; the options (the workflow restarts itself, an online cron service, or accept the gaps) are in [`docs/automation.md`](docs/automation.md#sparse-scheduled-runs-open-decision)
+- [x] Before the rally: checked the 2027 sporting regulations and what the API shows for 2027 (15 December 2026): the class is still RC1/Rally1 (kit cars included), no qualifying stage, road order mostly as before; details in [`docs/data_pipeline.md`](docs/data_pipeline.md#the-2027-season-checked-15-december-2026)
+- [ ] When the Monte-Carlo entry list is out (expected 4-8 January 2027): check that RC1 detection accepts the 2027 cars (WRC27 and kit cars) and that the 2027 drivers match earlier seasons by `driver_key` (the API renumbers people per season; the championship baseline of round 1 depends on it)
+- [x] Before the rally: decided how to get more runs during a rally (GitHub started only about three of the 24 hourly scheduled runs a day in December 2026). For Monte-Carlo the gaps are accepted and extra runs are started by hand; later a home server starts the runs via `workflow_dispatch`; see [`docs/automation.md`](docs/automation.md#sparse-scheduled-runs)
 - [ ] Follow the first runs; start manually if scheduled runs are dropped
 - [ ] Measure from the logs: when start lists are published, how fast a stage appears after the last car, whether times are provisional first
 - [ ] Fix what differs; if updates turn out to arrive only per day, mode B updates per leg instead of per stage
@@ -107,12 +108,13 @@ championship baseline.
 
 **Goal:** an in-rally model that tries to beat "the current order".
 
-- [ ] Features at cut-off k: current position, gap to leader and to the cars around, distance and stages remaining (from the itinerary), stage wins, recent pace (`Default` times only), splits, road position for the next leg, retired/rejoined at k, plus the mode A features
-- [ ] Leakage test: changing stage k+1 does not change the features at k
-- [ ] One model with `stages_completed` (or share of distance) as a feature first; one model per cut-off only if that clearly helps
-- [ ] Backtest per cut-off and per leg against the current-order baseline
-- [ ] Replace the mode B baseline in `wrc predict` by the chosen model
-- [ ] **Documentation updated:** features, results per cut-off and limitations in `docs/features.md` and `docs/model.md`.
+- [x] Parallel backtests first, as in F1-Predictor: a `workers` argument for `run_backtest` that splits the predictors over a process pool (each model's backtest is independent, XGBoost already runs with `n_jobs: 1`), exposed as a CLI option or config key for `wrc tune` and `wrc backtest`; a test that 1 and several workers give identical results, so `model_tuning.csv` does not change. Mode B backtests every cut-off, so this pays off here most
+- [x] Features at cut-off k: current position, gap to leader and to the cars around, share of the distance remaining (from the itinerary), stage wins, recent pace (`Default` times only), rejoined and stages missed, plus the order the mode A model predicted. Left out for now (decision of 25 December 2026): splits and the road position for the next leg
+- [x] Leakage test: changing stage k+1 does not change the features at k
+- [x] One model with the share of the distance as a feature: Ridge on the correction to the current order
+- [x] Backtest per cut-off against the current-order baseline, reported per quarter of the distance instead of per leg
+- [ ] Replace the mode B baseline in `wrc predict` by the chosen model, in the first quarter of the distance only; after part 3 of phase 7 (steps in [`docs/mode_b.md`](docs/mode_b.md#going-live))
+- [x] **Documentation updated:** features, results per quarter of the distance and limitations in [`docs/mode_b.md`](docs/mode_b.md).
 
 **Done when:** you know for which part of a rally the model adds something over the current order, and the automation uses it only there.
 
