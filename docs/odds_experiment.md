@@ -120,7 +120,8 @@ adopting it remains the owner's decision and nothing has changed in the live pre
 
 - **The gain is in the podium.** For the win the difference with the standing is small (0.0785
   against 0.0791), and on average the standing gives the actual winner a higher chance (0.192
-  against 0.169). The log loss of the model is still lower, so the standing is more often far off.
+  against 0.169). The log loss of the model is still lower, so the standing gives some winners a
+  much lower chance.
   No standard error was computed for the win or the log loss alone.
 - **The way `p` is set hardly matters.** At `T` 0.1439 the mean Brier is 0.1249 (`none`), 0.1242
   (`shared`) and 0.1241 (`driver`). The choice of `driver` over `shared` is noise.
@@ -172,7 +173,10 @@ candidate are in the CSV.
   rally has a clear favourite. One temperature serves both events.
 - **The highest podium chances are too high** (60-80%: 38 forecasts, half of them came true), on
   small numbers.
-- The reference `standing` is calibrated no better; its bins are in the CSV.
+- **Against `standing`** (mean gap between chance and observed share, weighted by the number of
+  forecasts, computed from the CSV): the candidate is better for the podium (0.041 against 0.060)
+  and worse for the win (0.034 against 0.026). This is no part of the rule. The bins of the
+  references are in the CSV.
 
 ### Limitations
 
