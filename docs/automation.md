@@ -115,10 +115,12 @@ No cut-off yet, so the prediction before the first stage.
   previous stage with times (for the first one: the mode A cars) must have a time. Penalty times do
   not count, as in the replay. While more than 2 of them lack one, the run does nothing
   (`waiting for the times of SS2: 5 of 11 running cars`), until 3 hours after the planned start of
-  that stage; then it predicts with what there is and logs a warning. A stage without a planned
-  start is not waited for. The limits are constants in `live.py`: cars that retire never get a
-  time, and on 1,292 of 1,294 completed stages of 2018-2023 at most 2 were lacking; 3 hours is far
-  more than the field needs for one stage (90 % of the next stages of a day start within it).
+  that stage; then it predicts with what there is and logs a warning. The incomplete stage is then
+  what the next one is measured against, and when 3 or more cars really retire on a stage, its
+  cut-off comes later or, if a newer stage is completed by then, is skipped. A stage without a
+  planned start is not waited for. The limits are constants in `live.py`: cars that retire never
+  get a time, and on 1,292 of 1,294 completed stages of 2018-2023 at most 2 were lacking; 3 hours
+  is far more than the field needs for one stage (90 % of the next stages of a day start within it).
 - One prediction per `stages_completed`, written once (`overwrite=False`): the file of a cut-off
   that exists is never touched.
 - **Only the newest cut-off.** If the highest saved `stages_completed` of this event is at least

@@ -795,3 +795,50 @@ def test_a_cancelled_stage_is_not_waited_for(tmp_path, tables_2027):
     after = CANCELLED_STAGE + 1
     assert done_at(after) < STAGE_DUE[CANCELLED_STAGE][1] + STAGE_TIMES_WAIT
     assert run.at(done_at(after)).action == "mode_b"
+
+
+def test_cars_that_retired_are_not_waited_for_on_the_next_stage(tmp_path, tables_2027):
+    run = run_until(tmp_path, tables_2027, 1)
+    retired = {CARS[number - 1].entry_id for number in (7, 8, 9)}
+    for stage in (2, 3):
+        path = stage_path(stage, "stagetimes")
+        rows = run.transport.rally.responses(done_at(stage))[path]
+        run.transport.overrides[path] = httpx.Response(
+            200, json=[row for row in rows if row["entryId"] not in retired]
+        )
+    assert run.at(done_at(2)).action == "nothing"
+    assert run.at(STAGE_DUE[2][1] + STAGE_TIMES_WAIT).action == "mode_b"
+    assert done_at(3) < STAGE_DUE[3][1] + STAGE_TIMES_WAIT
+    assert run.at(done_at(3)).action == "mode_b"
+
+
+@pytest.mark.parametrize("source", ["Rally2", "Assessed"])
+def test_a_penalty_time_does_not_count_as_a_driven_time(tmp_path, tables_2027, source):
+    run = run_until(tmp_path, tables_2027, 1)
+    path = stage_path(2, "stagetimes")
+    rows = run.transport.rally.responses(done_at(2))[path]
+    fastest = min(row["elapsedDurationMs"] for row in rows if row["elapsedDurationMs"])
+    penalised = {CARS[number - 1].entry_id for number in (7, 8, 9)}
+    run.transport.overrides[path] = httpx.Response(
+        200,
+        json=[
+            {**row, "elapsedDurationMs": fastest + 600_000, "source": source}
+            if row["entryId"] in penalised
+            else row
+            for row in rows
+        ],
+    )
+    decision = run.at(done_at(2))
+    assert decision.action == "nothing"
+    assert "waiting for the times of SS2: 7 of 10 running cars" in decision.message
+
+
+def test_a_partial_stage_after_one_without_times_is_waited_for(tmp_path, tables_2027):
+    run = run_until(tmp_path, tables_2027, 2)
+    publish_only(run, 3, done_at(3), 0)
+    publish_only(run, 4, done_at(4), 5)
+    now = STAGE_DUE[3][1] + STAGE_TIMES_WAIT  # SS3 is given up, SS4 not yet
+    assert now < STAGE_DUE[4][1] + STAGE_TIMES_WAIT
+    decision = run.at(now)
+    assert decision.action == "nothing"
+    assert "waiting for the times of SS4: 5 of 10 running cars" in decision.message
