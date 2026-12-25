@@ -3,44 +3,52 @@
 `predict_next` walks over the rally with the clock, through the real client, fetch and parsing,
 from new year without a 2027 calendar to the finish; the stored event is then evaluated and put
 in a README. The variants cover what the walk does not meet: publications that are late or
-missing, and other class names.
+missing, and other class names. After that the faults of a live weekend: a failing API, half
+published answers, times corrected later and runs that GitHub did not start.
 """
 
 import json
 import logging
 import shutil
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
+import httpx
 import pytest
 from monte_carlo_2027 import (
     CANCELLED_STAGE,
     CARS,
+    ENTRIES_PATH,
     EVENT_ID,
     HISTORY_ORDER,
     INTERRUPTED_STAGE,
+    ITINERARY_ID,
+    ITINERARY_PATH,
     NON_STARTER,
     REJOINING_CAR,
     REJOINS_ON,
     RETIRED_CAR,
     RETIRED_ON,
     SEASON,
+    SHAKEDOWN_PATH,
     STAGES,
     STARTERS,
     STOPPED_ON,
     TIMED_STAGES,
+    Correction,
     MonteCarlo2027,
     RallyTransport,
     done_at,
     rally_client,
     running_at,
+    stage_path,
     utc,
     write_history_season,
 )
 
 from wrc_predictor.data import store
-from wrc_predictor.data.client import WrcClient
+from wrc_predictor.data.client import MAX_ATTEMPTS, WrcApiError, WrcClient
 from wrc_predictor.data.fetch import fetch_seasons, fetch_single_event
 from wrc_predictor.data.parse import looks_like_top_class
 from wrc_predictor.evaluation.history import evaluate_predictions, write_history
@@ -425,3 +433,230 @@ def test_no_recognised_class_fails_the_run(tmp_path, tables_2027, caplog):
         run.at(BEFORE_START)
     assert run.files() == []
     assert caplog.text.count("is not RC1") == len(STARTERS) + 1  # every car is named
+
+
+# --- A failing API -------------------------------------------------------------------------------
+
+FAULTY_PATHS = {
+    "entries": ENTRIES_PATH,
+    "itinerary": ITINERARY_PATH,
+    "stagetimes": stage_path(2, "stagetimes"),
+}
+FAULTS = {
+    "429": httpx.Response(429, headers={"Retry-After": "1"}),
+    "500": httpx.Response(500, json={"error": "Internal error"}),
+    "timeout": httpx.ReadTimeout("timed out"),
+}
+
+
+def output_bytes(run: Run) -> dict[str, bytes]:
+    """Every file under the output folder, temporary files included."""
+    return {
+        str(path.relative_to(run.output_dir)): path.read_bytes()
+        for path in run.output_dir.rglob("*")
+        if path.is_file()
+    }
+
+
+def run_after_the_first_stage(tmp_path: Path, template: Path) -> Run:
+    """A run with mode A and the mode B prediction after SS1 saved."""
+    run = new_run(tmp_path, template, MonteCarlo2027())
+    assert run.at(BEFORE_START).action == "mode_a"
+    assert run.at(done_at(1)).action == "mode_b"
+    return run
+
+
+@pytest.mark.parametrize("path", FAULTY_PATHS.values(), ids=FAULTY_PATHS)
+def test_a_passing_api_fault_is_retried_and_the_prediction_is_written(
+    tmp_path, tables_2027, path, caplog
+):
+    run = run_after_the_first_stage(tmp_path, tables_2027)
+    healthy = run.transport.rally.responses(done_at(2))[path]
+    run.transport.overrides[path] = [*FAULTS.values(), httpx.Response(200, json=healthy)]
+    with caplog.at_level(logging.WARNING, logger="wrc_predictor.data.client"):
+        assert run.at(done_at(2)).action == "mode_b"
+    assert run.transport.overrides[path] == []
+    for attempt, failure in enumerate(("HTTP 429", "HTTP 500", "ReadTimeout: timed out"), 1):
+        assert f"{failure} for " in caplog.text
+        assert f"(attempt {attempt}/{MAX_ATTEMPTS})" in caplog.text
+    assert run.payload(2)["cutoff"]["stage_code"] == "SS2"
+    assert len(run.payload(2)["predictions"]) == len(STARTERS)
+
+
+@pytest.mark.parametrize("fault", FAULTS.values(), ids=FAULTS)
+@pytest.mark.parametrize("path", FAULTY_PATHS.values(), ids=FAULTY_PATHS)
+def test_a_lasting_api_fault_fails_the_run_and_the_next_one_catches_up(
+    tmp_path, tables_2027, path, fault
+):
+    run = run_after_the_first_stage(tmp_path, tables_2027)
+    before = output_bytes(run)
+    run.transport.overrides[path] = fault
+    requests = len(run.transport.requests)
+    endpoint = path.split("__")[0].removesuffix(".json")
+    with pytest.raises(WrcApiError, match=rf"Failed after {MAX_ATTEMPTS} attempts: .*{endpoint}"):
+        run.at(done_at(2))
+    assert run.transport.requests[requests:].count(path) == MAX_ATTEMPTS
+    assert output_bytes(run) == before
+
+    del run.transport.overrides[path]
+    assert run.at(done_at(2)).action == "mode_b"
+    assert run.files() == ["2027-01-00.json", "2027-01-01.json", "2027-01-02.json"]
+
+
+# --- Half published answers ----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("path", "body"),
+    [
+        (ENTRIES_PATH, []),
+        (ITINERARY_PATH, {"itineraryId": ITINERARY_ID, "eventId": EVENT_ID, "itineraryLegs": []}),
+    ],
+    ids=["no entries", "no legs"],
+)
+def test_an_empty_entry_list_or_itinerary_waits(tmp_path, tables_2027, path, body):
+    run = new_run(tmp_path, tables_2027, MonteCarlo2027())
+    for now, action in ((BEFORE_START, "mode_a"), (done_at(1), "mode_b")):
+        before = output_bytes(run)
+        run.transport.overrides[path] = httpx.Response(200, json=body)
+        decision = run.at(now)
+        assert decision.action == "nothing"
+        assert "has no entry list yet" in decision.message
+        assert output_bytes(run) == before
+        del run.transport.overrides[path]
+        assert run.at(now).action == action
+    assert run.files() == ["2027-01-00.json", "2027-01-01.json"]
+
+
+@pytest.mark.parametrize(
+    ("stage", "message"),
+    [(1, "is final: the first stage has started"), (2, "latest prediction after 1 stage(s)")],
+)
+def test_a_completed_stage_without_stage_times_is_not_predicted(
+    tmp_path, tables_2027, stage, message, caplog
+):
+    run = new_run(tmp_path, tables_2027, MonteCarlo2027())
+    run.at(BEFORE_START)
+    if stage > 1:
+        run.at(done_at(stage - 1))
+    before = output_bytes(run)
+    path = stage_path(stage, "stagetimes")
+    run.transport.overrides[path] = httpx.Response(200, json=[])
+    with caplog.at_level(logging.WARNING, logger="wrc_predictor.live"):
+        decision = run.at(done_at(stage))
+    assert decision.action == "nothing"
+    assert message in decision.message
+    assert f"completed stage(s) without stage times: {7000 + stage}" in caplog.text
+    assert output_bytes(run) == before
+
+    del run.transport.overrides[path]
+    assert run.at(done_at(stage)).action == "mode_b"
+    assert run.payload(stage)["cutoff"]["stage_code"] == f"SS{stage}"
+
+
+@pytest.mark.parametrize(
+    "body",
+    ["", {"startListId": 2001, "publishedStatus": "Published", "startListItems": []}],
+    ids=["empty string", "no cars"],
+)
+def test_an_unusable_start_list_predicts_every_entry_until_it_is_there(
+    tmp_path, tables_2027, body, caplog
+):
+    run = new_run(tmp_path, tables_2027, MonteCarlo2027())
+    path = f"events/{EVENT_ID}/startLists/2001.json"
+    run.transport.overrides[path] = httpx.Response(200, json=body)
+    with caplog.at_level(logging.WARNING, logger="wrc_predictor.live"):
+        assert run.at(BEFORE_START).action == "mode_a"
+    assert "no start list for leg(s) 1" in caplog.text
+    assert run.payload(0)["inputs"]["start_list"] is None
+    assert NON_STARTER in car_numbers(run.payload(0))
+
+    del run.transport.overrides[path]
+    assert run.at(BEFORE_START).action == "mode_a"
+    assert run.payload(0)["inputs"]["start_list"] == "Published"
+    assert sorted(car_numbers(run.payload(0))) == sorted(STARTERS)
+
+
+def test_an_empty_shakedown_is_filled_in_by_a_later_run(tmp_path, tables_2027, caplog):
+    run = new_run(tmp_path, tables_2027, MonteCarlo2027())
+    run.transport.overrides[SHAKEDOWN_PATH] = httpx.Response(200, json=[])
+    with caplog.at_level(logging.WARNING, logger="wrc_predictor.live"):
+        assert run.at(BEFORE_START).action == "mode_a"
+    assert "no shakedown times" in caplog.text
+    assert run.payload(0)["inputs"]["shakedown_cars"] == 0
+
+    del run.transport.overrides[SHAKEDOWN_PATH]
+    assert run.at(BEFORE_START).action == "mode_a"
+    assert run.payload(0)["inputs"]["shakedown_cars"] == len(STARTERS)
+
+
+# --- Times that change later ---------------------------------------------------------------------
+
+
+def test_a_correction_leaves_the_written_file_and_counts_in_the_next_one(tmp_path, tables_2027):
+    corrected_at = done_at(2) + timedelta(minutes=10)
+    rally = MonteCarlo2027(corrections=(Correction(2, 1, 60_000, corrected_at),))
+    run = new_run(tmp_path, tables_2027, rally)
+    run.at(BEFORE_START)
+    run.at(done_at(2))
+    before = output_bytes(run)
+
+    decision = run.at(corrected_at)  # before SS3: the correction alone is no news
+    assert decision.action == "nothing"
+    assert "latest prediction after 2 stage(s)" in decision.message
+    assert output_bytes(run) == before
+
+    assert run.at(done_at(3)).action == "mode_b"
+    for name, body in before.items():
+        if name.endswith(("-00.json", "-02.json")):
+            assert output_bytes(run)[name] == body
+    old, new = row_of(run.payload(2), 1), row_of(run.payload(3), 1)
+    third = MonteCarlo2027().responses(done_at(3))[stage_path(3, "stagetimes")]
+    stage_3 = next(r["elapsedDurationMs"] for r in third if r["entryId"] == CARS[0].entry_id)
+    assert new["total_ms"] == old["total_ms"] + stage_3 + 60_000
+    assert new["current_position"] > old["current_position"]
+
+
+# --- Runs that GitHub did not start --------------------------------------------------------------
+
+# About what GitHub started in December 2026 (docs/automation.md, "Sparse scheduled runs").
+SPARSE_RUNS = [utc(2027, 1, day, hour, 30) for day in (20, 21, 22, 23, 24) for hour in (2, 11, 20)]
+
+
+def test_three_runs_a_day_predict_only_the_newest_stage(tmp_path, tables_2027, caplog):
+    run = new_run(tmp_path, tables_2027, MonteCarlo2027())
+    with caplog.at_level(logging.WARNING, logger="wrc_predictor.live"):
+        written = [run.at(now) for now in SPARSE_RUNS]
+    counts = [0, 0, 1, 2, 4, 7, 9, 12, 14, 15]
+    assert [d.path.name for d in written if d.path] == [f"2027-01-{n:02d}.json" for n in counts]
+    assert run.files() == [f"2027-01-{n:02d}.json" for n in sorted(set(counts))]
+    assert run.payload(4)["cutoff"]["stage_code"] == "SS4"
+    assert run.payload(7)["cutoff"]["stage_code"] == "SS8"
+    assert "no mode A" not in caplog.text
+
+
+def test_a_missed_mode_a_is_reported_once(tmp_path, tables_2027, caplog):
+    run = new_run(tmp_path, tables_2027, MonteCarlo2027())
+    with caplog.at_level(logging.WARNING, logger="wrc_predictor.live"):
+        actions = [run.at(now).action for now in (done_at(2), done_at(2), done_at(3), done_at(4))]
+    assert actions == ["mode_b", "nothing", "mode_b", "mode_b"]
+    assert caplog.text.count("no mode A before the first completed stage; skipped") == 1
+    assert run.files() == ["2027-01-02.json", "2027-01-03.json", "2027-01-04.json"]
+
+
+def test_a_first_run_after_the_finish_predicts_only_the_end(tmp_path, tables_2027, caplog):
+    run = new_run(tmp_path, tables_2027, MonteCarlo2027())
+    with caplog.at_level(logging.WARNING, logger="wrc_predictor.live"):
+        assert run.at(utc(2027, 1, 25, 23, 30)).action == "mode_b"
+        assert run.at(utc(2027, 1, 25, 23, 45)).action == "nothing"
+    assert caplog.text.count("no mode A before the first completed stage; skipped") == 1
+    assert run.files() == [f"2027-01-{len(TIMED_STAGES):02d}.json"]
+
+
+def test_a_first_run_after_the_event_is_final_predicts_nothing(tmp_path, tables_2027):
+    run = new_run(tmp_path, tables_2027, MonteCarlo2027())
+    decision = run.at(utc(2027, 1, 26))
+    assert decision.action == "nothing"
+    assert "next event is Rally Sweden (2027, round 2)" in decision.message
+    assert run.transport.requests == []
+    assert run.files() == []
