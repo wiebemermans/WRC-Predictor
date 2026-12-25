@@ -23,7 +23,7 @@ record for measuring the live behaviour of the API (phase 5).
 import logging
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pandas as pd
@@ -34,8 +34,9 @@ from wrc_predictor.data.fetch import EventData, fetch_event
 from wrc_predictor.data.parse import looks_like_top_class
 from wrc_predictor.data.store import read_calendar
 from wrc_predictor.evaluation.backtest import load_event_frames
-from wrc_predictor.evaluation.replay import ordered_stages
+from wrc_predictor.evaluation.replay import MISSED, classify_times, ordered_stages
 from wrc_predictor.models.predict import (
+    mode_a_car_set,
     predict_mode_a,
     predict_mode_b,
     prediction_path,
@@ -47,6 +48,12 @@ from wrc_predictor.output import read_json
 log = logging.getLogger(__name__)
 
 COMPLETED_STAGE_STATUSES = ("Completed", "Interrupted")
+# Cars that retire on a stage never get a time: on 1,292 of 1,294 completed stages of 2018-2023 at
+# most 2 cars of the previous stage have none.
+MAX_MISSING_TIMES = 2
+# After the planned start of a stage: far more than the field needs to drive it (90 % of the next
+# stages of a day start within this time), and then missing times are no longer waited for.
+STAGE_TIMES_WAIT = timedelta(hours=3)
 
 
 class PredictionError(ValueError):
@@ -88,6 +95,29 @@ def stages_completed(tables: Mapping[str, pd.DataFrame], k: int) -> int:
     stages = ordered_stages(tables["stages"])
     up_to_k = set(stages.loc[stages["stage_index"] <= k, "stage_id"])
     return len(up_to_k & set(_rc1_times(tables)["stage_id"]))
+
+
+def _incomplete_stages(tables: Mapping[str, pd.DataFrame], k: int) -> list[tuple]:
+    """`(stage row, cars with a time, cars expected)` of the stage `k` if too many cars lack one.
+
+    Expected are the cars that ran on the previous stage with times (on the first one: the cars
+    mode A predicts). A penalty time does not count, as in the replay.
+    """
+    stages = ordered_stages(tables["stages"])
+    info = stages[["stage_id", "status"]].rename(columns={"status": "stage_status"})
+    times = _rc1_times(tables).merge(info, on="stage_id")
+    ran = times[classify_times(times) != MISSED].groupby("stage_id")["entry_id"].agg(set)
+    expected = set(mode_a_car_set(tables))
+    found = []
+    up_to_k = stages[(stages["stage_index"] <= k) & (stages["status"] != "Cancelled")]
+    for stage in up_to_k.itertuples():
+        have = ran.get(stage.stage_id, set())
+        missing = len(expected - have)
+        if missing > MAX_MISSING_TIMES and stage.stage_index == k:
+            found.append((stage, len(expected) - missing, len(expected)))
+        if have:
+            expected = have
+    return found
 
 
 def _plural(count: int, noun: str) -> str:
@@ -337,6 +367,21 @@ def predict_next(
         return Decision(
             "nothing",
             f"Nothing to do: no new completed stage; latest prediction after {latest} stage(s)",
+        )
+    for stage, have, expected in _incomplete_stages(data.tables, k):
+        due = stage.first_car_due_utc
+        if pd.notna(due) and now < due + STAGE_TIMES_WAIT:
+            return Decision(
+                "nothing",
+                f"Nothing to do: waiting for the times of {stage.code}: "
+                f"{have} of {expected} running cars",
+            )
+        log.warning(
+            "%s: %s has times of %d of %d running cars; predicting anyway",
+            label,
+            stage.code,
+            have,
+            expected,
         )
     if not saved:
         # Logged once: after this run the event has a prediction, so later runs stay quiet.

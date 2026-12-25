@@ -32,6 +32,7 @@ from monte_carlo_2027 import (
     RETIRED_ON,
     SEASON,
     SHAKEDOWN_PATH,
+    STAGE_DUE,
     STAGES,
     STARTERS,
     STOPPED_ON,
@@ -52,7 +53,12 @@ from wrc_predictor.data.client import MAX_ATTEMPTS, WrcApiError, WrcClient
 from wrc_predictor.data.fetch import fetch_seasons, fetch_single_event
 from wrc_predictor.data.parse import looks_like_top_class
 from wrc_predictor.evaluation.history import evaluate_predictions, write_history
-from wrc_predictor.live import Decision, PredictionError, predict_next
+from wrc_predictor.live import (
+    STAGE_TIMES_WAIT,
+    Decision,
+    PredictionError,
+    predict_next,
+)
 from wrc_predictor.models.predict import prediction_path, predictions_dir, saved_predictions
 from wrc_predictor.output import read_json
 from wrc_predictor.readme import (
@@ -696,3 +702,76 @@ def test_mode_a_follows_a_withdrawn_car_and_a_new_start_list(tmp_path, tables_20
     )
     assert run.at(BEFORE_START + timedelta(hours=1)).action == "mode_a"
     assert sorted(car_numbers(run.payload(0))) == [car for car in STARTERS if car != 2]
+
+
+# --- Stage times that are not complete yet -------------------------------------------------------
+
+
+def publish_only(run: Run, stage: int, now: datetime, cars: int) -> None:
+    """From now on the API gives the stage times of the first `cars` rows of the stage only."""
+    path = stage_path(stage, "stagetimes")
+    rows = run.transport.rally.responses(now)[path]
+    run.transport.overrides[path] = httpx.Response(200, json=rows[:cars])
+
+
+def run_until(tmp_path: Path, template: Path, last_stage: int) -> Run:
+    """Mode A and a mode B after every stage up to `last_stage`."""
+    run = new_run(tmp_path, template, MonteCarlo2027())
+    run.at(BEFORE_START)
+    for number in range(1, last_stage + 1):
+        run.at(done_at(number))
+    return run
+
+
+@pytest.mark.parametrize("stage", [1, 2])
+def test_a_completed_stage_with_some_of_the_times_is_waited_for(tmp_path, tables_2027, stage):
+    run = run_until(tmp_path, tables_2027, stage - 1)
+    before = output_bytes(run)
+    publish_only(run, stage, done_at(stage), 5)
+
+    decision = run.at(done_at(stage))
+    assert decision.action == "nothing"
+    assert decision.message == (
+        f"Nothing to do: waiting for the times of SS{stage}: 5 of {len(STARTERS)} running cars"
+    )
+    assert output_bytes(run) == before
+
+    del run.transport.overrides[stage_path(stage, "stagetimes")]
+    assert run.at(done_at(stage)).action == "mode_b"
+    assert all(row["running"] for row in run.payload(stage)["predictions"])
+    assert len(run.payload(stage)["predictions"]) == len(STARTERS)
+
+
+def test_an_incomplete_stage_is_predicted_after_the_wait(tmp_path, tables_2027, caplog):
+    run = run_until(tmp_path, tables_2027, 1)
+    publish_only(run, 2, done_at(2), 5)
+    deadline = STAGE_DUE[2][1] + STAGE_TIMES_WAIT
+    assert run.at(deadline - timedelta(seconds=1)).action == "nothing"
+    with caplog.at_level(logging.WARNING, logger="wrc_predictor.live"):
+        assert run.at(deadline).action == "mode_b"
+    assert "SS2 has times of 5 of 10 running cars" in caplog.text
+    assert sum(row["running"] for row in run.payload(2)["predictions"]) == 5
+
+
+@pytest.mark.parametrize(("missing", "action"), [(2, "mode_b"), (3, "nothing")])
+def test_a_few_cars_without_a_time_do_not_hold_back(tmp_path, tables_2027, missing, action):
+    run = run_until(tmp_path, tables_2027, 1)
+    publish_only(run, 2, done_at(2), len(STARTERS) - missing)
+    assert run.at(done_at(2)).action == action
+
+
+def test_an_interrupted_stage_waits_for_its_notional_times(tmp_path, tables_2027):
+    run = run_until(tmp_path, tables_2027, INTERRUPTED_STAGE - 1)
+    publish_only(run, INTERRUPTED_STAGE, done_at(INTERRUPTED_STAGE), 2)  # cars that drove it
+    decision = run.at(done_at(INTERRUPTED_STAGE))
+    assert decision.action == "nothing"
+    assert f"waiting for the times of SS{INTERRUPTED_STAGE}: 2 of" in decision.message
+    deadline = STAGE_DUE[INTERRUPTED_STAGE][1] + STAGE_TIMES_WAIT
+    assert run.at(deadline).action == "mode_b"
+
+
+def test_a_cancelled_stage_is_not_waited_for(tmp_path, tables_2027):
+    run = run_until(tmp_path, tables_2027, CANCELLED_STAGE)
+    after = CANCELLED_STAGE + 1
+    assert done_at(after) < STAGE_DUE[CANCELLED_STAGE][1] + STAGE_TIMES_WAIT
+    assert run.at(done_at(after)).action == "mode_b"
