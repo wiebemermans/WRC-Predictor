@@ -448,7 +448,7 @@ predicted by the model. Branch `feat/mode-a-live-model`.
   Same code path as the backtest, so a live prediction equals the backtest prediction of the same
   event when the first leg's start list holds exactly the cars that start (the share and rank
   features are relative to the field). Checked on the stored data: the same order for all 40
-  events of 2024-2026.
+  events of 2024-2026 (checked again on 25 December 2026, after merging the mode B model).
 - [x] `live.py::_mode_a_history` returns those cars (a superset of the mode A frames, so the
   baselines keep working, with byte-identical payloads).
 - [x] **History guard** (from the leakage review): with the model, mode A is refused
@@ -489,7 +489,9 @@ predicted by the model. Branch `feat/mode-a-live-model`.
 
 **Then switch and document:**
 
-- [ ] Set `predict.mode_a_model: model` in `config/config.yaml`.
+- [ ] Set `predict.mode_a_model: model` in `config/config.yaml`. In the same commit, update
+  `tests/test_config.py::test_committed_config_loads_with_defaults`: it expects the committed
+  `predict` section to equal the defaults.
 - [ ] `docs/usage.md` (the `model` block of a prediction file, `kind: "model"`, the allowed values
   of `mode_a_model`), `docs/automation.md` (what mode A runs, the run time), the README text,
   this section (status: done, with the date and the first rally on the model), the CLAUDE.md
