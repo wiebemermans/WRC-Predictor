@@ -1,5 +1,7 @@
 """The odds experiment, on synthetic events."""
 
+import runpy
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -7,6 +9,7 @@ import pandas as pd
 import pytest
 from test_model_selection import write_tables
 
+from wrc_predictor import paths
 from wrc_predictor.evaluation import odds_experiment
 from wrc_predictor.evaluation.odds_experiment import (
     ADOPT,
@@ -289,3 +292,15 @@ def test_experiment_file_and_wiring(
     assert set(bins["forecast"]) == {chosen["forecast"].iloc[0], REFERENCE, EQUAL}
     cars = bins.groupby(["forecast", "event"])["forecasts"].sum()
     assert cars.nunique() == 1
+
+
+def test_run_as_a_module(
+    tables: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> None:
+    monkeypatch.setattr(paths, "TABLES_DIR", tables)
+    monkeypatch.setattr(paths, "OUTPUT_DIR", tmp_path)
+    monkeypatch.delitem(sys.modules, odds_experiment.__name__)
+    runpy.run_module(odds_experiment.__name__, run_name="__main__")
+    assert (tmp_path / "backtests" / "odds_experiment.csv").exists()
+    printed = capsys.readouterr().out
+    assert REFERENCE in printed and "calibration" not in printed
