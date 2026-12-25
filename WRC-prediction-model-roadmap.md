@@ -44,7 +44,7 @@ the whole pipeline and, most importantly, how the API behaves during a live rall
 | 5 | Go live at Monte-Carlo | open | 21–24 January 2027 | – |
 | 6 | Exploring data | done | before Sweden (18 February) | [exploration.md](docs/exploration.md) |
 | 7 | Mode A model | done except part 3 | spring 2027 | [features.md](docs/features.md), [model.md](docs/model.md) |
-| 8 | Mode B model | open | spring/summer 2027 | – |
+| 8 | Mode B model | done except the live switch | spring/summer 2027 | [mode_b.md](docs/mode_b.md) |
 | 9 | Cleanup and release `v0.1.0` | open | summer break 2027 | – |
 | 10 | Extensions: odds and Elo | open | autumn 2027 | – |
 | 11 | Polish and release `v1.0.0` | open | after Saudi Arabia (28 November 2027) | – |
@@ -109,12 +109,12 @@ championship baseline.
 **Goal:** an in-rally model that tries to beat "the current order".
 
 - [x] Parallel backtests first, as in F1-Predictor: a `workers` argument for `run_backtest` that splits the predictors over a process pool (each model's backtest is independent, XGBoost already runs with `n_jobs: 1`), exposed as a CLI option or config key for `wrc tune` and `wrc backtest`; a test that 1 and several workers give identical results, so `model_tuning.csv` does not change. Mode B backtests every cut-off, so this pays off here most
-- [ ] Features at cut-off k: current position, gap to leader and to the cars around, distance and stages remaining (from the itinerary), stage wins, recent pace (`Default` times only), splits, road position for the next leg, retired/rejoined at k, plus the mode A features
-- [ ] Leakage test: changing stage k+1 does not change the features at k
-- [ ] One model with `stages_completed` (or share of distance) as a feature first; one model per cut-off only if that clearly helps
-- [ ] Backtest per cut-off and per leg against the current-order baseline
-- [ ] Replace the mode B baseline in `wrc predict` by the chosen model
-- [ ] **Documentation updated:** features, results per cut-off and limitations in `docs/features.md` and `docs/model.md`.
+- [x] Features at cut-off k: current position, gap to leader and to the cars around, share of the distance remaining (from the itinerary), stage wins, recent pace (`Default` times only), rejoined and stages missed, plus the order the mode A model predicted. Left out for now (decision of 25 December 2026): splits and the road position for the next leg
+- [x] Leakage test: changing stage k+1 does not change the features at k
+- [x] One model with the share of the distance as a feature: Ridge on the correction to the current order
+- [x] Backtest per cut-off against the current-order baseline, reported per quarter of the distance instead of per leg
+- [ ] Replace the mode B baseline in `wrc predict` by the chosen model, in the first quarter of the distance only; after part 3 of phase 7 (steps in [`docs/mode_b.md`](docs/mode_b.md#going-live))
+- [x] **Documentation updated:** features, results per quarter of the distance and limitations in [`docs/mode_b.md`](docs/mode_b.md).
 
 **Done when:** you know for which part of a rally the model adds something over the current order, and the automation uses it only there.
 

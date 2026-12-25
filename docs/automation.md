@@ -10,8 +10,8 @@ commits what changed to `main`. All computation happens in GitHub Actions; the r
 `output/`, the parquet tables in `data/tables/` and two blocks in `README.md`. The predictions come
 from the baselines: mode A uses the championship baseline until part 3 of phase 7 (the switch to the
 model, after Rallye Monte-Carlo 2027, see [model.md](model.md#the-live-switch)), mode B the
-`current_order` baseline until phase 8. How to read the files is in [usage.md](usage.md); the
-settings of the decision logic are in [usage.md](usage.md#configuration-configconfigyaml). How the
+`current_order` baseline until its model goes live ([mode_b.md](mode_b.md#going-live)). How to read
+the files is in [usage.md](usage.md); the settings of the decision logic are in [usage.md](usage.md#configuration-configconfigyaml). How the
 live API behaves during a rally is not measured yet (phase 5), see
 [Points of attention](#points-of-attention).
 
