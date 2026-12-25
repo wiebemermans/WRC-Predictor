@@ -60,7 +60,7 @@ from wrc_predictor.evaluation.backtest import (
     summarize,
     write_csv,
 )
-from wrc_predictor.evaluation.compare import paired_differences
+from wrc_predictor.evaluation.compare import paired_differences, paired_event_differences
 from wrc_predictor.evaluation.frames import MODE_A_COLUMNS
 from wrc_predictor.features.build import (
     BASE_GROUP,
@@ -664,12 +664,14 @@ def _tuning_table(
 def _paired_to_best(results: pd.DataFrame, best: str, models: Sequence[str]) -> pd.DataFrame:
     """The paired position score difference of `models` to `best` (model minus best) and its SE.
 
-    The per-event differences come from `paired_differences` with `best` as the reference, so the
+    `results` has one row per model and event. The per-event differences come from
+    `paired_event_differences` with `best` as the reference, so the
     standard error is the one of the comparison tables. The best itself has delta 0 and a missing
     SE. The frame is indexed by model.
     """
     part = results[results["model"].isin(models)]
-    paired = paired_differences(part, best).set_index("model")[["delta_score", "delta_score_se"]]
+    paired = paired_event_differences(part, best).set_index("model")
+    paired = paired[["delta_score", "delta_score_se"]]
     paired = paired.reindex(models)
     paired.loc[best] = [0.0, np.nan]
     return paired

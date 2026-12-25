@@ -1,13 +1,14 @@
 """Command line interface of the WRC predictor.
 
 `wrc fetch` fetches the data, `wrc backtest` runs a backtest suite on history (`baselines` by
-default, `features`, the feature experiment log on the validation events, or `models`, the
-comparison of the tuned models on all events), `wrc tune` tunes the mode A models on the validation
-events, `wrc explore` writes the data exploration, `wrc predict --next` predicts the next rally as
-far as the live data allows, `wrc evaluate` scores the saved predictions against the stored
-results and `wrc readme` updates the two automatic blocks in README.md. The last three are what
-the scheduled workflow runs. Every command reads `config/config.yaml` (or the file behind
-`--config`) and passes the settings as explicit arguments to the library functions.
+default, `features`, the mode A feature experiment log on the validation events, `models`, the
+comparison of the tuned models on all events, or `mode-b-features`, the mode B feature experiment
+log), `wrc tune` tunes the mode A or mode B models on the validation events, `wrc explore` writes
+the data exploration, `wrc predict --next` predicts the next rally as far as the live data allows,
+`wrc evaluate` scores the saved predictions against the stored results and `wrc readme` updates the
+two automatic blocks in README.md. The last three are what the scheduled workflow runs. Every
+command reads `config/config.yaml` (or the file behind `--config`) and passes the settings as
+explicit arguments to the library functions.
 """
 
 import logging
@@ -34,6 +35,10 @@ from wrc_predictor.data.fetch import (
 )
 from wrc_predictor.data.models import ApiShapeError
 from wrc_predictor.evaluation.backtest import run_baseline_backtest
+from wrc_predictor.evaluation.cutoff_selection import (
+    run_cutoff_feature_backtest,
+    run_cutoff_tuning,
+)
 from wrc_predictor.evaluation.history import evaluate_predictions, format_history, write_history
 from wrc_predictor.evaluation.model_selection import (
     family_bests,
@@ -46,6 +51,7 @@ from wrc_predictor.evaluation.model_selection import (
 )
 from wrc_predictor.exploration.run import EXPLORATION_FOLDER, run_exploration
 from wrc_predictor.live import PredictionError, predict_next
+from wrc_predictor.models.specs import ModelSpec
 from wrc_predictor.paths import CONFIG_PATH, README_PATH
 from wrc_predictor.readme import update_readme
 
@@ -149,14 +155,20 @@ def fetch(
 
 
 class Suite(StrEnum):
-    """What `wrc backtest` scores: the baselines, the mode A feature experiment log or the models.
-
-    The mode B model suites follow in phase 8.
-    """
+    """What `wrc backtest` scores: the baselines, a feature experiment log (mode A: `features`) or
+    the mode A models."""
 
     baselines = "baselines"
     features = "features"
     models = "models"
+    mode_b_features = "mode-b-features"
+
+
+class Mode(StrEnum):
+    """Which models `wrc tune` tunes: before the start (A) or after every stage (B)."""
+
+    A = "A"
+    B = "B"
 
 
 SUMMARY_COLUMNS_SHOWN = [
@@ -240,11 +252,44 @@ def _backtest_models(config: ProjectConfig, workers: int):
     return summary[MODEL_SUMMARY_COLUMNS_SHOWN]
 
 
+CUTOFF_FEATURE_COLUMNS_SHOWN = [
+    "experiment",
+    "part",
+    "events",
+    "position_score",
+    "delta_score_vs_base",
+    "delta_score_vs_base_se",
+    "delta_score_vs_current_order",
+    "delta_score_vs_current_order_se",
+    "decision",
+]
+
+
+def _mode_a_model(config: ProjectConfig) -> ModelSpec:
+    """The configured mode A model: its order before the first stage is a mode B feature."""
+    if not config.model.tuned:
+        _fail("config/config.yaml has no `model:` section; run `wrc tune` first")
+    return config.model.final_spec()
+
+
+def _backtest_mode_b_features(config: ProjectConfig, workers: int):
+    """Run the mode B feature experiment log (validation seasons only)."""
+    experiments = run_cutoff_feature_backtest(
+        config.paths.tables_path(),
+        config.paths.output_path(),
+        first_season=config.backtest.first_season,
+        mode_a=_mode_a_model(config),
+        workers=workers,
+    )
+    return experiments[CUTOFF_FEATURE_COLUMNS_SHOWN]
+
+
 # The functions are looked up when the command runs, so a test can replace the backtests.
 _SUITES = {
     Suite.baselines: _backtest_baselines,
     Suite.features: _backtest_features,
     Suite.models: _backtest_models,
+    Suite.mode_b_features: _backtest_mode_b_features,
 }
 
 
@@ -254,7 +299,7 @@ def backtest(
     suite: Annotated[Suite, typer.Option(help="What to backtest")] = Suite.baselines,
     workers: Workers = 1,
 ) -> None:
-    """Walk-forward backtest -> output/backtests/ (the features suite scores validation only; the
+    """Walk-forward backtest -> output/backtests/ (the feature suites score validation only; the
     models suite scores the holdout, so run it only after `wrc tune` and the committed config)."""
     config = _project(ctx)
     try:
@@ -309,14 +354,48 @@ def _family_best_lines(tuning, tuned: dict[str, str]) -> list[str]:
     return lines
 
 
-@app.command()
-def tune(ctx: typer.Context, workers: Workers = 1) -> None:
-    """Tune the mode A models on the validation events -> output/backtests/model_tuning.csv.
+def _tune_mode_b(config: ProjectConfig, workers: int) -> None:
+    """Tune the mode B models; print the family winners and where the final one may go live."""
+    try:
+        tuning, quarters = run_cutoff_tuning(
+            config.paths.tables_path(),
+            config.paths.output_path(),
+            first_season=config.backtest.first_season,
+            mode_a=_mode_a_model(config),
+            workers=workers,
+        )
+    except FileNotFoundError as error:
+        _fail(str(error))
+    except ValueError as error:
+        _fail(f"Tuning failed: {error}")
+    shown = ["model", "position_score", "delta_score_vs_current_order"]
+    shown += ["delta_score_vs_current_order_se", "final"]
+    winners = tuning.loc[tuning["selected"], shown]
+    typer.echo(winners.to_string(index=False, float_format=lambda v: f"{v:.3f}"))
+    typer.echo("")
+    typer.echo(quarters.to_string(index=False, float_format=lambda v: f"{v:.3f}"))
+    live = quarters.loc[quarters["live"], "part"].tolist()
+    typer.echo(f"Better than the current order by more than one SE: {', '.join(live) or 'nowhere'}")
 
-    Prints the winner of each family (the simplest model within one standard error of the family
-    best), the final family and the `model:` block for config.yaml.
+
+@app.command()
+def tune(
+    ctx: typer.Context,
+    mode: Annotated[Mode, typer.Option(help="The models to tune: mode A or mode B")] = Mode.A,
+    workers: Workers = 1,
+) -> None:
+    """Tune the models of one mode on the validation events -> output/backtests/.
+
+    Mode A (`model_tuning.csv`) prints the winner of each family (the simplest model within one
+    standard error of the family best), the final family and the `model:` block for config.yaml.
+    Mode B (`mode_b_tuning.csv`, `mode_b_quarters.csv`) prints the winners and the quarters of the
+    distance in which the final model beats the current order by more than one standard error.
     """
     config = _project(ctx)
+    if mode is Mode.B:
+        log.info("Tuning the mode B models; this takes a while")
+        _tune_mode_b(config, workers)
+        return
     log.info("Tuning the mode A models; this takes a while")
     try:
         tuning = run_model_tuning(
