@@ -305,6 +305,9 @@ tables](./data_schema.md#deliberately-not-resolved-in-the-tables).
   (2018 Catalunya with group "R5", 2022 Portugal and Catalunya with group "WRC"); the API classes
   them so and the tables keep it. A final event with entries and no RC1 entry is a
   `DataQualityError`; every stored event 2018–2026 has 8–16 RC1 entries.
+  The live run also warns, per car, about an entry that is not RC1 but has a group or class that
+  looks like the top class (Rally1, WRC27, WRC1 or a kit, `parse.looks_like_top_class`); the car
+  stays out of the prediction.
 - **Start lists are per leg.** `startListId` sits on each itinerary leg. A start list is missing
   when the leg has `startListId: null`, or when the start list endpoint returns something that is
   not an object (an empty string, as for 2018 Sweden leg 4). In 2018–2026 one or two legs have no

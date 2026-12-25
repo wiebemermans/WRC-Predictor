@@ -31,6 +31,7 @@ import pandas as pd
 from wrc_predictor.data.calendar import is_final, next_event, prediction_window
 from wrc_predictor.data.client import WrcClient
 from wrc_predictor.data.fetch import EventData, fetch_event
+from wrc_predictor.data.parse import looks_like_top_class
 from wrc_predictor.data.store import read_calendar
 from wrc_predictor.evaluation.backtest import load_event_frames
 from wrc_predictor.evaluation.replay import ordered_stages
@@ -155,6 +156,22 @@ def _log_observations(
         "Live RC1 entry statuses (only logged): %s",
         ", ".join(f"{name} {count}" for name, count in statuses.items()) or "no RC1 entries",
     )
+
+
+def _warn_about_missed_top_class(label: str, entries: pd.DataFrame) -> None:
+    """A car `is_rc1` leaves out whose class looks like the top class: probably a new label."""
+    for entry in entries[~entries["is_rc1"]].itertuples():
+        if looks_like_top_class(entry.group_name, entry.class_name):
+            log.warning(
+                "%s: car %s (%s %s) is not RC1 but looks like Rally1/WRC27 (group %r, class %r); "
+                "it is left out of the prediction, check the RC1 detection",
+                label,
+                entry.car_number,
+                entry.driver_first_name,
+                entry.driver_last_name,
+                entry.group_name,
+                entry.class_name,
+            )
 
 
 def _warn_about_stale_standings(calendar: pd.DataFrame, now: datetime) -> None:
@@ -284,6 +301,7 @@ def predict_next(
         return Decision("nothing", f"Nothing to do: {label} is final; `wrc fetch` stores it")
     if data.empty or data.tables["entries"].empty:
         return Decision("nothing", f"Nothing to do: {label} has no entry list yet")
+    _warn_about_missed_top_class(label, data.tables["entries"])
     if not data.tables["entries"]["is_rc1"].any():
         raise PredictionError(
             f"{label} has entries but no RC1 entry: the RC1 detection probably needs an update "

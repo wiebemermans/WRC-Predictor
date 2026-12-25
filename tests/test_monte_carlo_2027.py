@@ -6,6 +6,7 @@ in a README. The variants cover what the walk does not meet: publications that a
 missing, and other class names.
 """
 
+import json
 import logging
 import shutil
 from dataclasses import dataclass
@@ -41,6 +42,7 @@ from monte_carlo_2027 import (
 from wrc_predictor.data import store
 from wrc_predictor.data.client import WrcClient
 from wrc_predictor.data.fetch import fetch_seasons, fetch_single_event
+from wrc_predictor.data.parse import looks_like_top_class
 from wrc_predictor.evaluation.history import evaluate_predictions, write_history
 from wrc_predictor.live import Decision, PredictionError, predict_next
 from wrc_predictor.models.predict import prediction_path, predictions_dir, saved_predictions
@@ -361,9 +363,65 @@ def test_all_cars_labelled_rc1_are_predicted(walk):
     assert {CARS[number - 1].kind for number in numbers} == {"wrc27", "kit"}
 
 
-def test_no_recognised_class_fails_the_run(tmp_path, tables_2027):
+def test_kit_cars_under_another_class_name_are_left_out_with_a_warning(
+    tmp_path, tables_2027, caplog
+):
+    rally = MonteCarlo2027(kit_classes=("Rally1", "Rally2-WRC-Kit"))
+    run = new_run(tmp_path, tables_2027, rally)
+    with caplog.at_level(logging.WARNING, logger="wrc_predictor.live"):
+        assert run.at(BEFORE_START).action == "mode_a"
+    assert sorted(car_numbers(run.payload(0))) == [1, 2, 3, 4, 5, 6]
+    warnings = [r.getMessage() for r in caplog.records if "is not RC1" in r.getMessage()]
+    assert len(warnings) == 5  # one per kit car on the entry list
+    assert (
+        "car 7 (Gaia NOBODY) is not RC1 but looks like Rally1/WRC27 "
+        "(group 'Rally1', class 'Rally2-WRC-Kit')" in warnings[0]
+    )
+
+
+@pytest.mark.parametrize(
+    "label",
+    ["Rally1", "RALLY 1", "Rally1 Kit", "Rally2 Kit", "Rally2-WRC-Kit", "WRC27", "WRC1", "RC1 Kit"],
+)
+def test_labels_that_look_like_the_top_class(label):
+    assert looks_like_top_class(label, None)
+    assert looks_like_top_class("Other", f"Other, {label}")
+
+
+@pytest.mark.parametrize(
+    "label",
+    ["WRC", "WRC2", "WRC3", "WRC2 Challenger", "RC2", "RC3", "RC4", "RC5", "RGT", "R3", "R5"]
+    + ["Rally2", "Rally3", "Rally4", "Rally4 / R2", "Rally5 / R1", "Rally10", "JRCar1", "NAT4"],
+)
+def test_existing_lower_classes_do_not_look_like_the_top_class(label):
+    assert not looks_like_top_class(label, label)
+
+
+def test_no_class_of_the_recorded_rally_warns_except_rally1():
+    api = Path(__file__).parent / "fixtures" / "api" / "events"
+    event = json.loads((api / "212.json").read_text(encoding="utf-8"))
+    names = {item["name"] for item in event["eventClasses"]}
+    assert {name for name in names if looks_like_top_class(None, name)} == {"Rally1"}
+    entries = json.loads((api / "212/rallies/238/entries.json").read_text(encoding="utf-8"))
+    others = [e for e in entries if e["group"]["name"] != "RC1"]
+    assert others
+    for entry in others:
+        assert not looks_like_top_class(
+            entry["group"]["name"], ", ".join(item["name"] for item in entry["eventClasses"])
+        )
+
+
+def test_the_normal_field_gives_no_class_warning(tmp_path, tables_2027, caplog):
+    run = new_run(tmp_path, tables_2027, MonteCarlo2027())
+    with caplog.at_level(logging.WARNING, logger="wrc_predictor.live"):
+        run.at(BEFORE_START)
+    assert "is not RC1" not in caplog.text
+
+
+def test_no_recognised_class_fails_the_run(tmp_path, tables_2027, caplog):
     label = ("Rally1", "WRC27")
     run = new_run(tmp_path, tables_2027, MonteCarlo2027(wrc27_classes=label, kit_classes=label))
     with pytest.raises(PredictionError, match="has entries but no RC1 entry"):
         run.at(BEFORE_START)
     assert run.files() == []
+    assert caplog.text.count("is not RC1") == len(STARTERS) + 1  # every car is named
