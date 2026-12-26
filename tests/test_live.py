@@ -496,6 +496,14 @@ def test_a_cancelled_stage_gives_a_prediction_with_fewer_stages_completed(world:
     assert read_json(world.path(2))["cutoff"]["stage_index"] == 3
 
 
+def test_a_stage_without_a_planned_start_is_not_waited_for(world: World, caplog):
+    times = {**drove(1), 2: {1: None, 2: None, 3: None}, **drove(3)}
+    world.data = event_data(live_tables(times=times, due=False))
+    with caplog.at_level(logging.WARNING):
+        assert world.run(AFTER_START).action == "mode_b"
+    assert "SS2 has times of 0 of 3 running cars" in caplog.text
+
+
 def test_a_prediction_file_of_another_event_stops_the_run(world: World):
     world.run(BEFORE_START)
     foreign = read_json(world.path(0))

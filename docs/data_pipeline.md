@@ -305,6 +305,9 @@ tables](./data_schema.md#deliberately-not-resolved-in-the-tables).
   (2018 Catalunya with group "R5", 2022 Portugal and Catalunya with group "WRC"); the API classes
   them so and the tables keep it. A final event with entries and no RC1 entry is a
   `DataQualityError`; every stored event 2018–2026 has 8–16 RC1 entries.
+  The live run also warns, per car, about an entry that is not RC1 but has a group or class that
+  looks like the top class (Rally1, WRC27, WRC1 or a kit, `parse.looks_like_top_class`); the car
+  stays out of the prediction.
 - **Start lists are per leg.** `startListId` sits on each itinerary leg. A start list is missing
   when the leg has `startListId: null`, or when the start list endpoint returns something that is
   not an object (an empty string, as for 2018 Sweden leg 4). In 2018–2026 one or two legs have no
@@ -357,10 +360,11 @@ tables](./data_schema.md#deliberately-not-resolved-in-the-tables).
   is one of `gravel`, `tarmac`, `snow`, `mixed` via `SURFACE_MAP` in `data/calendar.py`.
   `SURFACE_OVERRIDES` (per event id, wins over the map) fills in blanks and wrong values. An unknown
   non-blank value is logged and gives a missing surface; so does a blank one without override, and
-  the fetch then warns that the event needs an override. The overrides cover the 10 blank events and
-  Monte-Carlo 2024 and 2025 (the API says "Mixed"; Monte-Carlo counts as tarmac in this project,
-  like its other editions). Catalunya 2018 and 2019 and Chile 2019 are `mixed`. After changing the
-  map or the overrides, run `uv run wrc fetch --force` to rewrite the calendars from the cache.
+  the fetch then warns that the event needs an override. The overrides cover the 10 blank events of
+  2018 and 2020, Monte-Carlo 2027 (blank too) and Monte-Carlo 2024 and 2025 (the API says "Mixed";
+  Monte-Carlo counts as tarmac in this project, like its other editions). Catalunya 2018 and 2019
+  and Chile 2019 are `mixed`. After changing the map or the overrides, run `uv run wrc fetch
+  --force` to rewrite the calendars from the cache.
 - **Unknown event ids.** An unknown event id gives HTTP 500 with the body `{"error":"Request
   failed with status code 403"}`. The client recognises an upstream 4xx in the body, raises "not
   found" and does not retry. An unknown path gives a 404 HTML page, which is an error as well.
@@ -446,7 +450,7 @@ requests); the regulations and the field come from the sources named.
 - Season 2027 is listed (`seasonId` 50). The calendar has 15 rounds, event ids 698-712; round 1 is
   Rallye Monte-Carlo (event 698, rally 781, itinerary 1501), 21-24 January 2027. `SeasonDetail`
   and `parse_calendar` parse it without error.
-- `surfaces` is empty for all 2027 events. Rounds 4 (Croatia) and 11 (Rally US) have location
+- `surfaces` is empty for all 2027 events (Monte-Carlo, event 698, has an override). Rounds 4 (Croatia) and 11 (Rally US) have location
   "TBC". The slug of round 6 has a double dash (`2027-wrc--japan`).
 - Monte-Carlo 2027 has no entries yet (`entries.json` is `[]`), `eventClasses` is empty and the
   itinerary has no legs; the same holds for rounds 2 and 3. All 2027 events are `public: false`.

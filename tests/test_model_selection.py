@@ -105,11 +105,11 @@ def _synthetic_event(season: int, event_id: int, rng: np.random.Generator) -> Ev
     return builder
 
 
-def write_tables(tables_dir: Path) -> None:
-    """Seven seasons (2018-2024) of two events each, plus their calendars."""
+def write_tables(tables_dir: Path, seasons: range = SEASONS) -> None:
+    """Seven seasons (2018-2024 by default) of two events each, plus their calendars."""
     rng = np.random.default_rng(7)
     event_id = 0
-    for season in SEASONS:
+    for season in seasons:
         rows = []
         for round_, (month, country, surface) in enumerate(EVENT_PLAN, start=1):
             event_id += 1
@@ -881,6 +881,11 @@ def validation_results(inputs, specs):
     return run_backtest(frames, factories, {}, FIRST_SEASON)
 
 
+@pytest.fixture(scope="module")
+def small_results(inputs) -> pd.DataFrame:
+    return validation_results(inputs, SMALL)
+
+
 def test_tuning_has_the_columns_and_the_rows_in_order(tuning):
     table, _ = tuning
     assert tuple(table.columns) == TUNING_COLUMNS
@@ -933,10 +938,10 @@ def test_tuning_scores_the_validation_events_only(tuning):
     assert not any("holdout" in column for column in table.columns)
 
 
-def test_tuning_means_and_paired_columns_come_from_one_backtest(inputs, tuning):
+def test_tuning_means_and_paired_columns_come_from_one_backtest(tuning, small_results):
     table, _ = tuning
     rows = table.set_index("model")
-    results = validation_results(inputs, SMALL)
+    results = small_results.copy()
     paired = paired_differences(results, "championship").set_index("model")
     for name in [*BASELINE_NAMES, *(spec.name for spec in SMALL)]:
         part = results[results["model"] == name]
@@ -976,10 +981,10 @@ ONE_SE_COLUMNS = [
 ]
 
 
-def test_the_one_se_columns_are_the_paired_differences_to_the_best(inputs, tuning):
+def test_the_one_se_columns_are_the_paired_differences_to_the_best(tuning, small_results):
     table, _ = tuning
     rows = table.set_index("model")
-    results = validation_results(inputs, SMALL)
+    results = small_results.copy()
     means = results.groupby("model")["position_score"].mean()
     names = {family: [s.name for s in SMALL if s.family == family] for family in MODEL_FAMILIES}
     assert len(names["ridge"]) == 2  # a family with a real comparison
@@ -1280,7 +1285,10 @@ def test_two_workers_give_the_identical_feature_experiments(inputs):
         pd.testing.assert_frame_equal(actual, expected, check_exact=True)
 
 
-def test_every_library_function_passes_the_workers_on(tables_dir, tmp_path, monkeypatch):
+def test_every_library_function_passes_the_workers_on(tmp_path, monkeypatch):
+    # Only the passing on is tested, so two seasons of tables are enough.
+    tables_dir = tmp_path / "tables"
+    write_tables(tables_dir, range(FIRST_SEASON - 1, FIRST_SEASON + 1))
     seen = []
 
     def spy(events, mode_a, mode_b, first_season, workers=1):

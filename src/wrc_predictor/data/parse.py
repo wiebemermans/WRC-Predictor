@@ -5,6 +5,7 @@ is the business of the features and metrics that use them. Text is repaired here
 raw JSON cache.
 """
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -64,6 +65,18 @@ def is_rc1(group_name: str | None, class_names: Sequence[str]) -> bool:
     """
     names = [group_name, *class_names]
     return any(name is not None and name.strip().upper() == "RC1" for name in names)
+
+
+# Labels that point at the top class without being "RC1": Rally1, WRC27, the 2027 title name "WRC1"
+# and the Rally2 cars with the Rally1 kit. Whole numbers only, so WRC2, RC2 and Rally2 never match.
+_LIKE_TOP_CLASS = re.compile(r"\bRC1\b|\b(?:RALLY|WRC)[\s-]*(?:1|27)\b|\bKIT\b", re.I)
+
+
+def looks_like_top_class(group_name: str | None, class_name: str | None) -> bool:
+    """Whether a label resembles the top class; only to warn about entries `is_rc1` leaves out."""
+    return any(
+        isinstance(name, str) and _LIKE_TOP_CLASS.search(name) for name in (group_name, class_name)
+    )
 
 
 @dataclass(frozen=True)

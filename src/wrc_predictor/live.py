@@ -7,12 +7,16 @@ stores the event once it is final) and decides:
 
 - **Mode A**, no stage completed yet: the prediction before the first stage. It is recomputed on
   every run until the first stage's planned start and rewritten only when its content changes
-  (late start-list or shakedown news); from the planned start on it is frozen. Without a mode A
-  at that moment it is written once, as long as no stage is completed.
+  (late start-list or shakedown news), but not when the start list or every shakedown time has
+  disappeared. From the planned start on it is frozen. Without a mode A at that moment it is
+  written once, as long as no stage is completed.
 - **Mode B**, at least one stage completed: one prediction per completed stage, after the newest
   one. A stage counts as completed when its status is `Completed` or `Interrupted` and it has an
   RC1 time (`live_cutoff`): a stage that is still `Running` is never the cut-off, so cars that have
-  not driven it yet are not taken for retired. A missed cut-off is not filled in afterwards.
+  not driven it yet are not taken for retired. A missed cut-off is not filled in afterwards. A
+  file is never rewritten, so while a stage up to the cut-off lacks the times of more than
+  `MAX_MISSING_TIMES` running cars the run waits, at most `STAGE_TIMES_WAIT` after the planned
+  start of that stage.
 
 Every run logs what it sees (stage statuses, number of RC1 times, the `x-results-fetched` header
 of the stage results, start lists, shakedown, entry statuses) at INFO level. The live entry
@@ -23,7 +27,7 @@ record for measuring the live behaviour of the API (phase 5).
 import logging
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pandas as pd
@@ -31,10 +35,12 @@ import pandas as pd
 from wrc_predictor.data.calendar import is_final, next_event, prediction_window
 from wrc_predictor.data.client import WrcClient
 from wrc_predictor.data.fetch import EventData, fetch_event
+from wrc_predictor.data.parse import looks_like_top_class
 from wrc_predictor.data.store import read_calendar
 from wrc_predictor.evaluation.backtest import load_event_frames
-from wrc_predictor.evaluation.replay import ordered_stages
+from wrc_predictor.evaluation.replay import MISSED, classify_times, ordered_stages
 from wrc_predictor.models.predict import (
+    mode_a_car_set,
     predict_mode_a,
     predict_mode_b,
     prediction_path,
@@ -46,6 +52,12 @@ from wrc_predictor.output import read_json
 log = logging.getLogger(__name__)
 
 COMPLETED_STAGE_STATUSES = ("Completed", "Interrupted")
+# Cars that retire on a stage never get a time: on 1,292 of 1,294 completed stages of 2018-2023 at
+# most 2 cars of the previous stage have none.
+MAX_MISSING_TIMES = 2
+# After the planned start of a stage: far more than the field needs to drive it (90 % of the next
+# stages of a day start within this time), and then missing times are no longer waited for.
+STAGE_TIMES_WAIT = timedelta(hours=3)
 
 
 class PredictionError(ValueError):
@@ -87,6 +99,29 @@ def stages_completed(tables: Mapping[str, pd.DataFrame], k: int) -> int:
     stages = ordered_stages(tables["stages"])
     up_to_k = set(stages.loc[stages["stage_index"] <= k, "stage_id"])
     return len(up_to_k & set(_rc1_times(tables)["stage_id"]))
+
+
+def _incomplete_stages(tables: Mapping[str, pd.DataFrame], k: int) -> list[tuple]:
+    """`(stage row, cars with a time, cars expected)` per stage up to `k` where too many lack one.
+
+    Expected are the cars that ran on the previous stage with times (on the first one: the cars
+    mode A predicts). A penalty time does not count, as in the replay.
+    """
+    stages = ordered_stages(tables["stages"])
+    info = stages[["stage_id", "status"]].rename(columns={"status": "stage_status"})
+    times = _rc1_times(tables).merge(info, on="stage_id")
+    ran = times[classify_times(times) != MISSED].groupby("stage_id")["entry_id"].agg(set)
+    expected = set(mode_a_car_set(tables))
+    found = []
+    up_to_k = stages[(stages["stage_index"] <= k) & (stages["status"] != "Cancelled")]
+    for stage in up_to_k.itertuples():
+        have = ran.get(stage.stage_id, set())
+        missing = len(expected - have)
+        if missing > MAX_MISSING_TIMES:
+            found.append((stage, len(expected) - missing, len(expected)))
+        if have:
+            expected = have
+    return found
 
 
 def _plural(count: int, noun: str) -> str:
@@ -157,6 +192,22 @@ def _log_observations(
     )
 
 
+def _warn_about_missed_top_class(label: str, entries: pd.DataFrame) -> None:
+    """A car `is_rc1` leaves out whose class looks like the top class: probably a new label."""
+    for entry in entries[~entries["is_rc1"]].itertuples():
+        if looks_like_top_class(entry.group_name, entry.class_name):
+            log.warning(
+                "%s: car %s (%s %s) is not RC1 but looks like Rally1/WRC27 (group %r, class %r); "
+                "it is left out of the prediction, check the RC1 detection",
+                label,
+                entry.car_number,
+                entry.driver_first_name,
+                entry.driver_last_name,
+                entry.group_name,
+                entry.class_name,
+            )
+
+
 def _warn_about_stale_standings(calendar: pd.DataFrame, now: datetime) -> None:
     """Earlier events that are final but not stored make the championship standings stale."""
     missing = []
@@ -217,6 +268,16 @@ def _path_of(payload: Mapping[str, object], output_dir: Path) -> Path:
     return prediction_path(output_dir, event["season"], event["round"], payload["stages_completed"])
 
 
+def _lost_inputs(saved: Mapping[str, object], new: Mapping[str, object]) -> list[str]:
+    """What the saved mode A was made with and the live data no longer gives at all."""
+    lost = []
+    if saved["start_list"] is not None and new["start_list"] is None:
+        lost.append("start list")
+    if saved["shakedown_cars"] and not new["shakedown_cars"]:
+        lost.append("shakedown times")
+    return lost
+
+
 def _mode_a(
     event: Mapping[str, object],
     data: EventData,
@@ -233,8 +294,15 @@ def _mode_a(
             "nothing", f"Nothing to do: mode A of {label} is final: the first stage has started"
         )
     payload = predict_mode_a(event, data.tables, _mode_a_history(tables_dir), model, now=now)
+    path = _path_of(payload, output_dir)
+    existing = read_json(path) if 0 in saved else None
+    if existing is not None:
+        lost = _lost_inputs(existing["inputs"], payload["inputs"])
+        if lost:
+            missing = " and no ".join(lost)
+            log.warning("%s: no %s any more; the saved mode A is kept", label, missing)
+            return Decision("nothing", f"Nothing to do: mode A of {label} is kept: no {missing}")
     if _write(payload, output_dir, overwrite=not started):
-        path = _path_of(payload, output_dir)
         return Decision("mode_a", f"Mode A written: {path}", path)
     return Decision("nothing", f"Nothing to do: mode A of {label} is unchanged")
 
@@ -284,6 +352,7 @@ def predict_next(
         return Decision("nothing", f"Nothing to do: {label} is final; `wrc fetch` stores it")
     if data.empty or data.tables["entries"].empty:
         return Decision("nothing", f"Nothing to do: {label} has no entry list yet")
+    _warn_about_missed_top_class(label, data.tables["entries"])
     if not data.tables["entries"]["is_rc1"].any():
         raise PredictionError(
             f"{label} has entries but no RC1 entry: the RC1 detection probably needs an update "
@@ -302,6 +371,21 @@ def predict_next(
         return Decision(
             "nothing",
             f"Nothing to do: no new completed stage; latest prediction after {latest} stage(s)",
+        )
+    for stage, have, expected in _incomplete_stages(data.tables, k):
+        due = stage.first_car_due_utc
+        if pd.notna(due) and now < due + STAGE_TIMES_WAIT:
+            return Decision(
+                "nothing",
+                f"Nothing to do: waiting for the times of {stage.code}: "
+                f"{have} of {expected} running cars",
+            )
+        log.warning(
+            "%s: %s has times of %d of %d running cars; predicting anyway",
+            label,
+            stage.code,
+            have,
+            expected,
         )
     if not saved:
         # Logged once: after this run the event has a prediction, so later runs stay quiet.

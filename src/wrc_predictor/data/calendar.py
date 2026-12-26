@@ -112,6 +112,7 @@ SURFACE_OVERRIDES: Mapping[int, str] = {
     148: "tarmac",  # 2020 ACI Rally Monza (blank)
     446: "tarmac",  # 2024 Rallye Monte-Carlo (API: Mixed)
     534: "tarmac",  # 2025 Rallye Monte-Carlo (API: Mixed)
+    698: "tarmac",  # 2027 Rallye Monte-Carlo (blank)
 }
 
 

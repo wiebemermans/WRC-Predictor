@@ -38,10 +38,12 @@ updated automatically after every rally.
 
 🚧 Work in progress. Phases 0–4 and 6 are done (data pipeline, baselines and walk-forward
 backtest, the automation, the data exploration), and so are parts 1 and 2 of phase 7: the mode A
-model (`ridge_a100_kept_h2`) beats the baselines in the backtest. A scheduled workflow predicts
-the next rally with the baselines, before the start and after every completed stage, and scores
-finished rallies. The first live predictions are planned for Rallye Monte-Carlo 2027; the switch
-to the model follows after that rally. The phases and the deadline are in the
+model (`ridge_a100_kept_h2`) beats the baselines in the backtest. Phase 8, the mode B model, is
+done except its live switch: it beats the current order in the first quarter of the distance only
+([docs/mode_b.md](docs/mode_b.md)). A scheduled workflow predicts the next rally with the
+baselines, before the start and after every completed stage, and scores finished rallies. The first
+live predictions are planned for Rallye Monte-Carlo 2027; the switch to the mode A model follows
+after that rally. The phases and the deadline are in the
 [roadmap](WRC-prediction-model-roadmap.md). How to use it (quick start, configuration, commands
 and the JSON files) is in [docs/usage.md](docs/usage.md); the development environment is in
 [docs/development.md](docs/development.md).
@@ -57,12 +59,14 @@ replace those checks or human review.
 The index of all docs, one line each, is [docs/README.md](docs/README.md). In short:
 
 - [Development environment, project layout and quality checks](docs/development.md)
+- [Testing: the test files, the leakage tests, the fixtures and rules for new tests](docs/testing.md)
 - [Data pipeline: API, cache, rules, quirks and the committed tables](docs/data_pipeline.md)
 - [Data schema: tables, columns and labels](docs/data_schema.md)
 - [Evaluation: prediction moments, metrics, stage cut-off replay, baselines, backtest, baseline scores and live scores](docs/evaluation.md)
 - [Exploration: where the signal and the noise are (data quality, leader, road order, mode A signals, retirements, event history)](docs/exploration.md)
 - [Features: the mode A features, their leakage tests and the experiment log](docs/features.md)
 - [Model: the mode A models, the tuning, the selection rules and the comparison with the baselines](docs/model.md)
+- [Mode B model: its features, the tuning, the live rule and the results](docs/mode_b.md)
 - [Automation: the scheduled workflow, the decision logic, generated files and troubleshooting](docs/automation.md)
 - [Usage: quick start, configuration, commands and the JSON contracts](docs/usage.md)
 - [Roadmap: phases and planning](WRC-prediction-model-roadmap.md)
