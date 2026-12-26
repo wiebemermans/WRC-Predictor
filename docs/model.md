@@ -478,6 +478,22 @@ predicted by the model. Branch `feat/mode-a-live-model`.
   model's. Every prediction file keeps its model name, so this can be split later; mention it in the
   README or `docs/usage.md` when the switch is made.
 
+## Elo rating
+
+An Elo rating per driver as two extra features of the final model was tried on the validation
+events (+0.9 position score, standard error 1.0): not adopted by the rule fixed in advance, so no
+configured model uses it. Rule and numbers are in [elo_experiment.md](elo_experiment.md).
+
+## Odds
+
+Win and podium chances per car, simulated from the scores of the final model with a retirement
+chance per driver, were tried on the validation events: a mean Brier score of 0.124 against 0.134
+for the championship standing (difference 0.0095, standard error 0.0033), "adopt" by the rule fixed
+in advance. Nothing is built into the prediction; adopting is the owner's decision, and building it
+in waits for a new, pre-registered comparison with a points reference, because a stronger reference
+can reverse the conclusion. Rule, numbers and limitations are in
+[odds_experiment.md](odds_experiment.md).
+
 ## Final model and storage
 
 The final model is the spec of `model.final` in `config/config.yaml`, which is the family that rule 2

@@ -258,6 +258,8 @@ when there is nothing to write), or if a prediction or history file is unreadabl
 | `output/backtests/model_interpretation.csv` | `wrc backtest --suite models` | Gain share, mean absolute SHAP value and Ridge coefficient per feature of each tuned model fitted on all stored events, see [model.md](model.md#interpretation-of-the-models). |
 | `output/backtests/mode_b_features.csv` | `wrc backtest --suite mode-b-features` | The mode B feature experiment log per part of the distance, see [mode_b.md](mode_b.md#protocol). |
 | `output/backtests/mode_b_tuning.csv`, `mode_b_quarters.csv` | `wrc tune --mode B` | The 52 mode B models and the current order on the validation events, and the final model per quarter of the distance with the live rule applied, see [mode_b.md](mode_b.md#protocol). |
+| `output/backtests/elo_experiment.csv` | `python -m wrc_predictor.evaluation.elo_experiment` | The Elo experiment on the validation events, one row per model, see [elo_experiment.md](elo_experiment.md). |
+| `output/backtests/odds_experiment.csv` | `python -m wrc_predictor.evaluation.odds_experiment` | The odds experiment on the validation events: candidates, references and calibration, see [odds_experiment.md](odds_experiment.md). |
 | `output/exploration/*.csv` | `wrc explore` | The 14 CSVs of the data exploration, see [exploration.md](exploration.md#the-csv-files). |
 | `data/tables/events/{season}.parquet`, `data/tables/{table}/{season}/{event_id}.parquet` | `wrc fetch` | The calendar of the current season and the nine tables of an event that became final, see [data_schema.md](data_schema.md). |
 | `README.md` (two blocks) | `wrc readme` | The latest prediction and the position scores, see [README blocks](#readme-blocks-wrc-readme). |
