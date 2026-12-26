@@ -489,10 +489,12 @@ configured model uses it. Rule and numbers are in [elo_experiment.md](elo_experi
 Win and podium chances per car, simulated from the scores of the final model with a retirement
 chance per driver, were tried on the validation events: a mean Brier score of 0.124 against 0.134
 for the championship standing (difference 0.0095, standard error 0.0033), "adopt" by the rule fixed
-in advance. Nothing is built into the prediction; adopting is the owner's decision, and building it
-in waits for a new, pre-registered comparison with a points reference, because a stronger reference
-can reverse the conclusion. Rule, numbers and limitations are in
-[odds_experiment.md](odds_experiment.md).
+in advance. Rule, numbers and limitations are in [odds_experiment.md](odds_experiment.md).
+
+A second comparison, against chances from the championship points, also gave "adopt", but on thin
+evidence: 0.0052 better (standard error 0.0030) on the 45 rallies of 2020-2023, and about one
+standard error when 2019 counts too ([odds_points_experiment.md](odds_points_experiment.md)).
+Nothing is built into the prediction; adopting is the owner's decision.
 
 ## Final model and storage
 

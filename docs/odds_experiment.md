@@ -158,7 +158,8 @@ rally: `none`, `T` 2), the difference with `standing` is -0.0078 (standard error
 -0.0095.
 
 **Next step.** Before anything is built in: a new comparison with a points reference, with the
-reference and the rule fixed before the run.
+reference and the rule fixed before the run. Done on 26 December 2026, see
+[odds_points_experiment.md](odds_points_experiment.md).
 
 ### All candidates (mean Brier)
 

@@ -135,8 +135,10 @@ championship baseline.
   - Tried as an experiment for mode A on 25 December 2026: mean Brier 0.124 against 0.134 for the
     championship standing (SE of the difference 0.0033), so "adopt" by the rule fixed in advance,
     see [docs/odds_experiment.md](docs/odds_experiment.md). Not built into the prediction; adopting
-    remains the owner's decision. Building it in waits for a new, pre-registered comparison with a
-    points reference.
+    remains the owner's decision.
+  - Compared with chances from the championship points on 26 December 2026: 0.0052 better (SE
+    0.0030), so "adopt" by the rule, but on thin evidence, see
+    [docs/odds_points_experiment.md](docs/odds_points_experiment.md).
 - [ ] Elo rating per driver (optionally per surface), with only the rating from before the event as a feature; K-factor chosen on validation events
   - Tried as an experiment on 25 December 2026: +0.9 position score (SE 1.0) on top of the final
     model, so not adopted by the rule fixed in advance, see
