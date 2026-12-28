@@ -19,14 +19,16 @@ backtest:
   first_season: 2019 # first season that is scored; earlier seasons are training history only
 
 predict:
-  mode_a_model: championship # baseline for the prediction before the first stage (mode A)
+  # mode A, before the first stage: a baseline, or `model` for model.final below (the live switch,
+  # after Rallye Monte-Carlo 2027; docs/model.md, "Part 3: the checklist")
+  mode_a_model: championship
   mode_b_model: current_order # baseline for the prediction after each completed stage (mode B)
 
 # The models of phase 7 (mode A). From `wrc tune` on the validation events 2019-2023
 # (output/backtests/model_tuning.csv): per family the simplest configuration within one standard
 # error of the best, and the final family by the same rule (docs/model.md, "Selection rules").
-# tests/test_model_choice.py checks that this block follows from that file. `wrc predict` does not
-# use these models yet (the live switch is part 3, after Rallye Monte-Carlo 2027).
+# tests/test_model_choice.py checks that this block follows from that file. `wrc predict` runs
+# model.final only with `predict.mode_a_model: model`.
 model:
   final: ridge
   tuned:

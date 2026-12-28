@@ -7,26 +7,30 @@ calendar can be detected instead of silently overwriting another event. `latest.
 of the chronologically latest prediction file. The payload (schema version 1) is documented in
 `docs/usage.md`.
 
-`predict_mode_a` and `predict_mode_b` build the payload of one event with a baseline, from the
-event tables as a fetch returns them (no stored labels needed), `write_prediction` and
-`update_latest` write it. Leakage rules: `entries.final_status`, `results` and the membership of
-`stage_results` are never read, and mode B at stage index k drops every stage-time and
-stage-result row of later stages before anything is computed, so nothing that happens after the
-cut-off can change the payload.
+`predict_mode_a` and `predict_mode_b` build the payload of one event, from the event tables as a
+fetch returns them (no stored labels needed), `write_prediction` and `update_latest` write it.
+Mode A runs a baseline or a model (`ModelSpec`), mode B a baseline. Leakage rules:
+`entries.final_status`, `results` and the membership of `stage_results` are never read, and mode B
+at stage index k drops every stage-time and stage-result row of later stages before anything is
+computed, so nothing that happens after the cut-off can change the payload.
 """
 
 import logging
 import re
 from collections.abc import Mapping
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
 
-from wrc_predictor.evaluation.frames import cutoff_frame, pre_event_frame
+from wrc_predictor.evaluation.frames import LABEL_COLUMNS, cutoff_frame, pre_event_frame
 from wrc_predictor.evaluation.replay import Replay, ordered_stages
+from wrc_predictor.features.build import FeatureConfig, with_features
+from wrc_predictor.features.inputs import CAR_COLUMNS, live_cars
 from wrc_predictor.models.baselines import MODE_A_BASELINES, MODE_B_BASELINES, Predictor
+from wrc_predictor.models.specs import FEATURE_SETS, ModelSpec
 from wrc_predictor.output import (
     json_ready,
     read_json,
@@ -206,6 +210,7 @@ def _payload(
     history: pd.DataFrame,
     predictor: Predictor,
     model: str,
+    kind: str,
     now: datetime,
     cutoff: dict[str, Any] | None,
 ) -> dict[str, Any]:
@@ -219,7 +224,7 @@ def _payload(
             "mode": "B" if mode_b else "A",
             "stages_completed": int(frame["stages_completed"].iloc[0]) if mode_b else 0,
             "cutoff": cutoff,
-            "model": {"name": model, "kind": "baseline"},
+            "model": {"name": model, "kind": kind},
             "inputs": _inputs_block(event, tables, frame, history),
             "predictions": _rows(tables, frame, ranks, mode_b),
         }
@@ -230,21 +235,63 @@ def predict_mode_a(
     event: Mapping[str, object],
     tables: Mapping[str, pd.DataFrame],
     history: pd.DataFrame,
-    model: str,
+    model: str | ModelSpec,
     *,
     now: datetime,
 ) -> dict[str, Any]:
     """Mode A: the prediction before the first stage, as a payload dict (schema version 1).
 
     `event` is the event's row of the `events` table, `tables` its event tables (a live fetch is
-    fine), `history` the mode A frames, with labels, of stored events (possibly an empty frame) and
-    `model` a key of `MODE_A_BASELINES`. Only earlier events and what was published before the
-    event are used; the event's own labels are never read.
+    fine) and `history` the rows, with labels, of stored events (possibly an empty frame). `model`
+    is a key of `MODE_A_BASELINES` (then `history` needs the mode A frame columns) or a `ModelSpec`
+    (then the cars table of `features.inputs`, `CAR_COLUMNS`, see `_model_inputs`). Only earlier
+    events and what was published before the event are used; the event's own labels are never read.
     """
     _require_aware(now)
+    if isinstance(model, ModelSpec):
+        config = replace(FeatureConfig(), groups=FEATURE_SETS[model.feature_set])
+        frame, train = _model_inputs(event, tables, history, config)
+        predictor = model.predictor(config)
+        return _payload(event, tables, frame, train, predictor, model.name, "model", now, None)
     predictor = _predictor(MODE_A_BASELINES, model, "A")
     frame = pre_event_frame(event, tables, mode_a_car_set(tables))
-    return _payload(event, tables, frame, history, predictor, model, now, None)
+    return _payload(event, tables, frame, history, predictor, model, "baseline", now, None)
+
+
+def _model_inputs(
+    event: Mapping[str, object],
+    tables: Mapping[str, pd.DataFrame],
+    history: pd.DataFrame,
+    config: FeatureConfig,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """The live frame (without labels) and the training rows, both with the feature columns.
+
+    The same path as the backtest (`model_selection.feature_event_frames`): the cars of the stored
+    events that started before the event plus the live cars (`live_cars`, no labels and no
+    outcomes) go through `with_features` together. A feature never reads a later event, and the
+    model trains only on rows that started earlier, so dropping later history rows changes nothing;
+    it also keeps a stored copy of the event itself out. The live prediction equals the backtest's
+    when the first leg's start list holds exactly the cars that start (the backtest's car set comes
+    from the stage times): the share and rank features are relative to the field. Without earlier
+    rows the training frame is empty and the model falls back to the championship order.
+    """
+    live = live_cars(event, tables, mode_a_car_set(tables))
+    earlier = pd.DataFrame()
+    if not history.columns.empty:
+        missing = [column for column in CAR_COLUMNS if column not in history.columns]
+        if missing:
+            raise ValueError(f"The history lacks the cars-table columns {missing}")
+        before = history["start_date"] < pd.Timestamp(event["start_date"])
+        earlier = history.loc[before, list(CAR_COLUMNS)]
+    if earlier.empty:
+        table = with_features(live, config)
+        train = pd.DataFrame()
+    else:
+        table = with_features(pd.concat([earlier, live], ignore_index=True), config)
+        train = table.iloc[: len(earlier)].reset_index(drop=True)
+        table = table.iloc[len(earlier) :]
+    labels = [column for column in LABEL_COLUMNS if column in table.columns]
+    return table.drop(columns=labels).reset_index(drop=True), train
 
 
 def predict_mode_b(
@@ -286,7 +333,7 @@ def predict_mode_b(
         "distance_share": round(float(frame["distance_share"].iloc[0]), 4),
         "stages_planned": len(stages),
     }
-    return _payload(event, tables, frame, history, predictor, model, now, cutoff)
+    return _payload(event, tables, frame, history, predictor, model, "baseline", now, cutoff)
 
 
 def update_latest(output_dir: Path) -> bool:

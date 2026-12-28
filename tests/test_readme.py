@@ -168,6 +168,21 @@ def test_mode_a_block(readme, dirs):
     )
 
 
+def test_mode_a_block_of_a_model_prediction(readme, dirs):
+    output_dir, _ = dirs
+    payload = prediction_payload(1, [2, 1, 3], model="ridge_a100_kept_h2")
+    payload["model"]["kind"] = "model"
+    save_prediction(output_dir, payload)
+
+    update_readme(readme, output_dir)
+
+    heading = block(readme.read_text(encoding="utf-8"), PREDICTION_START, PREDICTION_END)[0]
+    assert heading == (
+        "**Rally 1 2022** (round 1, 2022-01-01 to 2022-01-03), predicted before the first stage "
+        "with the model `ridge_a100_kept_h2`:"
+    )
+
+
 def test_mode_a_block_without_finish_date(readme, dirs):
     output_dir, _ = dirs
     payload = prediction_payload(1, [1, 2])

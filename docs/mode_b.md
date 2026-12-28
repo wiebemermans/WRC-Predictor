@@ -29,7 +29,7 @@ is running at cut-off k. `pct` is a place in the field from 0 (first) to 1 (last
 |---|---|---|
 | `position` | `current_pct` | The current position. |
 | | `remaining_share` | The planned distance of the stages after k, divided by that plus the distance driven. |
-| `mode_a` | `mode_a_pct` | The place the configured mode A model predicted before the first stage. |
+| `mode_a` | `mode_a_pct` | The place the final mode A model (`model.final`, whatever `predict.mode_a_model` says) predicted before the first stage. |
 | `gaps` | `gap_leader_per_km`, `gap_ahead_per_km`, `gap_behind_per_km` | The gap in seconds per remaining km, at most 1. The leader has 0 to the leader and to the car ahead; nobody behind counts as 1. |
 | `pace` | `rally_pace` | The mean of `100 x (time / fastest RC1 time - 1)` over the normal, completed stages with a `Default` time, without incidents (as `pace_pct` in [features.md](features.md#the-cars-table)); minus the mean of the running cars, and shrunk towards it by 3 stages. |
 | | `recent_pace` | The same over the car's last 3 such stages. |

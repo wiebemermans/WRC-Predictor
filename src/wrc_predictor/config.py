@@ -8,7 +8,7 @@ functions. Fields and defaults are described in `docs/data_pipeline.md` (data),
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -31,6 +31,8 @@ from wrc_predictor.models.specs import MODEL_FAMILIES, ModelSpec
 from wrc_predictor.paths import CONFIG_PATH, ROOT
 
 FIRST_SEASON = 2018
+# `predict.mode_a_model: model` runs the final model of the `model` section (`model.final`).
+MODE_A_MODEL_KEYWORD = "model"
 
 
 class ConfigError(ValueError):
@@ -129,7 +131,8 @@ class BacktestConfig(_Section):
 
 
 class PredictConfig(_Section):
-    """The models `wrc predict --next` uses; each must be a baseline of its mode."""
+    """The models `wrc predict --next` uses: a baseline of its mode, or for mode A also `model`,
+    the final model of the `model` section."""
 
     mode_a_model: str = "championship"
     mode_b_model: str = "current_order"
@@ -137,7 +140,7 @@ class PredictConfig(_Section):
     @field_validator("mode_a_model")
     @classmethod
     def _mode_a_model_exists(cls, value: str) -> str:
-        return _known_model(value, MODE_A_BASELINES, "mode_a_model")
+        return _known_model(value, [*MODE_A_BASELINES, MODE_A_MODEL_KEYWORD], "mode_a_model")
 
     @field_validator("mode_b_model")
     @classmethod
@@ -145,9 +148,10 @@ class PredictConfig(_Section):
         return _known_model(value, MODE_B_BASELINES, "mode_b_model")
 
 
-def _known_model(value: str, allowed: Mapping[str, object], name: str) -> str:
-    if value not in allowed:
-        raise ValueError(f"{name} must be one of {', '.join(sorted(allowed))}, got {value!r}")
+def _known_model(value: str, allowed: Iterable[str], name: str) -> str:
+    names = sorted(allowed)
+    if value not in names:
+        raise ValueError(f"{name} must be one of {', '.join(names)}, got {value!r}")
     return value
 
 
@@ -218,6 +222,21 @@ class ProjectConfig(_Section):
     predict: PredictConfig = Field(default_factory=PredictConfig)
     model: ModelConfig = Field(default_factory=ModelConfig)
 
+    @model_validator(mode="after")
+    def _mode_a_model_has_a_final_model(self) -> ProjectConfig:
+        if self.predict.mode_a_model == MODE_A_MODEL_KEYWORD and self.model.final is None:
+            raise ValueError(
+                f"predict.mode_a_model is {MODE_A_MODEL_KEYWORD!r}, but model.final is empty: "
+                "choose the final model first"
+            )
+        return self
+
+    def mode_a_predictor(self) -> str | ModelSpec:
+        """What mode A of `wrc predict --next` runs: a baseline name or the final model's spec."""
+        if self.predict.mode_a_model == MODE_A_MODEL_KEYWORD:
+            return self.model.final_spec()  # never None: checked by the validator above
+        return self.predict.mode_a_model
+
 
 def _describe(error: dict[str, Any]) -> str:
     """One readable line per validation error, naming unknown keys explicitly."""
@@ -226,9 +245,9 @@ def _describe(error: dict[str, Any]) -> str:
         key = location[-1]
         where = ".".join(map(str, location[:-1])) or "the configuration"
         return f"Unknown key {key!r} in {where}"
-    dotted = ".".join(map(str, location)) or "(root)"
     message = error["msg"].removeprefix("Value error, ")
-    return f"{dotted}: {message}"
+    # A check across sections has no location; its message names the fields itself.
+    return f"{'.'.join(map(str, location))}: {message}" if location else message
 
 
 def parse_config(raw: object) -> ProjectConfig:

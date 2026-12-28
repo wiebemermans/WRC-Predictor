@@ -218,7 +218,7 @@ def test_predict_accepts_every_mode_b_baseline(name):
         (
             {"predict": {"mode_a_model": "current_order"}},
             r"predict\.mode_a_model: mode_a_model must be one of championship, entry_list, "
-            r"previous_edition, shakedown, got 'current_order'",
+            r"model, previous_edition, shakedown, got 'current_order'",
         ),
         (
             {"predict": {"mode_b_model": "championship"}},
@@ -391,3 +391,53 @@ def test_model_section_is_read_from_a_file(tmp_path):
 def test_model_section_is_frozen():
     with pytest.raises(ValueError, match="frozen"):
         ModelConfig().final = "ridge"
+
+
+# --- predict.mode_a_model: model ---------------------------------------------------------------
+
+
+def test_predict_accepts_the_final_model_as_mode_a_model():
+    ridge = {
+        "feature_set": "kept",
+        "label": "classified",
+        "params": {"alpha": 100.0},
+        "half_life": 2.0,
+    }
+    raw = {
+        "predict": {"mode_a_model": "model"},
+        "model": {"final": "ridge", "tuned": {"ridge": ridge}},
+    }
+
+    config = parse_config(raw)
+
+    assert config.predict.mode_a_model == "model"
+    assert config.mode_a_predictor() == ModelSpec(
+        "ridge", "kept", params={"alpha": 100.0}, half_life=2.0
+    )
+    assert config.mode_a_predictor().name == "ridge_a100_kept_h2"
+    assert config.mode_a_predictor() == config.model.final_spec()
+
+
+@pytest.mark.parametrize("name", sorted(MODE_A_BASELINES))
+def test_mode_a_predictor_is_the_baseline_name_for_a_baseline(name):
+    config = parse_config({"predict": {"mode_a_model": name}, "model": MODEL_EXAMPLE})
+
+    assert config.mode_a_predictor() == name
+    assert ProjectConfig().mode_a_predictor() == "championship"
+
+
+@pytest.mark.parametrize("raw", [{}, {"model": {"tuned": {"ridge": _tuned({"alpha": 1.0})}}}])
+def test_the_model_keyword_needs_a_final_model(raw):
+    with pytest.raises(
+        ConfigError,
+        match=r"predict\.mode_a_model is 'model', but model\.final is empty: "
+        r"choose the final model first",
+    ):
+        parse_config({"predict": {"mode_a_model": "model"}, **raw})
+
+
+def test_the_model_keyword_is_read_from_a_file(tmp_path):
+    raw = {"predict": {"mode_a_model": "model"}, "model": MODEL_EXAMPLE}
+    path = _write(tmp_path / "config.yaml", yaml.safe_dump(raw))
+
+    assert load_config(path).mode_a_predictor().family == "xgb_ranker"
