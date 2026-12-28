@@ -34,15 +34,11 @@ This is the only complete layout of the project. A phase that adds a module also
 
 ### Tests
 
-Offline and deterministic: `tests/conftest.py` holds the network guard, `FakeClock` and
-`FixtureTransport`; `tests/fixtures/` is the trimmed recording of 2022 Rally Japan that the tests
-replay; `tests/event_builder.py` builds small synthetic events (entries, stages, times, results,
-shakedown, start lists, splits, surfaces, and `exploration_data`). One test file per module area,
-named `test_<module>.py` (exploration: `test_exploration_<module>.py`); the CLI commands are in
-`test_cli.py`, the workflows against the CLI in `test_workflows.py`. `test_model_choice.py` checks
-that the `model:` section of `config.yaml` is what the selection rules pick from the committed
-`output/backtests/model_tuning.csv` (skipped only while that file does not exist). Tests never read
-`data/` and never write to `output/` or `README.md`.
+`tests/` holds the offline, deterministic test suite: `conftest.py` (network guard, `FakeClock`,
+`FixtureTransport`), `fixtures/` (recorded API data), `event_builder.py` (synthetic events),
+`monte_carlo_2027.py` (the made-up rally of the rehearsal) and one `test_<module>.py` per module
+area. The overview per file, the leakage tests and the rules for new tests are in
+[testing.md](testing.md).
 
 ### `src/wrc_predictor/`
 
@@ -73,6 +69,8 @@ that the `model:` section of `config.yaml` is what the selection rules pick from
   - `build.py`: `FeatureConfig`, `FEATURE_GROUPS`, `build_features`, `with_features`.
   - `groups.py`: the ten feature groups, one function each, and the leakage rule behind them.
   - `cutoff.py`: the mode B features of the running cars at a cut-off (`CutoffFeatures`).
+  - `elo.py`: the Elo rating per driver, only used by the
+    [Elo experiment](elo_experiment.md), not one of the feature groups.
 - `models/` ([evaluation.md](evaluation.md#baselines), [model.md](model.md)):
   - `baselines.py`: the `Predictor` contract and the baselines (championship, previous edition,
     shakedown, entry list, current order).
@@ -98,6 +96,12 @@ that the `model:` section of `config.yaml` is what the selection rules pick from
     [model.md](model.md#tuning-and-evaluation-protocol).
   - `cutoff_selection.py`: the same for mode B, plus the live rule per quarter of the distance
     (`wrc backtest --suite mode-b-features`, `wrc tune --mode B`), see [mode_b.md](mode_b.md).
+  - `elo_experiment.py`: `python -m wrc_predictor.evaluation.elo_experiment`, see
+    [elo_experiment.md](elo_experiment.md).
+  - `odds_experiment.py`: `python -m wrc_predictor.evaluation.odds_experiment`, see
+    [odds_experiment.md](odds_experiment.md).
+  - `odds_points_experiment.py`: `python -m wrc_predictor.evaluation.odds_points_experiment`, see
+    [odds_points_experiment.md](odds_points_experiment.md).
   - `history.py`: scoring saved predictions against stored results (`wrc evaluate`).
 - `exploration/` ([exploration.md](exploration.md)): `wrc explore`. Imports from `data/`,
   `evaluation/` and `models/`, never the reverse; analyses take and return DataFrames, only

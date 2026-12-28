@@ -266,15 +266,16 @@ class FeatureInputs:
     cars: pd.DataFrame
 
 
-def load_feature_inputs(tables_dir: Path) -> FeatureInputs:
-    """The cars table of every stored event with data.
+def load_feature_inputs(tables_dir: Path, last_season: int | None = None) -> FeatureInputs:
+    """The cars table of every stored event with data (up to `last_season`, if given).
 
     `events` has one row per event (`season`, `round`, `event_id`, `name`, `start_date`), `cars`
     one row per car per event (`CAR_COLUMNS`); both are sorted by (`start_date`, `event_id`) and
     `cars` further by `entry_id`. No stored event gives two empty frames.
     """
     rows, parts = [], []
-    for row, tables in stored_event_tables(tables_dir, FEATURE_TABLES, FEATURE_OPTIONAL_TABLES):
+    stored = stored_event_tables(tables_dir, FEATURE_TABLES, FEATURE_OPTIONAL_TABLES, last_season)
+    for row, tables in stored:
         try:
             parts.append(event_cars(row, tables, Replay(tables)))
         except ValueError as error:

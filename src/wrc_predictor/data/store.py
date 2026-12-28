@@ -103,7 +103,10 @@ def load_table(tables_dir: Path, table: str, seasons: Iterable[int] | None = Non
 
 
 def stored_event_tables(
-    tables_dir: Path, tables: Sequence[str], optional: Sequence[str] = ()
+    tables_dir: Path,
+    tables: Sequence[str],
+    optional: Sequence[str] = (),
+    last_season: int | None = None,
 ) -> list[tuple[dict[str, object], dict[str, pd.DataFrame]]]:
     """The calendar row and the requested tables of every stored event with data, in date order.
 
@@ -112,15 +115,18 @@ def stored_event_tables(
     (an event with data but without, say, results would be scored wrongly), except the `optional`
     ones, which become an empty table (the shakedown is missing for 2021 Monte-Carlo and 2023
     Acropolis). No stored event gives an empty list: the calendar of a new
-    season can exist before any of its events is stored.
+    season can exist before any of its events is stored. With `last_season` the files of later
+    seasons are not even read.
     """
-    calendar = load_table(tables_dir, "events")
+    seasons = None if last_season is None else range(last_season + 1)
+    calendar = load_table(tables_dir, "events", seasons)
     calendar = calendar[calendar["has_data"].fillna(False).astype(bool)]
     if calendar.empty:
         return []
     calendar = calendar.sort_values(["start_date", "event_id"], kind="stable")
     by_event = {
-        table: dict(tuple(load_table(tables_dir, table).groupby("event_id"))) for table in tables
+        table: dict(tuple(load_table(tables_dir, table, seasons).groupby("event_id")))
+        for table in tables
     }
     events = []
     for row in calendar.to_dict("records"):

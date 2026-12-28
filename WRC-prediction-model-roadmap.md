@@ -122,7 +122,7 @@ championship baseline.
 
 ## Phase 9: Cleanup and release `v0.1.0` (±1 weekend)
 
-- [ ] Remove dead code and unused dependencies (e.g. `uvx vulture`, `uvx deptry`)
+- [x] Remove dead code and unused dependencies (e.g. `uvx vulture`, `uvx deptry`): checked 25 December 2026, nothing to remove
 - [ ] One place for the current results (`docs/model.md`); other docs link to it
 - [ ] Check that README, `CLAUDE.md` and the docs match the code; no dead links
 - [ ] Release/tag `v0.1.0`: "the pipeline works from data to automatic prediction during a rally"
@@ -132,7 +132,17 @@ championship baseline.
 ## Phase 10: Extensions: odds and Elo (±2-3 weekends)
 
 - [ ] Odds per car (win, podium) via Monte Carlo simulation, with a retirement chance and a fixed seed; calibration measured in the backtest (Brier score, reliability table)
+  - Tried as an experiment for mode A on 25 December 2026: mean Brier 0.124 against 0.134 for the
+    championship standing (SE of the difference 0.0033), so "adopt" by the rule fixed in advance,
+    see [docs/odds_experiment.md](docs/odds_experiment.md). Not built into the prediction; adopting
+    remains the owner's decision.
+  - Compared with chances from the championship points on 26 December 2026: 0.0052 better (SE
+    0.0030), so "adopt" by the rule, but on thin evidence, see
+    [docs/odds_points_experiment.md](docs/odds_points_experiment.md).
 - [ ] Elo rating per driver (optionally per surface), with only the rating from before the event as a feature; K-factor chosen on validation events
+  - Tried as an experiment on 25 December 2026: +0.9 position score (SE 1.0) on top of the final
+    model, so not adopted by the rule fixed in advance, see
+    [docs/elo_experiment.md](docs/elo_experiment.md). Adopting remains the owner's decision.
 - [ ] Both as new JSON fields (adding does not require a new `schema_version`)
 - [ ] **Documentation updated:** method, calibration, parameters and results in `docs/model.md` and `docs/usage.md`.
 
@@ -140,23 +150,24 @@ championship baseline.
 
 ## Phase 11: Polish and release `v1.0.0` (±1 weekend)
 
-- [ ] README: what it does, the backtest results (summary with a link to `docs/model.md`), installation and usage, methodology, limitations
-- [ ] Badges for Python version and license; description and topics on GitHub (`wrc`, `rally`, `machine-learning`, `xgboost`)
-- [ ] Honestly state what the model does not know (punctures, crashes, weather, road-order luck)
+- [x] README: what it does, the backtest results (summary with a link to `docs/model.md`), installation and usage, methodology, limitations
+- [x] Badges for Python version and license
+- [ ] Description and topics on GitHub (`wrc`, `rally`, `machine-learning`, `xgboost`)
+- [x] Honestly state what the model does not know (punctures, crashes, weather, road-order luck)
 - [ ] Release/tag `v1.0.0`
 
 ---
 
 ## Tests (ongoing)
 
-Test conventions are in [`docs/development.md`](docs/development.md#tests).
+Test conventions are in [`docs/testing.md`](docs/testing.md).
 
 - [ ] Unit tests for the client (retries, pause, cache), parsing and every quirk, metrics, baselines and features
 - [ ] Leakage tests on three levels: features, stage cut-off replay and backtest/prediction
 - [ ] Contract test for every predictor: unique ranks 1..n, same index, same prediction without label columns
 - [ ] Integration test: the recorded fixture through the whole CLI, with a guard that fails if the repo output changes
 - [ ] Coverage ≥ 90% (branch), shown in the CI summary
-- [ ] **Documentation updated:** a `docs/testing.md` (planned, does not exist yet) with an overview per test file and rules for new tests.
+- [x] **Documentation updated:** `docs/testing.md` with an overview per test file and rules for new tests.
 
 ---
 
