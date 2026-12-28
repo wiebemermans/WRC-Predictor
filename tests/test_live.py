@@ -34,6 +34,7 @@ from wrc_predictor.live import (
     predict_next,
     stages_completed,
 )
+from wrc_predictor.models.common import FeaturePredictor
 from wrc_predictor.models.predict import prediction_path, predictions_dir, saved_predictions
 from wrc_predictor.models.specs import ModelSpec
 from wrc_predictor.output import read_json, write_json
@@ -816,7 +817,7 @@ def test_a_model_that_fails_leaves_the_saved_mode_a_in_place(
     def boom(*args, **kwargs):
         raise ValueError("boom")
 
-    monkeypatch.setattr(live, "predict_mode_a", boom)
+    monkeypatch.setattr(FeaturePredictor, "predict", boom)
 
     with pytest.raises(PredictionError, match="Rally Live .*: mode A failed: boom"):
         world.run(BEFORE_START + timedelta(hours=1), mode_a_model=SPEC)
