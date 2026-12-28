@@ -788,6 +788,42 @@ def test_a_value_error_while_loading_the_history_is_logged_with_its_traceback(
     assert world.files() == []
 
 
+@pytest.mark.parametrize(
+    ("table", "lost"), [("start_lists", "start list"), ("shakedown", "shakedown times")]
+)
+def test_the_mode_a_of_a_model_is_kept_when_data_disappears(world: World, caplog, table, lost):
+    store_earlier_events(world)
+    assert world.run(BEFORE_START, mode_a_model=SPEC).action == "mode_a"
+    saved = world.path(0).read_bytes()
+    world.data = event_data({**live_tables(), table: empty(table)})
+
+    with caplog.at_level(logging.WARNING):
+        decision = world.run(BEFORE_START + timedelta(hours=1), mode_a_model=SPEC)
+
+    assert decision.action == "nothing"
+    assert f"mode A of Rally Live (2022, round 5) is kept: no {lost}" in decision.message
+    assert f"no {lost} any more" in caplog.text
+    assert world.path(0).read_bytes() == saved
+
+
+def test_a_model_that_fails_leaves_the_saved_mode_a_in_place(
+    world: World, monkeypatch: pytest.MonkeyPatch
+):
+    store_earlier_events(world)
+    assert world.run(BEFORE_START, mode_a_model=SPEC).action == "mode_a"
+    saved = world.path(0).read_bytes()
+
+    def boom(*args, **kwargs):
+        raise ValueError("boom")
+
+    monkeypatch.setattr(live, "predict_mode_a", boom)
+
+    with pytest.raises(PredictionError, match="Rally Live .*: mode A failed: boom"):
+        world.run(BEFORE_START + timedelta(hours=1), mode_a_model=SPEC)
+    assert world.files() == [(2022, ROUND, 0)]
+    assert world.path(0).read_bytes() == saved
+
+
 # --- The dry run over the recorded 2022 Rally Japan ----------------------------------------------
 #
 # The fixture event (id 212) starts on 2022-11-10 and finishes on 2022-11-13, so its window is
