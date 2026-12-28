@@ -113,9 +113,10 @@ No cut-off yet, so the prediction before the first stage.
   stored events that started earlier, with the same feature code as the backtest, so the live
   prediction equals the backtest prediction of the event when the first leg's start list holds
   exactly the cars that start (the backtest takes the cars from the stage times, and the share and
-  rank features are relative to the field). A one-off check on 7 December 2026 found the same order
-  for all 40 stored events of 2024-2026; the tests check it on synthetic events. The file says
-  `"kind": "model"` and the spec's name, for example `ridge_a100_kept_h2`.
+  rank features are relative to the field). A one-off check on 7 December 2026, repeated on
+  25 December, found the same order for all 40 stored events of 2024-2026; the tests check it on
+  synthetic events. The file says `"kind": "model"` and the spec's name, for example
+  `ridge_a100_kept_h2`. When the model fails, the run fails and a mode A saved earlier stays.
 - **History guard (model only).** A shorter history would give features that differ from the
   backtest. So while any event that started before this one is final but not stored (no `has_data`
   in a calendar of any season), mode A from the model is refused: the run fails with

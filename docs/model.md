@@ -483,6 +483,8 @@ predicted by the model. Branch `feat/mode-a-live-model`.
 - [x] The history guard: a final but unstored earlier event (also in a previous season) is refused,
   `has_data` false and later events are not, a baseline only warns, a frozen mode A is not checked.
   A `ValueError` while building mode A is a `PredictionError`, with the traceback in the log.
+- [x] The model and the kept mode A together (added 28 December 2026): a saved mode A of the model
+  stays when the start list or the shakedown disappears, and when the model fails on a later run.
 - [x] `tests/test_config.py` (the allowed names and messages), `tests/test_predict.py`,
   `tests/test_live.py`, `tests/test_cli.py` and `tests/test_readme.py` updated;
   `tests/test_workflows.py` needed no change.
