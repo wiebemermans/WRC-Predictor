@@ -78,8 +78,8 @@ does differently.
 
 - [x] Before the rally: checked the 2027 sporting regulations and what the API shows for 2027 (15 December 2026): the class is still RC1/Rally1 (kit cars included), no qualifying stage, road order mostly as before; details in [`docs/data_pipeline.md`](docs/data_pipeline.md#the-2027-season-checked-15-december-2026)
 - [ ] When the Monte-Carlo entry list is out (expected 4-8 January 2027): check that RC1 detection accepts the 2027 cars (WRC27 and kit cars) and that the 2027 drivers match earlier seasons by `driver_key` (the API renumbers people per season; the championship baseline of round 1 depends on it)
-- [x] Before the rally: decided how to get more runs during a rally (GitHub started only about three of the 24 hourly scheduled runs a day in December 2026). For Monte-Carlo the gaps are accepted and extra runs are started by hand; later a home server starts the runs via `workflow_dispatch`; see [`docs/automation.md`](docs/automation.md#sparse-scheduled-runs)
-- [ ] Follow the first runs; start manually if scheduled runs are dropped
+- [x] Before the rally: decided how to get more runs during a rally (GitHub started only about three of the 24 hourly scheduled runs a day in December 2026). A timer on a home server starts the runs via `workflow_dispatch`, every quarter of an hour around a rally, with GitHub's cron as the fallback; see [`docs/automation.md`](docs/automation.md#sparse-scheduled-runs)
+- [ ] Follow the first runs; start manually if the home server does not
 - [ ] Measure from the logs: when start lists are published, how fast a stage appears after the last car, whether times are provisional first
 - [ ] Fix what differs; if updates turn out to arrive only per day, mode B updates per leg instead of per stage
 - [ ] Monte-Carlo predictions scored and in the README

@@ -22,9 +22,9 @@ plan is in the [roadmap](WRC-prediction-model-roadmap.md).
 No prediction yet. The first one is planned for **Rallye Monte-Carlo 2027** (21–24 January).
 <!-- prediction:end -->
 
-This block is updated automatically by a scheduled workflow, before the rally and during it. GitHub
-starts only part of the scheduled runs, so not every stage gets its own prediction
-([details](docs/automation.md#sparse-scheduled-runs)).
+This block is updated automatically, before the rally and during it. Once a rally has its first
+prediction, a home server starts a run every quarter of an hour; a stage can still be missed, for
+example when two finish close together ([details](docs/automation.md#sparse-scheduled-runs)).
 
 ## Prediction scores
 
